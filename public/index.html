@@ -20,6 +20,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/soldier.gltf.json" as="fetch" crossorigin="anonymous">
 <meta name="theme-color" content="#1d140c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -962,6 +963,7 @@ class PS {
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts);
   }
   emit(p, v, c, size, life, grav = 0, a = 1, grow = 0) {
+    if (FXK < 1 && Math.random() > FXK) return;
     const i = this.i++ % this.n;
     this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3);
     this.col.set([c.r, c.g, c.b, a], i * 4); this.size[i] = size; this.life[i] = this.max[i] = life; this.grav[i] = grav; this.a0[i] = a; this.grow[i] = grow;
@@ -981,6 +983,7 @@ class PS {
     this.g.attributes.position.needsUpdate = this.g.attributes.col.needsUpdate = this.g.attributes.size.needsUpdate = true;
   }
 }
+let FXK = MOBILE ? .65 : 1;
 const glow = new PS(2500, true), dust = new PS(2500, false);
 const C = h => new THREE.Color(h);
 const COL = { fire: C(0xff8a2a), fire2: C(0xffd27a), smoke: C(0x5a4a40), dirt: C(0x9c7a52), dirt2: C(0xc8a26a), air: C(0xffffff), ice: C(0xbfeaff), ice2: C(0x5cc8ff), stone: C(0x7a6656) };
@@ -1011,12 +1014,13 @@ function makeBody(teamCol, elCol, skinId) {
     const root = THREE.SkeletonUtils.clone(MODEL.scene);
     root.rotation.y = Math.PI;
     g.add(root, ring);
-    const mats = [];
+    const mats = [], rimK = { value: .55 };
     const tint = new THREE.Color(teamCol);
     root.traverse(o => {
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
+        if (!/visor/i.test(o.material.name)) { const rc = new THREE.Color(elCol); o.material.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.rimK = rimK; sh.fragmentShader = 'uniform vec3 rimC;uniform float rimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * pow(rf, 2.6) * rimK; }'); }; }
         if (!/visor/i.test(o.material.name)) { if (SK.col !== undefined) { o.material.color.setHex(SK.col); if (SK.rough !== undefined) o.material.roughness = SK.rough; if (SK.metal !== undefined) o.material.metalness = SK.metal; if (SK.em) { o.material.userData.skinEm = SK.em; o.material.userData.skinEmI = SK.emI; } } else o.material.color.copy(tint).lerp(new THREE.Color(0xffffff), .35); o.material.userData.base = tint.getHex(); mats.push(o.material); }
         else { o.material.emissive = new THREE.Color(elCol); o.material.emissiveIntensity = .6; }
       }
@@ -1025,7 +1029,7 @@ function makeBody(teamCol, elCol, skinId) {
     const act = {};
     for (const n of ['Idle', 'Walk', 'Run']) { const clip = MODEL.animations.find(a => a.name === n); act[n] = mixer.clipAction(clip); act[n].play(); act[n].setEffectiveWeight(n === 'Idle' ? 1 : 0); }
     const bones = { rArm: findBone(root, 'RightArm'), rFore: findBone(root, 'RightForeArm'), rHand: findBone(root, 'RightHand'), lArm: findBone(root, 'LeftArm'), lFore: findBone(root, 'LeftForeArm'), lHand: findBone(root, 'LeftHand') };
-    return { g, root, model: true, mixer, act, bones, mats, hand, ring, w: { Idle: 1, Walk: 0, Run: 0 } };
+    return { g, root, model: true, mixer, act, bones, mats, hand, ring, rimK, w: { Idle: 1, Walk: 0, Run: 0 } };
   }
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 });
   const robe = mat(teamCol), skin = mat(0xd9a67e), dark = mat(0x2b2420);
@@ -1046,8 +1050,9 @@ function pointBone(bone, child, dir) {
   _q1.setFromUnitVectors(_v2, dir);
   bone.getWorldQuaternion(_q2); _q2.premultiply(_q1);
   bone.parent.getWorldQuaternion(_q3).invert();
-  bone.quaternion.copy(_q3.multiply(_q2));
+  if (BONE_W >= 1) bone.quaternion.copy(_q3.multiply(_q2)); else bone.quaternion.slerp(_q3.multiply(_q2), BONE_W);
 }
+let BONE_W = 1;
 const shellMats = {
   stone: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, flatShading: true, transparent: true, opacity: .75, roughness: .9 }),
   fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -1279,6 +1284,8 @@ class F {
   animate(dt, speed) {
     const b = this.body;
     const casting = this.castT > 0, guarding = this.armor > 0;
+    this.castBlend = casting ? Math.min(1, (this.castBlend || 0) + dt / .07) : Math.max(0, (this.castBlend || 0) - dt / .16); const posing = this.castBlend > 0 && this.castA;
+    if (b.rimK) b.rimK.value = this.aura >= 100 ? 1.3 + Math.sin(GT.value * 6) * .45 : .45 + this.aura / 100 * .35;
     if (b.model) {
       const air = !this.grounded;
       const t = { Idle: 0, Walk: 0, Run: 0 };
@@ -1288,10 +1295,11 @@ class F {
       b.act.Walk.timeScale = Math.max(.6, speed / 3);
       b.mixer.update(dt);
       if (b.root && !(casting && this.castA && this.castA.anim === 'spin')) b.root.rotation.y = Math.PI;
-      if (casting || guarding) {
+      if (posing || guarding) {
         b.g.updateMatrixWorld(true);
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y));
-        if (casting) {
+        if (posing) {
+          BONE_W = this.castBlend * this.castBlend * (3 - 2 * this.castBlend);
           const d = this.aim.clone(); d.y = Math.max(-.3, Math.min(.5, d.y)); d.normalize();
           const an = this.castAnim, k = 1 - Math.max(0, this.castT) / (this.castMax || .3);
           const arm = (side, dir) => { const B = b.bones; if (side) { pointBone(B.lArm, B.lFore, dir); pointBone(B.lFore, B.lHand, dir); } else { pointBone(B.rArm, B.rFore, dir); pointBone(B.rFore, B.rHand, dir); } };
@@ -1304,6 +1312,7 @@ class F {
           else if (an === 'overhead') arm(0, UP.clone().lerp(d, Math.min(1, k * 1.5)).normalize());
           else if (an === 'throw') arm(0, fwd.clone().negate().add(UP).normalize().lerp(d, Math.min(1, k * 1.8)).normalize());
           else arm(0, d);
+          BONE_W = 1;
         }
         if (guarding) { const d = fwd.clone().add(new V3(0, .9, 0)).normalize(); pointBone(b.bones.lArm, b.bones.lFore, d); pointBone(b.bones.lFore, b.bones.lHand, UP); }
         if (casting && b.bones.rHand) { b.bones.rHand.getWorldPosition(b.hand.position); b.hand.visible = true; if (Math.random() < dt * 45) handFx(this, b.hand.position); if (b.bones.lHand && Math.random() < dt * 25) handFx(this, b.bones.lHand.getWorldPosition(tmpH)); }
@@ -1539,12 +1548,42 @@ function inWall(w, p, r) {
   return Math.abs(dx * c - dz * s) < w.w / 2 + r && Math.abs(dx * s + dz * c) < w.d / 2 + r;
 }
 const IMPACT = { spikeline: 0xc8a26a, gust: 0xffffff, fire: 0xff7a2a, ice: 0x7ad0ff, rock: 0xc8a26a, air: 0xffffff, tornado: 0xe8dcc8 };
+const TRAIL = { fire: C(0xffa040), ice: C(0x9fe0ff), rock: C(0xb08a60), air: C(0xffffff), gust: C(0xffffff) };
+// Physical debris chunks (pooled) and ground decals (scorch marks, puddles, frost)
+const DEBRIS = [], DECALS = [], debGeo = new THREE.DodecahedronGeometry(.16, 0), decGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
+const debMat = { rock: new THREE.MeshStandardMaterial({ color: 0x7a5e44, flatShading: true, roughness: .95 }), ice: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .5, flatShading: true, roughness: .1 }), ember: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .9, .3), toneMapped: false }) };
+function debris(p, kind, n, spd = 6) {
+  for (let k = 0; k < n; k++) {
+    if (FXK < 1 && Math.random() > FXK) continue;
+    let d = DEBRIS.find(x => !x.on); if (!d) { if (DEBRIS.length >= 70) break; d = { m: new THREE.Mesh(debGeo), v: new V3(), on: false }; d.m.castShadow = true; scene.add(d.m); DEBRIS.push(d); }
+    d.on = true; d.t = R(1.1, 1.8); d.m.material = debMat[kind]; d.m.visible = true; d.m.position.copy(p).add(rv(.25, .2)); d.m.scale.setScalar(R(.6, 1.5)); d.v.set(R(-1, 1), R(.6, 1.4), R(-1, 1)).multiplyScalar(spd); d.spin = R(4, 12);
+  }
+}
+function decal(p, col, r, life, op = .55, add = false) {
+  if (p.y > 1.2) return;
+  const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
+  m.position.set(p.x, .05, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
+  if (DECALS.length > 24) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
+}
+function impactFx(p, sh, big) {
+  if (sh === 'rock' || sh === 'spikeline') debris(p, 'rock', Math.round(7 * big), 6);
+  else if (sh === 'ice') { debris(p, 'ice', Math.round(6 * big), 5); decal(p, 0xcfefff, 1.2 * big, 5, .45); }
+  else if (sh === 'fire') { debris(p, 'ember', Math.round(5 * big), 5); decal(p, 0x120a06, 1.1 * big, 5, .6); for (let k = 0; k < 6; k++) glow.emit(p.clone().add(rv(.4, 0)), new V3(R(-.3, .3), R(1.5, 3), R(-.3, .3)), COL.smoke, R(.5, .9), R(.6, 1), -.5, .25, 2); }
+  else if (sh === 'tsunami' || sh === 'water') { decal(p, 0x2a6a9a, 1.6 * big, 3, .5); for (let k = 0; k < 16; k++) glow.emit(p.clone().setY(.2), new V3(R(-3, 3), R(4, 8), R(-3, 3)), k % 2 ? COL.ice : COL.ice2, R(.15, .3), .7, 18, .9); }
+}
+function updateDebris(dt) {
+  for (const d of DEBRIS) { if (!d.on) continue; d.t -= dt; d.v.y -= 22 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += d.spin * dt; d.m.rotation.z += d.spin * .7 * dt;
+    if (d.m.position.y < .08) { d.m.position.y = .08; d.v.y *= -.35; d.v.x *= .6; d.v.z *= .6; d.spin *= .6; }
+    if (d.t < .3) d.m.scale.multiplyScalar(Math.pow(.02, dt)); if (d.t <= 0) { d.on = false; d.m.visible = false; } }
+  for (let i = DECALS.length - 1; i >= 0; i--) { const e = DECALS[i]; e.t -= dt; e.m.material.opacity = e.op * Math.min(1, e.t / (e.max * .4)); if (e.t <= 0) { scene.remove(e.m); e.m.material.dispose(); DECALS.splice(i, 1); } }
+}
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice') flashAt(p.pos, IMPACT[sh], sh === 'fire' ? 4 : 2.5, .3, 10);
   if (p.pos.y < 2.5 && sh !== 'air') shock(p.pos.clone().setY(.08), IMPACT[sh], sh === 'rock' ? 3.2 : 2.2, .35);
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
+  impactFx(p.pos, sh, p.a.big || 1);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
+function clearArena() { DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -1567,6 +1606,7 @@ function updateProjs(dt) {
       p.m.scale.setScalar(Math.min(1, p.t * 3) * Math.min(1, p.life * 2 + .2));
       for (let k = 0; k < 3; k++) { const ang = R(0, 6.28), h = R(0, 4.5), rr = .4 + h * .35; dust.emit(new V3(p.pos.x + Math.cos(ang) * rr, h, p.pos.z + Math.sin(ang) * rr), new V3(-Math.sin(ang) * 6, 2, Math.cos(ang) * 6), k ? COL.dirt2 : COL.air, R(.3, .7), .5, 0, .7); }
     }
+    if (!a.ground && sh !== 'tornado' && Math.random() < .85) glow.emit(p.pos, rv(.05), TRAIL[sh] || COL.air, R(.12, .26) * (a.big || 1), .2, 0, .55);
     let dead = p.life <= 0 || Math.hypot(p.pos.x, p.pos.z) > ARENA + 15;
     const gnd = sh === 'tornado' || a.ground;
     if (!dead && !gnd && p.pos.y < .1) dead = true;
@@ -2388,12 +2428,14 @@ function adaptQuality(dt) {
   if (AQ.t < 2) return;
   const fps = AQ.n / AQ.t; AQ.t = 0; AQ.n = 0;
   let lvl = AQ.lvl;
-  if (fps < (MOBILE ? 40 : 45) && lvl < AQ_STEPS.length) { lvl++; AQ.good = 0; }
+  if (fps < 50 && lvl < AQ_STEPS.length) { lvl++; AQ.good = 0; }
   else if (fps > 58) { AQ.good++; if (AQ.good >= 5 && lvl > 0) { lvl--; AQ.good = 0; } } else AQ.good = 0;
   if (lvl === AQ.lvl) return;
   AQ.lvl = lvl;
   renderer.setPixelRatio(Math.max(MOBILE ? .75 : 1, AQ.pr0 * AQ_STEPS[Math.min(lvl, AQ_STEPS.length - 1)]));
   if (bloomPass) bloomPass.enabled = lvl < AQ_STEPS.length;
+  FXK = (MOBILE ? .65 : 1) * [1, .85, .7, .55, .45][lvl];
+  { const want = lvl >= 3 ? 1024 : (HI && !MOBILE ? 4096 : 2048); if (sun.shadow.mapSize.x !== want) { sun.shadow.mapSize.set(want, want); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   resize();
 }
 function frame(now) {
@@ -2420,7 +2462,7 @@ function frame(now) {
       for (const f of fighters) f.step(dt);
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateDebris(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
