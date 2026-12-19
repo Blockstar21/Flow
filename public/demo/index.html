@@ -793,7 +793,7 @@ class F {
   constructor(id, team, el, name, kind, sk) {
     Object.assign(this, { id, team, el, name, kind, sk, E: ELS[el] });
     this.auth = kind !== 'puppet';
-    this.wallN = new V3(); this.pos = new V3(); this.prev = new V3(); this.v = new V3(); this.kb = new V3(); this.mv = new V3(); this.net = null; this.aim = new V3(0, 0, 1);
+    this.wallN = new V3(); this.hv = new V3(); this.coyote = 0; this.jumpCut = false; this.pos = new V3(); this.prev = new V3(); this.v = new V3(); this.kb = new V3(); this.mv = new V3(); this.net = null; this.aim = new V3(0, 0, 1);
     this.body = makeBody(TEAMCOL[team], this.E.col, sk); scene.add(this.body.g);
     if (this.E.god) {
       this.body.g.scale.setScalar(1.14);
@@ -808,7 +808,7 @@ class F {
     this.reset(new V3(), 0);
   }
   reset(p, yaw) {
-    this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
+    this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
     this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
@@ -953,12 +953,17 @@ class F {
     }
     let speedNow;
     if (this.auth) {
+      if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
       const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
-      this.pos.x += (this.mv.x * spd + this.kb.x) * dt;
-      this.pos.z += (this.mv.z * spd + this.kb.z) * dt;
+      // Movement feel: quick but smooth acceleration on the ground, momentum in the air
+      if (spd === 0 || this.burrow > 0 || this.dodgeT > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
+      else { const g = this.grounded, acc = g ? (this.mv.lengthSq() > .01 ? 16 : 22) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
+      this.pos.x += (this.hv.x + this.kb.x) * dt;
+      this.pos.z += (this.hv.z + this.kb.z) * dt;
       this.kb.multiplyScalar(Math.exp(-(this.grounded ? 5 : 1.6) * dt));
-      this.vy -= 32 * dt; this.pos.y += this.vy * dt;
+      this.coyote = this.grounded ? .12 : this.coyote - dt;
+      this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += this.vy * dt;
       this.floor = towerFloor(this);
       if (this.pos.y < this.floor) { if (this.vy < -14) burst(this.pos.clone(), 'rock', 6); this.pos.y = this.floor; this.vy = Math.max(0, this.vy); }
       const preX = this.pos.x, preZ = this.pos.z;
@@ -979,7 +984,7 @@ class F {
       if (this.grounded) this.wallJ = 0;
       if (this.blocking) { this.flow = Math.max(0, this.flow - 4 * dt); this.flowT = Math.max(this.flowT, .3); if (this.flow <= 0 || this.burrow > 0 || !this.alive) this.blocking = false; }
       if (this.kind === 'bot') { this.botBlock -= dt; this.blocking = this.botBlock > 0 && this.flow > 5; }
-      speedNow = this.mv.length() * spd;
+      speedNow = Math.hypot(this.hv.x, this.hv.z);
     } else {
       if (this.net) {
         if (this.pos.distanceTo(this.net.p) > 8) this.pos.copy(this.net.p); else this.pos.lerp(this.net.p, 1 - Math.exp(-14 * dt));
@@ -1305,7 +1310,7 @@ function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh =
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
 function clearArena() { strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
-const tmp = new V3();
+const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const p = projs[i], a = p.a;
@@ -1737,12 +1742,14 @@ const keys = {};
 let locked = false, mouseHeld = false, rmbHeld = false;
 function getPads() { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected); }
 const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
+function dz2(x, y) { const m = Math.hypot(x, y); if (m < .16) return [0, 0]; const k = Math.min(1, (m - .16) / .78) / m; return [x * k, y * k]; }
 function readPad(p, L) {
   const b = i => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5);
   const prev = L.prevBtn, now = []; for (let i = 0; i < 17; i++) now[i] = b(i);
   L.prevBtn = now;
   const edge = i => now[i] && !prev[i];
-  return { mx: dz(p.axes[0] || 0), mz: -dz(p.axes[1] || 0), lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
+  const ms = dz2(p.axes[0] || 0, p.axes[1] || 0);
+  return { mx: ms[0], mz: -ms[1], lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
     fire: [now[7], edge(3), edge(5), edge(4), false], jump: edge(0), jumpHeld: now[0], dodge: edge(1), heavy: edge(2), block: now[10] || now[13], lock: edge(11), auraDown: edge(6), auraUp: !now[6] && prev[6] };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
@@ -1767,7 +1774,7 @@ function pickLock(L, exclude) {
 }
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.grounded) f.vy = 11; else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
@@ -1857,6 +1864,8 @@ function controlLocal(L, dt) {
   }
   L.chainT = (L.chainT || 0) - dt;
   { const held = ((L.src === 'kbm' || L.src.kbm) && keys.Space) || padJump || (L === locals[0] && jumpTouch !== null);
+    if (L.jumpBuf > 0) { L.jumpBuf -= dt; if (f.grounded) { L.jumpBuf = 0; pJump(L); } }
+    if (f.jumpCut && !held && f.vy > 0) { f.vy *= .5; f.jumpCut = false; }
     if (f.glide && !f.grounded && held && f.vy < -2.2) { f.vy = -2.2; if (Math.random() < dt * 25) dust.emit(f.pos.clone().add(rv(.6, .2)), new V3(0, -2, 0), COL.air, R(.3, .6), .4, 0, .5, 2); } }
   { const kb = L.src === 'kbm' || L.src.kbm; const want = padBlock || (kb && (rmbHeld || keys.KeyV)) || (L === locals[0] && blockTouch !== null);
     if (want && !f.blocking && f.alive && state === 'play' && f.burrow <= 0 && f.flow > 5 && f.dodgeT <= 0) { f.blocking = true; f.blockStart = GT.value; f.streamT = 0; }
