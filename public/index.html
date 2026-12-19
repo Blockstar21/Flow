@@ -153,6 +153,7 @@ body.touchplay #lockbtn{display:block}
 .slot kbd{position:static;display:inline-block;min-width:28px;padding:2px 6px;margin:-2px auto 4px;border-radius:999px;background:var(--el);color:#1d140c;font:800 11px Rubik}
 .slot{place-items:start center;align-content:center;grid-template-rows:auto 1fr}
 #helpbtn{position:fixed;top:max(12px,env(safe-area-inset-top));left:96px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
+#settings{position:fixed;inset:0;display:grid;place-items:center;background:#000a;z-index:20;padding:16px}#setbox{background:#1d140cf2;border:1px solid #fff3;border-radius:18px;padding:18px 20px;max-width:680px;width:100%;max-height:92vh;overflow:auto}#setbox h3{margin:0 0 10px}#setbox h4{margin:14px 0 6px;opacity:.85}.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #fff1}.srow input[type=range]{width:min(220px,45vw)}.binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}.bind{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid #fff3;background:#ffffff0d;color:#fff;font:500 13px Rubik;cursor:pointer}.bind b{color:var(--sun)}.bind.wait{border-color:var(--sun);background:#ffb34722}
 #help{position:fixed;inset:0;display:grid;place-items:center;background:#0008;pointer-events:auto;z-index:5;padding:16px}
 #help .box{background:#1d140cf2;border:2px solid #fff3;border-radius:18px;padding:clamp(12px,3vh,18px) 20px;max-width:560px;width:100%;max-height:100%;overflow:auto}
 #help h3{margin:0 0 4px;font-size:22px}
@@ -191,6 +192,7 @@ body.touchplay #lockbtn{display:block}
 <body>
 <div id="views"></div>
 <div id="tint"></div>
+<div id="settings" class="hide"><div class="box" id="setbox"></div></div>
 <div id="toast" role="status"></div>
 <div id="hud" class="hide">
   <div id="tut" class="hide"><div class="tstep" id="tstep"></div><h3 id="ttitle"></h3><p id="ttext"></p><div class="row" id="tbtnrow"></div></div>
@@ -205,7 +207,7 @@ body.touchplay #lockbtn{display:block}
 </div>
 <div id="menu">
   <div class="wrap">
-    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button></div>
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button></div>
     <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
     <p class="sub">A 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
@@ -420,6 +422,101 @@ const SLOTNAME = ['Attack', 'Special', 'Defense', 'Move', 'Aura'];
 const KEYS = ['Click', 'Q', 'E', 'Shift', 'R'], PADKEYS = ['RT', 'Y', 'RB', 'LB', 'LT'];
 const NAMES = ['Kestrel', 'Ash', 'Moss', 'Juniper', 'Flint', 'Sable', 'Wren', 'Cinder', 'Brook', 'Vale'];
 const TEAMCOL = [0x5b86d6, 0xd65b50], TEAMCSS = ['#7fb0ff', '#ff8a80'];
+// ---------- Settings: volume, sensitivity, colorblind teams, remappable controls ----------
+const BIND_ACTS = [
+  ['attack', 'Basic attack', 'Digit1', 7], ['special', 'Special', 'KeyQ', 3], ['defense', 'Defense', 'KeyE', 5], ['move', 'Movement move', 'ShiftLeft', 4], ['aura', 'Aura special', 'KeyR', 6],
+  ['jump', 'Jump', 'Space', 0], ['dodge', 'Dodge', 'KeyC', 1], ['heavy', 'Heavy attack', 'KeyX', 2], ['block', 'Block', 'KeyV', 10], ['lock', 'Lock on', 'KeyT', 11], ['taunt', 'Taunt', 'KeyG', 12],
+  ['fwd', 'Move forward', 'KeyW', -1], ['back', 'Move back', 'KeyS', -1], ['left', 'Move left', 'KeyA', -1], ['right', 'Move right', 'KeyD', -1]
+];
+const PADNAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
+const SETDEF = { vol: 90, music: 50, sens: 1, padSens: 1, invY: false, cb: 'off', keys: {}, pad: {} };
+let SET = (() => { try { return Object.assign({}, SETDEF, JSON.parse(localStorage.getItem('flow-settings') || '{}')); } catch (e) { return Object.assign({}, SETDEF); } })();
+function saveSet() { try { localStorage.setItem('flow-settings', JSON.stringify(SET)); } catch (e) {} applySet(); }
+const keyLabel = c => !c ? '?' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? 'Space' : c.replace(/Left|Right/, '').replace('Arrow', '') || c;
+function keyOf(act) { const a = BIND_ACTS.find(x => x[0] === act); return SET.keys[act] || a[2]; }
+// Translate a pressed key into the default key of the action it is bound to.
+function transKey(code) {
+  for (const [act, , def] of BIND_ACTS) if (keyOf(act) === code) return def;
+  for (const [act, , def] of BIND_ACTS) if (code === def) return null; // default key of a moved action
+  return code;
+}
+function padOf(a) { return SET.pad[a[0]] != null ? SET.pad[a[0]] : a[3]; }
+// Pad: each action reads its default button; feed it the button the player chose.
+function padPerm(now) {
+  if (!Object.keys(SET.pad).length) return now;
+  const out = now.slice();
+  for (const a of BIND_ACTS) if (a[3] >= 0) out[a[3]] = !!now[padOf(a)];
+  return out;
+}
+function bindSwap(kind, act, val) {
+  const M = kind === 'k' ? SET.keys : SET.pad, A = BIND_ACTS.find(x => x[0] === act);
+  const cur = kind === 'k' ? keyOf(act) : padOf(A);
+  for (const B of BIND_ACTS) { if (B[0] === act || (kind === 'p' && B[3] < 0)) continue; const bv = kind === 'k' ? keyOf(B[0]) : padOf(B); if (bv === val) M[B[0]] = cur; }
+  M[act] = val;
+  for (const B of BIND_ACTS) if (M[B[0]] === (kind === 'k' ? B[2] : B[3])) delete M[B[0]];
+}
+const CBSETS = { off: [[0x5b86d6, 0xd65b50], ['#7fb0ff', '#ff8a80'], ['#4f8cff', '#ff5a4f']], rg: [[0x3b7dd8, 0xf0a030], ['#7fb0ff', '#ffc061'], ['#3b7dd8', '#f0a030']], by: [[0x20b2aa, 0xd0408a], ['#6fe0d6', '#ff8ac4'], ['#20b2aa', '#d0408a']] };
+function applySet() {
+  const cs = CBSETS[SET.cb] || CBSETS.off;
+  TEAMCOL[0] = cs[0][0]; TEAMCOL[1] = cs[0][1]; TEAMCSS[0] = cs[1][0]; TEAMCSS[1] = cs[1][1];
+  document.documentElement.style.setProperty('--blue', cs[2][0]); document.documentElement.style.setProperty('--red', cs[2][1]);
+  document.body.classList.toggle('cbmode', SET.cb !== 'off');
+  if (AU && AU.mg) AU.mg.gain.value = SET.vol / 100;
+  if (AU && AU.music) AU.music.gain.value = SET.music / 100 * .35;
+  const lab = ['attack', 'special', 'defense', 'move', 'aura'].map(keyOf).map(keyLabel); lab[0] = SET.keys.attack ? lab[0] : 'Click'; KEYS.splice(0, 5, ...lab);
+  const pl = ['attack', 'special', 'defense', 'move', 'aura'].map(a => SET.pad[a] != null ? PADNAME[SET.pad[a]] : null); PADKEYS.splice(0, 5, ...pl.map((x, i) => x || ['RT', 'Y', 'RB', 'LB', 'LT'][i]));
+}
+let bindWait = null;
+function renderSettings() {
+  const box = $('setbox'); if (!box) return;
+  const row = (l, h) => `<label class="srow"><span>${l}</span>${h}</label>`;
+  box.innerHTML = `<h3>Settings</h3>
+  ${row('Volume', `<input type="range" min="0" max="100" id="sVol" value="${SET.vol}">`)}
+  ${row('Music', `<input type="range" min="0" max="100" id="sMusic" value="${SET.music}">`)}
+  ${row('Mouse / touch look speed', `<input type="range" min="30" max="250" id="sSens" value="${Math.round(SET.sens * 100)}">`)}
+  ${row('Controller look speed', `<input type="range" min="30" max="250" id="sPad" value="${Math.round(SET.padSens * 100)}">`)}
+  ${row('Invert look up/down', `<input type="checkbox" id="sInv" ${SET.invY ? 'checked' : ''}>`)}
+  ${row('Colorblind teams', `<select id="sCb"><option value="off">Off (blue vs red)</option><option value="rg">Red-green safe (blue vs orange)</option><option value="by">Blue-yellow safe (teal vs pink)</option></select>`)}
+  <h4>Keyboard</h4><div class="binds">${BIND_ACTS.map(a => `<button class="bind${bindWait && bindWait[0] === 'k' && bindWait[1] === a[0] ? ' wait' : ''}" data-k="${a[0]}"><span>${a[1]}</span><b>${bindWait && bindWait[0] === 'k' && bindWait[1] === a[0] ? 'Press a key…' : (a[0] === 'attack' && !SET.keys.attack ? 'Click / 1' : keyLabel(keyOf(a[0])))}</b></button>`).join('')}</div>
+  <h4>Controller</h4><div class="binds">${BIND_ACTS.filter(a => a[3] >= 0).map(a => `<button class="bind${bindWait && bindWait[0] === 'p' && bindWait[1] === a[0] ? ' wait' : ''}" data-p="${a[0]}"><span>${a[1]}</span><b>${bindWait && bindWait[0] === 'p' && bindWait[1] === a[0] ? 'Press a button…' : PADNAME[padOf(a)]}</b></button>`).join('')}</div>
+  <div class="row"><button class="alt" id="sReset">Reset controls</button><button class="go" id="sClose">Done</button></div>`;
+  $('sCb').value = SET.cb;
+  $('sVol').oninput = e => { SET.vol = +e.target.value; saveSet(); };
+  $('sMusic').oninput = e => { SET.music = +e.target.value; saveSet(); };
+  $('sSens').oninput = e => { SET.sens = +e.target.value / 100; saveSet(); };
+  $('sPad').oninput = e => { SET.padSens = +e.target.value / 100; saveSet(); };
+  $('sInv').onchange = e => { SET.invY = e.target.checked; saveSet(); };
+  $('sCb').onchange = e => { SET.cb = e.target.value; saveSet(); if (state === 'menu') renderCards(); };
+  box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { bindWait = ['k', b.dataset.k]; renderSettings(); });
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { bindWait = ['p', b.dataset.p, null]; renderSettings(); });
+  $('sReset').onclick = () => { SET.keys = {}; SET.pad = {}; bindWait = null; saveSet(); renderSettings(); };
+  $('sClose').onclick = () => showSettings(false);
+}
+function showSettings(on) { bindWait = null; $('settings').classList.toggle('hide', !on); if (on) { renderSettings(); if (document.pointerLockElement) document.exitPointerLock(); } }
+addEventListener('keydown', e => {
+  if (!bindWait || bindWait[0] !== 'k') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code !== 'Escape') bindSwap('k', bindWait[1], e.code);
+  bindWait = null; saveSet(); renderSettings();
+}, true);
+// Remap layer: runs first and re-sends the key as the default key of its action.
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  if (!e.isTrusted || bindWait || !Object.keys(SET.keys).length) return;
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const t = transKey(e.code);
+  if (t === e.code) return;
+  e.stopImmediatePropagation();
+  if (t === 'Space' || t === 'Tab' || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (t) dispatchEvent(new KeyboardEvent(type, { code: t, key: t, repeat: e.repeat, bubbles: true }));
+}, true);
+function settingsPadTick() {
+  if (!bindWait || bindWait[0] !== 'p') return;
+  const p = getPads()[0]; if (!p) return;
+  const pressed = p.buttons.map(b => b.pressed);
+  if (bindWait[2] == null) { bindWait[2] = pressed; return; }
+  const i = pressed.findIndex((v, k) => v && !bindWait[2][k]); bindWait[2] = pressed;
+  if (i >= 0 && i !== 16) { bindSwap('p', bindWait[1], i); bindWait = null; saveSet(); renderSettings(); }
+}
 
 // ---------- Renderer, scene ----------
 const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2459,7 +2556,7 @@ function unlockAudio() {
   const ir = c.createBuffer(2, sr * 2.2, sr);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t / 2.2, 3) * (t < .01 ? t / .01 : 1); } }
   const verb = c.createConvolver(); verb.buffer = ir; const vg = c.createGain(); vg.gain.value = .32; verb.connect(vg).connect(master);
-  AU = { c, master, verb, noise, brown };
+  AU = { c, master, verb, noise, brown, mg }; applySet();
   // ambient wind bed
   const wsrc = c.createBufferSource(); wsrc.buffer = brown; wsrc.loop = true;
   const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 380; wf.Q.value = .6;
@@ -2891,7 +2988,7 @@ const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
 function dz2(x, y) { const m = Math.hypot(x, y); if (m < .16) return [0, 0]; const k = Math.min(1, (m - .16) / .78) / m; return [x * k, y * k]; }
 function readPad(p, L) {
   const b = i => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5);
-  const prev = L.prevBtn, now = []; for (let i = 0; i < 17; i++) now[i] = b(i);
+  const prev = L.prevBtn, raw = []; for (let i = 0; i < 17; i++) raw[i] = b(i); const now = padPerm(raw);
   L.prevBtn = now;
   const edge = i => now[i] && !prev[i];
   const ms = dz2(p.axes[0] || 0, p.axes[1] || 0);
@@ -2952,7 +3049,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
   if (touchy || state === 'menu') return;
   const L = kbmLocal(); if (!L) return;
-  if (locked || e.buttons) { L.yaw -= e.movementX * .0026; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + e.movementY * .0022)); }
+  if (locked || e.buttons) { L.yaw -= e.movementX * .0026 * SET.sens; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + e.movementY * .0022 * SET.sens * (SET.invY ? -1 : 1))); }
 });
 const joy = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
 $('joy').addEventListener('touchstart', e => { unlockAudio(); const t = e.changedTouches[0]; joy.id = t.identifier; e.preventDefault(); moveJoy(t); }, { passive: false });
@@ -2966,7 +3063,7 @@ addEventListener('touchmove', e => {
   const L = locals[0];
   for (const t of e.changedTouches) {
     if (t.identifier === joy.id) moveJoy(t);
-    if (t.identifier === look.id && L) { L.yaw -= (t.clientX - look.x) * .0072; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + (t.clientY - look.y) * .005)); look.x = t.clientX; look.y = t.clientY; }
+    if (t.identifier === look.id && L) { L.yaw -= (t.clientX - look.x) * .0072 * SET.sens; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + (t.clientY - look.y) * .005 * SET.sens * (SET.invY ? -1 : 1))); look.x = t.clientX; look.y = t.clientY; }
   }
 }, { passive: false });
 addEventListener('touchend', e => {
@@ -2999,7 +3096,7 @@ function controlLocal(L, dt) {
   if (p) {
     const s = readPad(p, L);
     if (s.mx || s.mz) { ix = s.mx; iz = s.mz; }
-    L.yaw -= s.lx * Math.abs(s.lx) * 4 * dt + s.lx * 1.2 * dt; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + s.ly * 1.9 * dt));
+    L.yaw -= (s.lx * Math.abs(s.lx) * 4 * dt + s.lx * 1.2 * dt) * SET.padSens; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + s.ly * 1.9 * dt * SET.padSens * (SET.invY ? -1 : 1)));
     if (s.auraDown) auraPress(L);
     if (s.heavy) pHeavy(L);
     if (s.lock) pLock(L);
@@ -3360,7 +3457,7 @@ function frame(now) {
     menuAng += dt * .05;
     menuCam.position.set(Math.sin(menuAng) * 34, 7, Math.cos(menuAng) * 34); menuCam.lookAt(0, 2, 0);
     sun.position.copy(sunDir).multiplyScalar(100); sun.target.position.set(0, 0, 0);
-    menuPad(); mapTick(dt);
+    menuPad(); settingsPadTick(); mapTick(dt);
     updateFx(dt, menuCam.position);
     drawViews([{ cam: menuCam, x: 0, w: innerWidth }]);
   } else {
@@ -3407,6 +3504,7 @@ function frame(now) {
 // ---------- Menu ----------
 let menuPrev = [[], []];
 function menuPad() {
+  if (!$('settings').classList.contains('hide')) return;
   const pads = getPads();
   pads.slice(0, 2).forEach((p, pi) => {
     const now = p.buttons.map(b => b.pressed), prev = menuPrev[pi] || [];
@@ -3430,6 +3528,9 @@ function badge(i, c) { const k = inputKind(); const t = k === 'touch' ? SLOTNAME
 addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards(); });
 function renderMatch() { const rep = { water: 'water', fire: 'fire', air: 'air', earth: 'earth', lightning: 'zeus', metal: 'metal', plant: 'plant', sand: 'sand', shadow: 'shadow', light: 'light' }; const sp = t => `<span class="e" style="--el:${ELS[rep[t]].css}">${TNAME[t]}</span>`; $('match').innerHTML = 'Strong hits do 50% more. ' + Object.keys(STRONG).map(t => `${sp(t)} beats ${STRONG[t].map(sp).join(' &amp; ')}`).join(' · '); }
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
+$('setBtn').onclick = () => showSettings(true);
+addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').classList.contains('hide') && !bindWait) showSettings(false); });
+applySet();
 $('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
 function renderSkins() {
   const cur = mySkin();
