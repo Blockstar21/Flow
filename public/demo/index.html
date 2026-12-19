@@ -315,6 +315,7 @@ const typeMult = (atk, def) => (STRONG[tp(atk)] || []).includes(tp(def)) ? 1.5 :
 const strongVs = el => (STRONG[tp(el)] || []).map(t => TNAME[t]).join(' & ');
 const weakVs = el => Object.keys(STRONG).filter(t => STRONG[t].includes(tp(el))).map(t => TNAME[t]).join(' & ');
 const ELK = Object.keys(ELS);
+const DODGE_COST = 8; // under half of the cheapest movement ability (20)
 const COMBO = {
   earth: [{ n: 'Stone tower', d: 'Raises a rock pillar under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'earth' },
           { n: 'Mega boulder', d: 'A huge boulder that smashes everything near it', k: 'proj', ac: 25, cd: 1, shape: 'rock', big: 2.2, dmg: 22, spd: 30, r: 1.4, kb: 16, splash: 5, grav: 7, life: 2.5 }],
@@ -816,9 +817,9 @@ class F {
   destroy() { scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); this.tags.forEach(t => t.remove()); }
   get grounded() { return this.pos.y <= (this.floor || 0) + .001; }
   dodge(dir) {
-    if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < 15) { if (this.kind === 'local' && this.flow < 15) this.lowFlow = .4; return false; }
+    if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < DODGE_COST) { if (this.kind === 'local' && this.flow < DODGE_COST) this.lowFlow = .4; return false; }
     const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
-    this.flow -= 15; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d;
+    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d;
     this.kb.addScaledVector(d, 24); this.streamT = 0;
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
     if (tut) tutEvent('dodge');
@@ -2198,7 +2199,7 @@ function frame(now) {
         const f = L.f;
         L.hpfill.style.width = f.hp + '%'; L.hpnum.textContent = Math.ceil(f.hp);
         f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; L.slots[i].style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(3)); L.slots[i].classList.toggle('ready', f.cd[i] <= 0 && ok); L.slots[i].classList.toggle('low', !ok); });
-        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { btn.style.setProperty('--p', (f.cd[9] / 6).toFixed(3)); return; } if (i === 'h') { btn.classList.toggle('low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { btn.classList.toggle('low', f.flow < 15); btn.style.setProperty('--p', Math.max(0, f.dodgeCd / .7).toFixed(3)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; btn.style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(3)); btn.classList.toggle('ready', f.cd[+i] <= 0 && ok); btn.classList.toggle('low', !ok); });
+        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { btn.style.setProperty('--p', (f.cd[9] / 6).toFixed(3)); return; } if (i === 'h') { btn.classList.toggle('low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { btn.classList.toggle('low', f.flow < DODGE_COST); btn.style.setProperty('--p', Math.max(0, f.dodgeCd / .7).toFixed(3)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; btn.style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(3)); btn.classList.toggle('ready', f.cd[+i] <= 0 && ok); btn.classList.toggle('low', !ok); });
         L.flowfill.style.width = f.flow + '%'; L.aurafill.style.width = f.aura + '%'; L.aurabar.classList.toggle('full', f.aura >= 100);
         f.lowFlow = (f.lowFlow || 0) - dt; L.flowbar.classList.toggle('warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
@@ -2314,7 +2315,7 @@ function helpHTML(el) {
   const mv = kind === 'pad' ? ['Left stick', 'Move', ''] : kind === 'touch' ? ['Left pad', 'Move', ''] : ['WASD', 'Move', ''];
   const aim = kind === 'pad' ? ['Right stick', 'Aim', ''] : kind === 'touch' ? ['Drag', 'Aim', 'Drag on the right side of the screen'] : ['Mouse', 'Aim', 'Click the game to lock the mouse'];
   const jump = kind === 'pad' ? ['A', 'Jump', ''] : kind === 'touch' ? ['Jump', 'Jump', ''] : ['Space', 'Jump', ''];
-  const dodge = kind === 'pad' ? ['B', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : kind === 'touch' ? ['Dodge', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : ['C / Ctrl', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'];
+  const dodge = kind === 'pad' ? ['B', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'] : kind === 'touch' ? ['Dodge', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'] : ['C / Ctrl', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'];
   const auraK = kind === 'pad' ? 'Hold LT' : kind === 'touch' ? 'Hold Aura' : 'Hold R', atkK = kind === 'pad' ? 'RT' : kind === 'touch' ? 'Attack' : 'Click', jK = kind === 'pad' ? 'A' : kind === 'touch' ? 'Jump' : 'Space';
   const C2 = COMBO[el], combos = [[auraK + ' + ' + jK, C2[0].n, `Costs 35 Aura. ${C2[0].d}`], [auraK + ' + ' + atkK, C2[1].n, `Costs 25 Aura. ${C2[1].d}`]];
   const comboRows = combos.map(r => `<span class="k" style="--el:#d97bff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
