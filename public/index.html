@@ -120,6 +120,7 @@ input{width:11em}
 #tbtns .b4{width:70px;height:70px;right:118px;bottom:168px;--el:#d97bff}
 #tbtns .b4.ready{animation:pulse 1s infinite alternate}
 #tbtns .bj{width:56px;height:56px;right:186px;bottom:96px;font-size:12px}
+#tbtns .bd{width:60px;height:60px;right:184px;bottom:14px;font-size:12px}
 @keyframes pulse{to{box-shadow:0 0 26px #d97bff;transform:scale(1.06)}}
 .touchy #touch.on~* .abil,.touchy .abil{display:none}
 .touchy .hpbox{top:max(64px,calc(env(safe-area-inset-top) + 56px));bottom:auto;left:max(12px,env(safe-area-inset-left))}
@@ -217,7 +218,7 @@ input{width:11em}
       </div>
       <p class="note" id="padnote"></p>
     </div>
-    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · Y Aura special · A jump.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · Y Aura special · A jump · B dodge.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
   </div>
 </div>
@@ -417,7 +418,7 @@ const glowTex = (() => { const c = document.createElement('canvas'); c.width = c
 const ringGeo = new THREE.RingGeometry(.55, .75, 32).rotateX(-Math.PI / 2);
 function findBone(root, end) { let b = null; root.traverse(o => { if (!b && o.isBone && o.name.endsWith(end)) b = o; }); return b; }
 function makeBody(teamCol, elCol) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: teamCol, transparent: true, opacity: .55, depthWrite: false }));
   ring.position.y = .03;
   const hand = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: elCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -487,22 +488,33 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.flow = 100; this.flowT = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
   }
   destroy() { scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); this.tags.forEach(t => t.remove()); }
   get grounded() { return this.pos.y <= .001; }
+  dodge(dir) {
+    if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < 15) { if (this.kind === 'local' && this.flow < 15) this.lowFlow = .4; return false; }
+    const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
+    this.flow -= 15; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d;
+    this.kb.addScaledVector(d, 24); this.streamT = 0;
+    for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
+    if (tut) tutEvent('dodge');
+    return true;
+  }
   hurt(dmg, dir, kb, src, a) {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
+    if (this.dodgeT > 0) { if (this.auth && dmg >= 1) popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); return; }
     this.flash = .12;
-    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 6 ? 3 : 1));
+    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     if (!this.auth) return; // the owning device decides damage for puppets
     if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
     const tm = src && src.el ? typeMult(src.el, this.el) : 1;
     dmg *= tm;
+    if (src && src.kind === 'bot' && this.kind === 'local') dmg *= [.5, .75, 1][diff];
     if (this.armor > 0) dmg *= 1 - this.armorA.red;
     this.hp -= dmg;
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
@@ -565,7 +577,8 @@ class F {
     }
     b.ring.visible = true; if (b.model) b.mixer.timeScale = 1;
     this.castT -= dt; this.flash -= dt; this.slow -= dt; this.armor -= dt; this.dashT -= dt;
-    this.root -= dt; this.chillT -= dt;
+    this.root -= dt; this.chillT -= dt; this.dodgeT -= dt; this.dodgeCd -= dt;
+    if (this.dodgeT > 0 && Math.random() < .6) dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5), COL.air, R(.4, .7), .3, 0, .5);
     if (this.streamT > 0) {
       this.streamT -= dt; const a = this.streamA;
       if (this.kind !== 'local') this.aim.set(Math.sin(this.yaw), this.aim.y, Math.cos(this.yaw)).normalize();
@@ -618,8 +631,8 @@ class F {
     if (this.slam) { if (this.pos.y > .4) this.airT += dt; else if (this.airT > .3) { gust(this, this.slam); this.slam = false; } }
     let dy = this.yaw - b.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     b.g.rotation.y += dy * Math.min(1, dt * 14);
-    b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y, this.pos.z);
-    b.g.rotation.x = 0;
+    b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
+    b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : 0;
     this.animate(dt, speedNow);
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
@@ -838,7 +851,18 @@ class Local {
     const dir = new V3(); this.cam.getWorldDirection(dir);
     let dist = 80;
     if (dir.y < -.01) dist = Math.min(dist, -this.cam.position.y / dir.y);
-    return this.cam.position.clone().addScaledVector(dir, dist).sub(this.f.pos.clone().add(new V3(0, 1.4, 0))).normalize();
+    const o = this.f.pos.clone().add(new V3(0, 1.4, 0));
+    const raw = this.cam.position.clone().addScaledVector(dir, dist).sub(o).normalize();
+    const assist = touchy || (this.src !== 'kbm' && !this.src.kbm) || (this.src === 'kbm' && locals.length === 1 && getPads().length > 0);
+    if (!assist) return raw;
+    let best = null, ba = .26;
+    for (const f of fighters) {
+      if (f.team === this.f.team || !f.alive || f.burrow > 0) continue;
+      const v = f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.v, Math.min(.6, f.pos.distanceTo(o) / 45)).sub(o);
+      if (v.length() > 45) continue;
+      const ang = v.angleTo(raw); if (ang < ba) { ba = ang; best = v.normalize(); }
+    }
+    return best || raw;
   }
 }
 function buildViews(specs) {
@@ -855,7 +879,7 @@ function buildViews(specs) {
   });
   const solo = locals.length === 1;
   $('touch').classList.toggle('on', solo);
-  if (solo) { const E = locals[0].f.E; $('tbtns').innerHTML = E.ab.map((a, i) => `<button class="b${i}" data-i="${i}" style="${a.ult ? '' : '--el:' + E.css}"><span>${a.n}<small>${a.ult ? 'Aura' : SLOTNAME[i]}</small></span></button>`).join('') + '<button class="bj" data-i="j" style="--el:#fff8">Jump</button>'; }
+  if (solo) { const E = locals[0].f.E; $('tbtns').innerHTML = E.ab.map((a, i) => `<button class="b${i}" data-i="${i}" style="${a.ult ? '' : '--el:' + E.css}"><span>${a.n}<small>${a.ult ? 'Aura' : SLOTNAME[i]}</small></span></button>`).join('') + '<button class="bj" data-i="j" style="--el:#fff8">Jump</button><button class="bd" data-i="d" style="--el:#9ef0ff">Dodge</button>'; }
   $('helpbtn').classList.toggle('hide', false);
   $('pip0').innerHTML = $('pip1').innerHTML = '<span></span><span></span><span></span>';
 }
@@ -898,6 +922,7 @@ const TUT = [
   { t: 'Special move', x: k => `Press ${k.b(1)} to use ${k.n(1)}. ${k.d(1)}.` },
   { t: 'Defense', x: k => `Press ${k.b(2)} to use ${k.n(2)}. ${k.d(2)}.` },
   { t: 'Movement move', x: k => `Press ${k.b(3)} to use ${k.n(3)}. ${k.d(3)}.` },
+  { t: 'Dodge', x: k => `Press ${k.dodge} to roll out of the way. While rolling, nothing can hit you. Try it now.` },
   { t: 'Flow is your stamina', x: k => `Every move spends Flow, the blue bar. Keep attacking until your Flow drops low. It refills when you stop for a moment.` },
   { t: 'Build your Aura', x: k => `Landing hits fills Aura, the purple bar above Flow. Hit the dummy until Aura is full.` },
   { t: 'Unleash your Aura special', x: k => `Aura is full. Press ${k.b(4)} to unleash ${k.n(4)}!` },
@@ -907,7 +932,7 @@ const TUT = [
 function tutKeys() {
   const f = locals[0].f, kind = inputKind(), E = f.E;
   const b = i => `<span class="k" style="--el:${i === 4 ? '#d97bff' : E.css}">${kind === 'touch' ? E.ab[i].n : keyFor(i, kind)}</span>`;
-  return { b, n: i => E.ab[i].n, d: i => E.ab[i].d, move: kind === 'pad' ? 'the left stick' : kind === 'touch' ? 'the pad on the left' : 'WASD', aim: kind === 'pad' ? 'the right stick' : kind === 'touch' ? 'a drag on the right side' : 'the mouse', dummy: ELS[tut.dummy.el].name, me: E.name };
+  return { dodge: `<span class="k" style="--el:#9ef0ff">${kind === 'pad' ? 'B' : kind === 'touch' ? 'Dodge' : 'C'}</span>`, b, n: i => E.ab[i].n, d: i => E.ab[i].d, move: kind === 'pad' ? 'the left stick' : kind === 'touch' ? 'the pad on the left' : 'WASD', aim: kind === 'pad' ? 'the right stick' : kind === 'touch' ? 'a drag on the right side' : 'the mouse', dummy: ELS[tut.dummy.el].name, me: E.name };
 }
 function tutRender() {
   const st = TUT[tut.step];
@@ -918,7 +943,7 @@ function tutRender() {
   const btn = (label, fn, cls = 'alt') => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; row.append(b); };
   if (st.end) { btn('Play vs bots', () => { mode = 'solo'; toMenu(); startOffline(); lockMouse(); }, 'go'); btn('Back to menu', () => toMenu()); }
   else { if (st.next) btn('Next', () => tutNext(), 'go'); btn('Skip step', () => tutNext()); }
-  if (tut.step === 7) locals[0].f.aura = Math.max(locals[0].f.aura, 100);
+  if (tut.step === 8) locals[0].f.aura = Math.max(locals[0].f.aura, 100);
 }
 function tutNext() { if (!tut) return; tut.step = Math.min(TUT.length - 1, tut.step + 1); tut.hits = 0; feed('Step complete'); tutRender(); }
 function tutEvent(type, x) {
@@ -926,7 +951,8 @@ function tutEvent(type, x) {
   const s = tut.step;
   if (type === 'hit' && s === 1) { tut.hits++; if (tut.hits >= 3) tutNext(); }
   if (type === 'cast' && s >= 2 && s <= 4 && x === s - 1) setTimeout(tutNext, 700);
-  if (type === 'cast' && s === 7 && x === 4) setTimeout(tutNext, 1200);
+  if (type === 'cast' && s === 8 && x === 4) setTimeout(tutNext, 1200);
+  if (type === 'dodge' && s === 5) setTimeout(tutNext, 600);
 }
 function tutTick(dt) {
   if (!tut) return;
@@ -934,8 +960,8 @@ function tutTick(dt) {
   if (d.hp < 40 || !d.alive) { d.alive = true; d.hp = 100; d.body.g.rotation.x = 0; }
   if (!f.alive || f.hp < 30) { f.alive = true; f.hp = 100; }
   if (tut.step === 0) { tut.walk += Math.hypot(f.v.x, f.v.z) * dt; if (tut.walk > 8) tutNext(); }
-  if (tut.step === 5 && f.flow < 35) tutNext();
-  if (tut.step === 6 && f.aura >= 100) tutNext();
+  if (tut.step === 6 && f.flow < 35) tutNext();
+  if (tut.step === 7 && f.aura >= 100) tutNext();
 }
 function startTutorial() {
   score = [0, 0];
@@ -1002,10 +1028,11 @@ function readPad(p, L) {
   L.prevBtn = now;
   const edge = i => now[i] && !prev[i];
   return { mx: dz(p.axes[0] || 0), mz: -dz(p.axes[1] || 0), lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
-    fire: [now[7] || now[2], edge(6), edge(5) || edge(1), edge(4) || edge(10), edge(3) || edge(11)], jump: edge(0) };
+    fire: [now[7] || now[2], edge(6), edge(5), edge(4) || edge(10), edge(3) || edge(11)], jump: edge(0), dodge: edge(1) };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
 function pCast(L, i) { if (L && L.f.alive && state === 'play') L.f.cast(i, L.aimDir()); }
+function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
 function pJump(L) { if (L && L.f.alive && L.f.grounded && state === 'play') L.f.vy = 11; }
 addEventListener('keydown', e => {
   keys[e.code] = true;
@@ -1014,6 +1041,7 @@ addEventListener('keydown', e => {
   const m = { Digit1: 0, Digit2: 1, KeyQ: 1, Digit3: 2, KeyE: 2, Digit4: 3, ShiftLeft: 3, ShiftRight: 3, KeyF: 3, KeyR: 4, Digit5: 4 }[e.code];
   if (m !== undefined) pCast(L, m);
   if (e.code === 'Space') { pJump(L); e.preventDefault(); }
+  if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') { pDodge(L); e.preventDefault(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHeld = false; });
@@ -1055,9 +1083,9 @@ addEventListener('touchend', e => {
 });
 addEventListener('touchcancel', () => { joy.id = look.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; });
 let touchFire = null;
-$('tbtns').addEventListener('touchstart', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); unlockAudio(); if (b.dataset.i === '0') touchFire = e.changedTouches[0].identifier; b.dataset.i === 'j' ? pJump(locals[0]) : pCast(locals[0], +b.dataset.i); }, { passive: false });
+$('tbtns').addEventListener('touchstart', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); unlockAudio(); if (b.dataset.i === '0') touchFire = e.changedTouches[0].identifier; b.dataset.i === 'j' ? pJump(locals[0]) : b.dataset.i === 'd' ? pDodge(locals[0]) : pCast(locals[0], +b.dataset.i); }, { passive: false });
 addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === touchFire) touchFire = null; });
-$('tbtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.i === 'j' ? pJump(locals[0]) : pCast(locals[0], +b.dataset.i); });
+$('tbtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.i === 'j' ? pJump(locals[0]) : b.dataset.i === 'd' ? pDodge(locals[0]) : pCast(locals[0], +b.dataset.i); });
 
 function controlLocal(L, dt) {
   const f = L.f;
@@ -1078,6 +1106,7 @@ function controlLocal(L, dt) {
     L.yaw -= s.lx * 2.8 * dt; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + s.ly * 1.9 * dt));
     s.fire.forEach((on, i) => { if (on) pCast(L, i); });
     if (s.jump) pJump(L);
+    if (s.dodge) pDodge(L);
   }
   f.mv.copy(fwd).multiplyScalar(iz).addScaledVector(right, ix);
   if (f.mv.lengthSq() > 1) f.mv.normalize();
@@ -1109,9 +1138,9 @@ function brain(f, dt) {
   if (f.dummy) { f.mv.set(0, 0, 0); return; }
   f.think -= dt; f.botCd -= dt;
   if (f.think <= 0) {
-    f.think = R(.3, .8);
+    f.think = diff === 0 ? R(.7, 1.3) : R(.35, .9);
     let best = null, bd = 1e9;
-    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' ? -3 : 0) - (BEATS[f.el] === o.el ? 5 : 0); if (d < bd) { bd = d; best = o; } }
+    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' && diff === 2 ? -3 : 0) - (BEATS[f.el] === o.el ? 5 : 0); if (d < bd) { bd = d; best = o; } }
     f.target = best;
     if (Math.random() < .35) f.strafe *= -1;
     f.want = f.el === 'fire' ? R(7, 13) : R(11, 19);
@@ -1126,13 +1155,14 @@ function brain(f, dt) {
   if (f.mv.lengthSq() > 1) f.mv.normalize();
   if (f.castT <= 0) f.yaw = Math.atan2(to.x, to.z);
   if (f.botCd > 0) return;
-  const th = threat(f), E = f.E, rate = [.45, .8, 1.2][diff];
+  const th = threat(f), E = f.E, rate = [.28, .55, 1][diff];
+  if (th && diff > 0 && f.dodgeCd <= 0 && Math.random() < .25 * rate) { f.dodge(perp.clone().multiplyScalar(f.strafe)); f.botCd = R(.4, .8); return; }
   if (f.aura >= 100) { const u = E.ab[4]; const near = u.k === 'quake' ? d < u.rad * .8 : d < 22; if (near && f.cast(4, u.k === 'quake' ? to : to.clone().add(new V3(0, 0, 0)))) { f.botCd = R(.5, 1); return; } }
   for (const i of [3, 2, 1, 0]) {
     const a = E.ab[i]; if (f.cd[i] > 0 || f.flow < a.c + 5) continue;
     let use = false, aim;
     const lead = t.pos.clone().addScaledVector(t.v, Math.min(1.2, d / (a.spd || 40))).add(new V3(0, 1, 0));
-    const err = [.09, .05, .02][diff] * d;
+    const err = [.18, .1, .035][diff] * d;
     lead.x += R(-err, err); lead.z += R(-err, err);
     const shoot = lead.sub(f.pos.clone().add(new V3(0, 1.4, 0))).normalize();
     if (a.k === 'proj') { use = d < a.spd * (a.life || 2.2) * .7 && Math.random() < dt * 24 * rate; aim = shoot; }
@@ -1382,7 +1412,7 @@ function frame(now) {
         const f = L.f;
         L.hpfill.style.width = f.hp + '%'; L.hpnum.textContent = Math.ceil(f.hp);
         f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; L.slots[i].style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(3)); L.slots[i].classList.toggle('ready', f.cd[i] <= 0 && ok); L.slots[i].classList.toggle('low', !ok); });
-        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'j') return; const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; btn.style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(3)); btn.classList.toggle('ready', f.cd[+i] <= 0 && ok); btn.classList.toggle('low', !ok); });
+        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'j') return; if (i === 'd') { btn.classList.toggle('low', f.flow < 15); btn.style.setProperty('--p', Math.max(0, f.dodgeCd / .7).toFixed(3)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; btn.style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(3)); btn.classList.toggle('ready', f.cd[+i] <= 0 && ok); btn.classList.toggle('low', !ok); });
         L.flowfill.style.width = f.flow + '%'; L.aurafill.style.width = f.aura + '%'; L.aurabar.classList.toggle('full', f.aura >= 100);
         f.lowFlow = (f.lowFlow || 0) - dt; L.flowbar.classList.toggle('warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
@@ -1471,7 +1501,8 @@ function helpHTML(el) {
   const mv = kind === 'pad' ? ['Left stick', 'Move', ''] : kind === 'touch' ? ['Left pad', 'Move', ''] : ['WASD', 'Move', ''];
   const aim = kind === 'pad' ? ['Right stick', 'Aim', ''] : kind === 'touch' ? ['Drag', 'Aim', 'Drag on the right side of the screen'] : ['Mouse', 'Aim', 'Click the game to lock the mouse'];
   const jump = kind === 'pad' ? ['A', 'Jump', ''] : kind === 'touch' ? ['Jump', 'Jump', ''] : ['Space', 'Jump', ''];
-  const extra = [mv, aim, jump].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const dodge = kind === 'pad' ? ['B', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : kind === 'touch' ? ['Dodge', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : ['C / Ctrl', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'];
+  const extra = [mv, aim, jump, dodge].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
   return `<h3 style="color:${E.css}">${E.name} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${E.name} hits ${ELS[BEATS[el]].name} 50% harder and does less to ${ELS[LOSES[el]].name}.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
