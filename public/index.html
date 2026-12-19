@@ -1245,7 +1245,7 @@ function boot(d) {
   requestAnimationFrame(frame);
   const ready = () => { $('play').disabled = false; $('play').textContent = 'Fight'; };
   try {
-    new THREE.GLTFLoader().load('soldier.glb', g => { MODEL = g; $('load').textContent = ''; ready(); },
+    new THREE.GLTFLoader().load('soldier.gltf.json', g => { MODEL = g; $('load').textContent = ''; ready(); },
       x => { $('load').textContent = `Loading characters… ${(x.loaded / 1e6).toFixed(1)} MB`; },
       () => { $('load').textContent = 'Characters could not load, using simple ones.'; ready(); });
   } catch (e) { ready(); }
