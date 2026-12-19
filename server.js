@@ -11,7 +11,8 @@ const MAX_ROOM = 8;
 const srv = http.createServer((req, res) => {
   let u;
   try { u = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
-  if (u === '/') u = '/index.html';
+  if (u === '/demo') { res.writeHead(301, { Location: '/demo/' }); return res.end(); }
+  if (u.endsWith('/')) u += 'index.html';
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
   const f = path.normalize(path.join(PUB, u));
   if (!f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
