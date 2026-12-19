@@ -139,6 +139,16 @@ input{width:11em}
 .card .keyb{display:inline-block;min-width:24px;padding:0 6px;margin-right:6px;border-radius:999px;background:var(--el);color:#1d140c;font:800 11px/18px Rubik;text-align:center}
 .card ol{list-style:none;padding-left:0}
 .hide{display:none!important}
+.match{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700;font-size:14px;margin:6px 0 0}
+.match span.e{padding:3px 10px;border-radius:999px;background:var(--el);color:#1d140c}
+.card .mu{margin:6px 0 0;font-size:12px;color:#f3e6d0}
+#tut{position:fixed;top:max(64px,calc(env(safe-area-inset-top) + 56px));left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 24px));background:#1d140ce6;border:2px solid var(--sun);border-radius:16px;padding:12px 16px;pointer-events:auto;text-align:left}
+#tut h3{margin:2px 0 4px;font-size:19px}#tut p{margin:0;font-size:14px;color:#f3e6d0}
+#tut .tstep{font-size:12px;color:var(--sun);font-weight:700}
+#tut .row{margin-top:10px}#tut button.go{font-size:16px;padding:10px 22px}
+#tut .k{display:inline-block;padding:0 8px;border-radius:999px;background:var(--el,#fff);color:#1d140c;font:800 12px/20px Rubik}
+.touchy #tut{top:max(8px,env(safe-area-inset-top));width:min(420px,calc(100% - 300px));min-width:240px;left:auto;right:12px;transform:none;padding:8px 12px}
+.touchy #tut h3{font-size:15px}.touchy #tut p{font-size:12px}
 #toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d140ce6;color:#fff;padding:10px 18px;border-radius:999px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 .titlerow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
@@ -150,6 +160,7 @@ input{width:11em}
 <div id="views"></div>
 <div id="toast" role="status"></div>
 <div id="hud" class="hide">
+  <div id="tut" class="hide"><div class="tstep" id="tstep"></div><h3 id="ttitle"></h3><p id="ttext"></p><div class="row" id="tbtnrow"></div></div>
   <div id="top"><span style="color:var(--blue)">Blue</span><div class="pips" id="pip0" style="--c:var(--blue)"></div><span>vs</span><div class="pips" id="pip1" style="--c:var(--red)"></div><span style="color:var(--red)">Red</span></div>
   <button id="quit">Leave</button>
   <button id="helpbtn">Controls</button>
@@ -161,11 +172,13 @@ input{width:11em}
 <div id="menu">
   <div class="wrap">
     <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Flow</h1><button class="alt" id="share">Share Flow</button></div>
+    <p class="match" id="match"></p>
     <p class="sub">A 2v2 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
       <button data-m="local" aria-pressed="false">Same screen</button>
       <button data-m="online" aria-pressed="false">Online</button>
+      <button data-m="tutorial" aria-pressed="false">Tutorial</button>
     </div>
     <div id="pnlOnline" class="hide">
       <div id="onJoin">
@@ -199,7 +212,7 @@ input{width:11em}
     <div id="pnlSolo">
       <div class="row">
         <button class="go" id="play" disabled>Loading…</button>
-        <label>Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
+        <label id="ldiff">Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
         <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
       </div>
       <p class="note" id="padnote"></p>
@@ -222,30 +235,34 @@ const r2 = x => Math.round(x * 100) / 100;
 // ---------- Elements and abilities ----------
 const ELS = {
   earth: { name: 'Earth', css: '#e0a050', col: 0xc98a45, ab: [
-    { n: 'Earth block', c: 12, k: 'proj', cd: 1.1, dmg: 15, spd: 32, r: .8, kb: 11, shape: 'rock', grav: 5 },
-    { n: 'Stone wall', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.2, d: 1.2, mat: 'stone' },
-    { n: 'Stone armor', c: 25, k: 'armor', cd: 11, dur: 4.5, red: .65, vis: 'stone' },
-    { n: 'Burrow', c: 25, k: 'burrow', cd: 8, dur: 1.5, dmg: 14, rad: 4.5 },
-    { n: 'Earthquake', ult: 1, k: 'quake', cd: 1, dmg: 30, rad: 10, kb: 14, vis: 'rock' }]},
+    { n: 'Earth block', d: 'Heavy boulder that arcs and smashes everyone near where it lands', c: 12, k: 'proj', cd: 1.1, dmg: 15, spd: 32, r: .8, kb: 11, shape: 'rock', grav: 5, splash: 3 },
+    { n: 'Stone wall', d: 'Wall of rock that blocks enemy attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.2, d2: 1.2, mat: 'stone' },
+    { n: 'Stone armor', d: 'Rock skin: take 65% less damage and barely get knocked back', c: 25, k: 'armor', cd: 11, dur: 4.5, red: .65, vis: 'stone' },
+    { n: 'Burrow', d: 'Dive underground, move fast, then burst up and launch enemies', c: 25, k: 'burrow', cd: 8, dur: 1.5, dmg: 14, rad: 4.5 },
+    { n: 'Earthquake', d: 'Shockwave with rock spikes that launches everyone around you', ult: 1, k: 'quake', cd: 1, dmg: 30, rad: 10, kb: 14, vis: 'rock' }]},
   fire: { name: 'Fire', css: '#ff6a2b', col: 0xff5a1f, ab: [
-    { n: 'Fire blast', c: 6, k: 'proj', cd: .45, dmg: 7, spd: 46, r: .45, kb: 3, shape: 'fire', fx: 'burn' },
-    { n: 'Flame wave', c: 25, k: 'spread', cd: 4, count: 7, arc: .6, dmg: 6, spd: 34, r: .5, kb: 4, shape: 'fire', fx: 'burn', life: .6 },
-    { n: 'Heat shield', c: 25, k: 'armor', cd: 10, dur: 4, red: .4, vis: 'fire', aura: 14, rad: 3.4 },
-    { n: 'Fire jet', c: 20, k: 'dash', cd: 3.5, pow: 32, up: 7 },
-    { n: 'Inferno', ult: 1, k: 'spread', cd: 1, count: 16, arc: Math.PI * 15 / 16, flat: 1, dmg: 10, spd: 30, r: .6, kb: 7, shape: 'fire', fx: 'burn', life: .9 }]},
+    { n: 'Fire blast', d: 'Rapid fireballs that set enemies on fire', c: 6, k: 'proj', cd: .45, dmg: 7, spd: 46, r: .45, kb: 3, shape: 'fire', fx: 'burn' },
+    { n: 'Flamethrower', d: 'Steady stream of flame for a moment. Aim while it burns', c: 30, k: 'stream', cd: 4.5, dur: 1.3, rate: 20, dmg: 2.6, spd: 24, r: .55, kb: .8, shape: 'fire', fx: 'burn', life: .45, jitter: .14 },
+    { n: 'Heat shield', d: 'Blazing shell: take less damage and scorch anyone close', c: 25, k: 'armor', cd: 10, dur: 4, red: .4, vis: 'fire', aura: 14, rad: 3.4 },
+    { n: 'Fire jet', d: 'Rocket forward and leave a burning trail behind you', c: 20, k: 'dash', cd: 3.5, pow: 32, up: 7, trail: 'fire' },
+    { n: 'Inferno', d: 'Ring of fireballs blasting out in every direction', ult: 1, k: 'spread', cd: 1, count: 16, arc: Math.PI * 15 / 16, flat: 1, dmg: 10, spd: 30, r: .6, kb: 7, shape: 'fire', fx: 'burn', life: .9 }]},
   air: { name: 'Air', css: '#dfe9ff', col: 0xdfe9ff, ab: [
-    { n: 'Air slice', c: 9, k: 'proj', cd: .7, dmg: 8, spd: 55, r: .65, kb: 17, shape: 'air' },
-    { n: 'Tornado', c: 30, k: 'proj', cd: 6, dmg: 4, spd: 10, r: 1.7, kb: 2, shape: 'tornado', life: 4, pierce: true, tick: .35, lift: 7 },
-    { n: 'Wind barrier', c: 22, k: 'wall', cd: 6, life: 4, w: 7, h: 4, d: .6, mat: 'air' },
-    { n: 'Air leap', c: 20, k: 'leap', cd: 4, up: 17, fwd: 14 },
-    { n: 'Cyclone', ult: 1, k: 'spread', cd: 1, count: 3, arc: .35, dmg: 5, spd: 12, r: 2, kb: 3, shape: 'tornado', life: 4.5, pierce: true, tick: .3, lift: 9 }]},
+    { n: 'Air slice', d: 'Fast blade of wind that cuts through every enemy in a line with huge knockback', c: 9, k: 'proj', cd: .7, dmg: 8, spd: 55, r: .65, kb: 17, shape: 'air', pierce: true, tick: 99, life: 1 },
+    { n: 'Tornado', d: 'Slow twister that sucks enemies in and lifts them', c: 30, k: 'proj', cd: 6, dmg: 4, spd: 10, r: 1.7, kb: 2, shape: 'tornado', life: 4, pierce: true, tick: .35, lift: 7, pull: 7 },
+    { n: 'Wind barrier', d: 'Wall of wind that throws enemy attacks back at them', c: 22, k: 'wall', cd: 6, life: 4, w: 7, h: 4, d2: .6, mat: 'air', reflect: 1 },
+    { n: 'Air leap', d: 'Huge jump. Landing slams a gust that knocks enemies away', c: 20, k: 'leap', cd: 4, up: 17, fwd: 14, slam: { dmg: 8, rad: 4.5, kb: 14 } },
+    { n: 'Cyclone', d: 'Three tornadoes that pull and lift everything in their path', ult: 1, k: 'spread', cd: 1, count: 3, arc: .35, dmg: 5, spd: 12, r: 2, kb: 3, shape: 'tornado', life: 4.5, pierce: true, tick: .3, lift: 9, pull: 8 }]},
   water: { name: 'Water', css: '#5cc8ff', col: 0x3fb2ff, ab: [
-    { n: 'Ice shard', c: 10, k: 'proj', cd: .8, dmg: 10, spd: 48, r: .5, kb: 4, shape: 'ice', fx: 'freeze' },
-    { n: 'Frost spray', c: 25, k: 'spread', cd: 5, count: 5, arc: .4, dmg: 6, spd: 40, r: .45, kb: 3, shape: 'ice', fx: 'freeze', life: .8 },
-    { n: 'Ice wall', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.5, d: 1, mat: 'ice' },
-    { n: 'Wave slide', c: 20, k: 'dash', cd: 3.5, pow: 36, up: 0 },
-    { n: 'Glacier', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', vis: 'ice' }]}
+    { n: 'Ice shard', d: 'Chilling shard that slows. Three quick hits freeze the enemy solid', c: 10, k: 'proj', cd: .8, dmg: 10, spd: 48, r: .5, kb: 4, shape: 'ice', fx: 'freeze' },
+    { n: 'Water whip', d: 'Lash of water that grabs the first enemy in front of you and yanks them in', c: 22, k: 'whip', cd: 3.5, range: 17, dmg: 12, pull: 20 },
+    { n: 'Ice wall', d: 'Wall of ice that blocks enemy attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.5, d2: 1, mat: 'ice' },
+    { n: 'Wave slide', d: 'Surf forward on a wave that bowls over anyone in your way', c: 20, k: 'dash', cd: 3.5, pow: 36, up: 0, ram: { dmg: 9, kb: 14 } },
+    { n: 'Glacier', d: 'Freezing blast that locks every nearby enemy in ice', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', root: 2, vis: 'ice' }]}
 };
+// Type chart: each element is strong against the next one in this loop.
+const BEATS = { water: 'fire', fire: 'air', air: 'earth', earth: 'water' };
+const LOSES = { fire: 'water', air: 'fire', earth: 'air', water: 'earth' };
+const typeMult = (atk, def) => BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? .7 : 1;
 const ELK = Object.keys(ELS);
 const DESC = { proj: 'Ranged shot', spread: 'Wide burst, close range', wall: 'Wall that blocks enemy attacks', armor: 'Take less damage for a few seconds', dash: 'Quick dash in the way you aim', leap: 'Huge jump forward', burrow: 'Hide underground, then burst out', quake: 'Shockwave all around you' };
 const SLOTNAME = ['Attack', 'Special', 'Defense', 'Move', 'Aura'];
@@ -449,9 +466,10 @@ function pointBone(bone, child, dir) {
 }
 const shellMats = {
   stone: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, flatShading: true, transparent: true, opacity: .75, roughness: .9 }),
-  fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false })
+  fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
+  ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .6, roughness: .05, metalness: .1, emissive: 0x1a4a66, flatShading: true })
 };
-const shellGeo = { stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 20, 14) };
+const shellGeo = { stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 20, 14), ice: new THREE.IcosahedronGeometry(1.1, 0) };
 
 const fighters = [];
 let locals = [];
@@ -469,7 +487,7 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.flow = 100; this.flowT = 0; this.cd = [0, 0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.flow = 100; this.flowT = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
@@ -479,15 +497,18 @@ class F {
   hurt(dmg, dir, kb, src, a) {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
     this.flash = .12;
-    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4));
+    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 6 ? 3 : 1));
+    if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     if (!this.auth) return; // the owning device decides damage for puppets
     if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
+    const tm = src && src.el ? typeMult(src.el, this.el) : 1;
+    dmg *= tm;
     if (this.armor > 0) dmg *= 1 - this.armorA.red;
     this.hp -= dmg;
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
     if (a && a.fx === 'burn') this.burn = 2.5;
-    if (a && a.fx === 'freeze') this.slow = 1.8;
-    if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg), src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff');
+    if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
+    if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff');
     if (this.hp <= 0) this.die(src);
   }
   die(src) {
@@ -511,11 +532,13 @@ class F {
       case 'quake': quake(this, a); break;
       case 'wall': spawnWall(this, a, flat, o); break;
       case 'armor': this.armor = a.dur; this.armorA = a; break;
-      case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; break;
-      case 'leap': if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); } burst(this.pos.clone(), 'air', 18); break;
+      case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); break;
+      case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
+      case 'whip': whip(this, a, o, aim); break;
+      case 'leap': if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); } this.slam = a.slam; this.airT = 0; burst(this.pos.clone(), 'air', 18); break;
       case 'burrow': this.burrow = a.dur; this.burrowA = a; burst(this.pos.clone().setY(.3), 'rock', 20); break;
     }
-    if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, a.n); }
+    if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, a.n); if (tut) tutEvent('cast', i); }
     if (a.ult) feed(`${this.name} unleashed ${a.n}`);
     if (!replay) netCast(this, i, o, aim);
     sfx(a);
@@ -542,6 +565,14 @@ class F {
     }
     b.ring.visible = true; if (b.model) b.mixer.timeScale = 1;
     this.castT -= dt; this.flash -= dt; this.slow -= dt; this.armor -= dt; this.dashT -= dt;
+    this.root -= dt; this.chillT -= dt;
+    if (this.streamT > 0) {
+      this.streamT -= dt; const a = this.streamA;
+      if (this.kind !== 'local') this.aim.set(Math.sin(this.yaw), this.aim.y, Math.cos(this.yaw)).normalize();
+      this.castT = .1; this.streamAcc += dt * a.rate;
+      const flat = new V3(this.aim.x, 0, this.aim.z).normalize();
+      while (this.streamAcc >= 1) { this.streamAcc--; const d = this.aim.clone().add(rv(a.jitter)).normalize(); spawnProj(this, a, this.pos.clone().add(new V3(0, 1.35, 0)).addScaledVector(flat, .8), d); }
+    }
     if (this.burn > 0) { this.burn -= dt; if (this.auth && state === 'play') { this.hp -= 5 * dt; if (this.hp <= 0) this.die(null); } if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, 1.2)), new V3(0, 2, 0), COL.fire, .4, .4); }
     if (!this.alive) return;
     if (this.burrow > 0) {
@@ -552,7 +583,7 @@ class F {
     let speedNow;
     if (this.auth) {
       const frozen = state !== 'play';
-      const spd = frozen ? 0 : 8.5 * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1);
       this.pos.x += (this.mv.x * spd + this.kb.x) * dt;
       this.pos.z += (this.mv.z * spd + this.kb.z) * dt;
       this.kb.multiplyScalar(Math.exp(-(this.grounded ? 5 : 1.6) * dt));
@@ -578,7 +609,13 @@ class F {
       }
       speedNow = Math.hypot(this.v.x, this.v.z);
     }
-    if (this.dashT > 0) for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : COL.ice, R(.4, .8), .4, 0, .8);
+    if (this.dashT > 0) {
+      for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : COL.ice, R(.4, .8), .4, 0, .8);
+      const da = this.dashA || {};
+      if (da.trail === 'fire') { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = .05; hazards.push({ p: this.pos.clone().setY(0), team: this.team, o: this, life: 3, tick: 0 }); } }
+      if (da.ram) { for (let i = 0; i < 6; i++) dust.emit(this.pos.clone().add(rv(1, .4)).setY(R(.2, 1.4)), rv(3, 3), i % 2 ? COL.ice : COL.ice2, R(.4, .8), .5, 6); for (const f of fighters) if (f.team !== this.team && f.alive && !this.rammed.has(f) && f.pos.distanceTo(this.pos) < 2) { this.rammed.add(f); const side = f.pos.clone().sub(this.pos).setY(0).normalize(); f.hurt(da.ram.dmg, side, da.ram.kb, this, da); } }
+    }
+    if (this.slam) { if (this.pos.y > .4) this.airT += dt; else if (this.airT > .3) { gust(this, this.slam); this.slam = false; } }
     let dy = this.yaw - b.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     b.g.rotation.y += dy * Math.min(1, dt * 14);
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y, this.pos.z);
@@ -586,13 +623,13 @@ class F {
     this.animate(dt, speedNow);
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
-      const s = this.shells[k], on = this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
+      const s = this.shells[k], on = k === 'ice' ? this.root > 0 && this.burrow <= 0 : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       s.visible = on;
       if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : .3); s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
     }
     if (this.armor > 0 && this.armorA && this.armorA.aura) {
       if (Math.random() < dt * 40) glow.emit(this.pos.clone().add(rv(1.4, 1)), new V3(0, 2.5, 0), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), .5);
-      for (const f of fighters) if (f.team !== this.team && f.alive && f.auth && state === 'play' && f.pos.distanceTo(this.pos) < this.armorA.rad) { f.hp -= this.armorA.aura * dt; f.burn = Math.max(f.burn, .5); if (f.hp <= 0) f.die(this); }
+      for (const f of fighters) if (f.team !== this.team && f.alive && f.auth && state === 'play' && f.pos.distanceTo(this.pos) < this.armorA.rad) { f.hp -= this.armorA.aura * dt * typeMult(this.el, f.el); f.burn = Math.max(f.burn, .5); if (f.hp <= 0) f.die(this); }
     }
   }
   animate(dt, speed) {
@@ -651,7 +688,31 @@ function quake(o, a) {
   for (let k = 0; k < 12; k++) { const ang = R(0, 6.3), d = R(2, a.rad); const m = new THREE.Mesh(ice ? pGeo.ice : pGeo.rock, ice ? pMat.ice : pMat.rock); m.position.set(o.pos.x + Math.cos(ang) * d, 0, o.pos.z + Math.sin(ang) * d); if (ice) { m.rotation.set(-Math.PI / 2, 0, 0); m.scale.setScalar(R(1.5, 3)); } else m.scale.set(R(.6, 1), R(1.2, 2.2), R(.6, 1)); m.castShadow = true; scene.add(m); spikes.push({ m, t: 0, life: R(1, 1.6) }); }
   for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth) f.vy = Math.max(f.vy, ice ? 4 : 12); }
 }
-const spikes = [];
+const spikes = [], hazards = [];
+function whip(o, a, origin, aim) {
+  const dir = aim.clone().normalize(); let best = null, bt = a.range;
+  for (const f of fighters) {
+    if (f.team === o.team || !f.alive || f.burrow > 0) continue;
+    const v = f.pos.clone().add(new V3(0, 1, 0)).sub(origin), t = v.dot(dir);
+    if (t < 0 || t > bt) continue;
+    if (v.clone().addScaledVector(dir, -t).length() < 1.4) { best = f; bt = t; }
+  }
+  const end = origin.clone().addScaledVector(dir, best ? bt : a.range);
+  for (let k = 0; k < 40; k++) { const q = origin.clone().lerp(end, k / 40); glow.emit(q, rv(.3), COL.ice, R(.25, .45), R(.2, .4)); dust.emit(q, rv(.6, .5), COL.ice2, R(.2, .35), .4, 6); }
+  if (best) { const back = o.pos.clone().sub(best.pos).setY(0).normalize(); best.hurt(a.dmg, back, a.pull, o, a); burst(end, 'ice', 10); }
+}
+function gust(o, s) {
+  for (let k = 0; k < 40; k++) { const ang = k / 40 * 6.283; dust.emit(new V3(o.pos.x, .4, o.pos.z), new V3(Math.cos(ang) * 14, 1, Math.sin(ang) * 14), COL.air, R(.5, 1), .45, 0, .7, 3); }
+  for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < s.rad) f.hurt(s.dmg, f.pos.clone().sub(o.pos).setY(0).normalize(), s.kb, o, s);
+}
+function updateHazards(dt) {
+  for (let i = hazards.length - 1; i >= 0; i--) {
+    const h = hazards[i]; h.life -= dt; h.tick -= dt;
+    if (Math.random() < dt * 18) glow.emit(h.p.clone().add(new V3(R(-.5, .5), .1, R(-.5, .5))), new V3(0, R(1.5, 3), 0), Math.random() < .5 ? COL.fire : COL.fire2, R(.4, .7), R(.3, .5));
+    if (h.tick <= 0) { h.tick = .3; for (const f of fighters) if (f.team !== h.team && f.alive && f.pos.y < 1 && Math.hypot(f.pos.x - h.p.x, f.pos.z - h.p.z) < 1.3) f.hurt(3, null, 0, h.o, { fx: 'burn' }); }
+    if (h.life <= 0) hazards.splice(i, 1);
+  }
+}
 function updateSpikes(dt) { for (let i = spikes.length - 1; i >= 0; i--) { const s = spikes[i]; s.t += dt; const k = Math.min(1, s.t / .15) * Math.min(1, Math.max(0, s.life - s.t) / .3); s.m.position.y = -1.2 + k * 1.2; if (s.t >= s.life) { scene.remove(s.m); spikes.splice(i, 1); } } }
 function spawnProj(o, a, pos, dir) {
   const m = new THREE.Mesh(pGeo[a.shape], pMat[a.shape]);
@@ -667,7 +728,7 @@ const wallMat = {
   air: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })
 };
 function spawnWall(o, a, flat, origin) {
-  const g = new THREE.BoxGeometry(a.w, a.h, a.d, a.mat === 'stone' ? 6 : 1, a.mat === 'stone' ? 4 : 1, 1);
+  const g = new THREE.BoxGeometry(a.w, a.h, a.d2, a.mat === 'stone' ? 6 : 1, a.mat === 'stone' ? 4 : 1, 1);
   if (a.mat === 'stone') { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) + R(-.12, .12)); p.setY(i, p.getY(i) + R(-.12, .12)); p.setZ(i, p.getZ(i) + R(-.18, .18)); } g.computeVertexNormals(); }
   g.translate(0, a.h / 2, 0);
   const m = new THREE.Mesh(g, wallMat[a.mat]);
@@ -675,7 +736,7 @@ function spawnWall(o, a, flat, origin) {
   const p = origin.clone().addScaledVector(flat, 2.3).setY(0);
   const yaw = Math.atan2(flat.x, flat.z);
   m.position.copy(p).setY(-a.h); m.rotation.y = yaw; scene.add(m);
-  walls.push({ m, p, yaw, w: a.w, h: a.h, d: a.d, team: o.team, life: a.life, t: 0, mat: a.mat });
+  walls.push({ m, p, yaw, w: a.w, h: a.h, d: a.d2, team: o.team, o, life: a.life, t: 0, mat: a.mat, reflect: !!a.reflect });
   for (let i = 0; i < 16; i++) burst(p.clone().add(new V3(Math.cos(yaw) * R(-a.w / 2, a.w / 2), .3, -Math.sin(yaw) * R(-a.w / 2, a.w / 2))), a.mat === 'stone' ? 'rock' : a.mat, 2);
 }
 function inWall(w, p, r) {
@@ -684,7 +745,7 @@ function inWall(w, p, r) {
   return Math.abs(dx * c - dz * s) < w.w / 2 + r && Math.abs(dx * s + dz * c) < w.d / 2 + r;
 }
 function killProj(i) { const p = projs[i]; burst(p.pos, p.a.shape, p.a.shape === 'rock' ? 18 : 12); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
+function clearArena() { hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
 const tmp = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -705,7 +766,7 @@ function updateProjs(dt) {
     }
     let dead = p.life <= 0 || Math.hypot(p.pos.x, p.pos.z) > ARENA + 15;
     if (!dead && sh !== 'tornado' && p.pos.y < .1) dead = true;
-    if (!dead) for (const w of walls) if (w.team !== p.o.team && inWall(w, p.pos, a.r * .5)) { dead = true; break; }
+    if (!dead) for (const w of walls) if (w.team !== p.o.team && inWall(w, p.pos, a.r * .5)) { if (w.reflect) { p.vel.negate(); if (sh === 'tornado') p.vel.y = 0; p.o = w.o; p.hit.clear(); p.life = Math.max(p.life, 1); p.pos.addScaledVector(p.vel, dt * 3); burst(p.pos, 'air', 8); } else dead = true; break; }
     if (!dead) for (const f of fighters) {
       if (f.team === p.o.team || !f.alive || f.burrow > 0) continue;
       tmp.copy(f.pos); tmp.y += 1;
@@ -713,9 +774,10 @@ function updateProjs(dt) {
       if (dist > a.r + .6) continue;
       if (a.pierce) {
         const last = p.hit.has(f) ? p.hit.get(f) : -9;
-        if (p.t - last >= a.tick) { p.hit.set(f, p.t); f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); if (f.auth) f.vy = Math.max(f.vy, a.lift); }
-      } else { f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); dead = true; break; }
+        if (p.t - last >= a.tick) { p.hit.set(f, p.t); f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); if (f.auth && a.lift) f.vy = Math.max(f.vy, a.lift); if (f.auth && a.pull) f.kb.addScaledVector(new V3(p.pos.x - f.pos.x, 0, p.pos.z - f.pos.z).normalize(), a.pull); }
+      } else { f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); p.direct = f; dead = true; break; }
     }
+    if (dead && a.splash) { for (const f of fighters) if (f !== p.direct && f.team !== p.o.team && f.alive && f.pos.distanceTo(p.pos) < a.splash) f.hurt(a.dmg * .5, f.pos.clone().sub(p.pos).setY(0).normalize(), a.kb * .6, p.o, a); burst(p.pos, 'rock', 20); }
     if (dead) killProj(i);
   }
   for (let i = walls.length - 1; i >= 0; i--) {
@@ -829,6 +891,65 @@ function offlineRoster() {
   if (mode === 'local') return [{ id: 'p1', n: 'P1', el: sel[0], t: 0 }, { id: 'p2', n: 'P2', el: sel[1], t: 0 }, { id: 'b1', n: names[0], el: rnd(), t: 1, b: 1 }, { id: 'b2', n: names[1], el: rnd(), t: 1, b: 1 }];
   return [{ id: 'p1', n: 'You', el: sel[0], t: 0 }, { id: 'b0', n: names[0], el: rnd(), t: 0, b: 1 }, { id: 'b1', n: names[1], el: rnd(), t: 1, b: 1 }, { id: 'b2', n: names[2], el: rnd(), t: 1, b: 1 }];
 }
+let tut = null;
+const TUT = [
+  { t: 'Move around', x: k => `Use ${k.move} to walk. Move a little to continue.` },
+  { t: 'Attack', x: k => `Aim at the training dummy with ${k.aim} and press ${k.b(0)}. Land 3 hits.` },
+  { t: 'Special move', x: k => `Press ${k.b(1)} to use ${k.n(1)}. ${k.d(1)}.` },
+  { t: 'Defense', x: k => `Press ${k.b(2)} to use ${k.n(2)}. ${k.d(2)}.` },
+  { t: 'Movement move', x: k => `Press ${k.b(3)} to use ${k.n(3)}. ${k.d(3)}.` },
+  { t: 'Flow is your stamina', x: k => `Every move spends Flow, the blue bar. Keep attacking until your Flow drops low. It refills when you stop for a moment.` },
+  { t: 'Build your Aura', x: k => `Landing hits fills Aura, the purple bar above Flow. Hit the dummy until Aura is full.` },
+  { t: 'Unleash your Aura special', x: k => `Aura is full. Press ${k.b(4)} to unleash ${k.n(4)}!` },
+  { t: 'Element matchups', x: k => `Water beats Fire, Fire beats Air, Air beats Earth, Earth beats Water. Strong hits do 50% more damage and show a "!". This dummy is ${k.dummy}, so your ${k.me} hits it hard.`, next: 1 },
+  { t: 'You are ready', x: k => `That is everything. Jump into a match against bots, or play online with friends.`, end: 1 }
+];
+function tutKeys() {
+  const f = locals[0].f, kind = inputKind(), E = f.E;
+  const b = i => `<span class="k" style="--el:${i === 4 ? '#d97bff' : E.css}">${kind === 'touch' ? E.ab[i].n : keyFor(i, kind)}</span>`;
+  return { b, n: i => E.ab[i].n, d: i => E.ab[i].d, move: kind === 'pad' ? 'the left stick' : kind === 'touch' ? 'the pad on the left' : 'WASD', aim: kind === 'pad' ? 'the right stick' : kind === 'touch' ? 'a drag on the right side' : 'the mouse', dummy: ELS[tut.dummy.el].name, me: E.name };
+}
+function tutRender() {
+  const st = TUT[tut.step];
+  $('tstep').textContent = `Tutorial · step ${tut.step + 1} of ${TUT.length}`;
+  $('ttitle').textContent = st.t;
+  $('ttext').innerHTML = st.x(tutKeys());
+  const row = $('tbtnrow'); row.innerHTML = '';
+  const btn = (label, fn, cls = 'alt') => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; row.append(b); };
+  if (st.end) { btn('Play vs bots', () => { mode = 'solo'; toMenu(); startOffline(); lockMouse(); }, 'go'); btn('Back to menu', () => toMenu()); }
+  else { if (st.next) btn('Next', () => tutNext(), 'go'); btn('Skip step', () => tutNext()); }
+  if (tut.step === 7) locals[0].f.aura = Math.max(locals[0].f.aura, 100);
+}
+function tutNext() { if (!tut) return; tut.step = Math.min(TUT.length - 1, tut.step + 1); tut.hits = 0; feed('Step complete'); tutRender(); }
+function tutEvent(type, x) {
+  if (!tut) return;
+  const s = tut.step;
+  if (type === 'hit' && s === 1) { tut.hits++; if (tut.hits >= 3) tutNext(); }
+  if (type === 'cast' && s >= 2 && s <= 4 && x === s - 1) setTimeout(tutNext, 700);
+  if (type === 'cast' && s === 7 && x === 4) setTimeout(tutNext, 1200);
+}
+function tutTick(dt) {
+  if (!tut) return;
+  const f = locals[0].f, d = tut.dummy;
+  if (d.hp < 40 || !d.alive) { d.alive = true; d.hp = 100; d.body.g.rotation.x = 0; }
+  if (!f.alive || f.hp < 30) { f.alive = true; f.hp = 100; }
+  if (tut.step === 0) { tut.walk += Math.hypot(f.v.x, f.v.z) * dt; if (tut.walk > 8) tutNext(); }
+  if (tut.step === 5 && f.flow < 35) tutNext();
+  if (tut.step === 6 && f.aura >= 100) tutNext();
+}
+function startTutorial() {
+  score = [0, 0];
+  const dummyEl = Object.keys(BEATS).find(k => BEATS[sel[0]] === k);
+  buildFromRoster([{ id: 'p1', n: 'You', el: sel[0], t: 0 }, { id: 'dummy', n: 'Training dummy', el: dummyEl, t: 1, b: 1 }]);
+  const d = fighters[1]; d.dummy = true;
+  startRound();
+  fighters[0].reset(new V3(0, 0, -6), 0); d.reset(new V3(0, 0, 8), Math.PI);
+  locals[0].camPos.copy(fighters[0].pos).add(new V3(0, 4, -8));
+  state = 'play'; banner('');
+  tut = { step: 0, hits: 0, walk: 0, dummy: d };
+  $('tut').classList.remove('hide'); $('top').classList.add('hide'); $('help').classList.add('hide');
+  tutRender();
+}
 function startOffline() {
   diff = +$('diff').value; score = [0, 0];
   buildFromRoster(offlineRoster());
@@ -849,6 +970,7 @@ function roundText(w, over) {
   return mine ? (over ? 'Victory' : 'Round won') : (over ? 'Defeat' : 'Round lost');
 }
 function checkRound() {
+  if (tut) return;
   if (state !== 'play' || (NET.on && !NET.host)) return;
   for (const t of [0, 1]) if (!fighters.some(f => f.team === t && f.alive)) {
     const w = 1 - t; score[w]++; updatePips();
@@ -860,6 +982,7 @@ function checkRound() {
   }
 }
 function toMenu() {
+  tut = null; $('tut').classList.add('hide'); $('top').classList.remove('hide');
   state = 'menu'; banner('');
   fighters.forEach(f => f.destroy()); fighters.length = 0; locals = []; $('views').innerHTML = '';
   clearArena();
@@ -958,7 +1081,8 @@ function controlLocal(L, dt) {
   }
   f.mv.copy(fwd).multiplyScalar(iz).addScaledVector(right, ix);
   if (f.mv.lengthSq() > 1) f.mv.normalize();
-  if (f.castT <= 0 && f.mv.lengthSq() > .01) f.yaw = Math.atan2(f.mv.x, f.mv.z);
+  if (f.streamT > 0) { f.aim.copy(L.aimDir()); f.yaw = Math.atan2(f.aim.x, f.aim.z); }
+  else if (f.castT <= 0 && f.mv.lengthSq() > .01) f.yaw = Math.atan2(f.mv.x, f.mv.z);
 }
 function updateCam(L, dt) {
   const focus = L.f.alive ? L.f : fighters.find(f => f.team === L.f.team && f.alive) || L.f;
@@ -982,11 +1106,12 @@ function threat(f) {
   return null;
 }
 function brain(f, dt) {
+  if (f.dummy) { f.mv.set(0, 0, 0); return; }
   f.think -= dt; f.botCd -= dt;
   if (f.think <= 0) {
     f.think = R(.3, .8);
     let best = null, bd = 1e9;
-    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' ? -3 : 0); if (d < bd) { bd = d; best = o; } }
+    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' ? -3 : 0) - (BEATS[f.el] === o.el ? 5 : 0); if (d < bd) { bd = d; best = o; } }
     f.target = best;
     if (Math.random() < .35) f.strafe *= -1;
     f.want = f.el === 'fire' ? R(7, 13) : R(11, 19);
@@ -1011,6 +1136,8 @@ function brain(f, dt) {
     lead.x += R(-err, err); lead.z += R(-err, err);
     const shoot = lead.sub(f.pos.clone().add(new V3(0, 1.4, 0))).normalize();
     if (a.k === 'proj') { use = d < a.spd * (a.life || 2.2) * .7 && Math.random() < dt * 24 * rate; aim = shoot; }
+    else if (a.k === 'stream') { use = d < 10 && Math.random() < rate * .4; aim = shoot; }
+    else if (a.k === 'whip') { use = d > 6 && d < a.range * .9 && Math.random() < rate * .25; aim = shoot; }
     else if (a.k === 'spread') { use = d < a.spd * a.life * .9 && Math.random() < rate * .3; aim = shoot; }
     else if (a.k === 'wall') { use = (th && Math.random() < .5 * rate) || (d < 22 && Math.random() < dt * 2); aim = to; }
     else if (a.k === 'armor') { use = (f.hp < 75 && d < 14 && Math.random() < .3 * rate) || (a.aura && d < 4); aim = to; }
@@ -1142,7 +1269,7 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0)]; }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
   if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
@@ -1154,6 +1281,7 @@ function applyState(f, s) {
   if (wasAlive && !f.alive) { feed(f.name + ' is down'); checkRound(); }
   if (s[6] & 1) f.slow = Math.max(f.slow, .2);
   if (s[6] & 2) f.burn = Math.max(f.burn, .2);
+  f.root = s[6] & 4 ? Math.max(f.root, .2) : Math.min(f.root, 0);
 }
 function netTick(dt) {
   if (!NET.on || !NET.r) return;
@@ -1242,11 +1370,11 @@ function frame(now) {
     if (state === 'count') { timer -= dt; banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') toMenu(); else startRound(); } }
     if (state !== 'menu') {
-      helpPad();
+      helpPad(); tutTick(dt);
       for (const L of locals) controlLocal(L, dt);
       for (const f of fighters) if (f.kind === 'bot') brain(f, dt);
       for (const f of fighters) f.step(dt);
-      updateProjs(dt); updateSpikes(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
@@ -1292,7 +1420,7 @@ function menuPad() {
     if (mode === 'local' && pads.length < 2 && pi > 0) return;
     const who = mode === 'local' ? (pads.length >= 2 ? pi : 1) : 0;
     if (dir) { sel[who] = ELK[(ELK.indexOf(sel[who]) + dir + 4) % 4]; renderCards(); if (NET.on) lobbyPresence(); }
-    if (edge(0) && pi === 0) { unlockAudio(); if (mode === 'online') { if (NET.on && NET.host) hostStart(); } else if (!$('play').disabled) startOffline(); }
+    if (edge(0) && pi === 0) { unlockAudio(); if (mode === 'online') { if (NET.on && NET.host) hostStart(); } else if (!$('play').disabled) { if (mode === 'tutorial') startTutorial(); else startOffline(); } }
   });
   const n = pads.length;
   const txt = mode === 'local'
@@ -1302,9 +1430,11 @@ function menuPad() {
 }
 function badge(i, c) { const k = inputKind(); const t = k === 'touch' ? SLOTNAME[i] : keyFor(i, k); return `<span class="keyb"${c ? ` style="--el:${c}"` : ''}>${t}</span>`; }
 addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards(); });
+function renderMatch() { const order = ['water', 'fire', 'air', 'earth', 'water']; $('match').innerHTML = 'Matchups: ' + order.map(k => `<span class="e" style="--el:${ELS[k].css}">${ELS[k].name}</span>`).join(' beats '); }
 function renderCards() {
+  renderMatch();
   ['cards1', 'cards2'].forEach((id, w) => {
-    $(id).innerHTML = ELK.map(k => { const e = ELS[k]; return `<button class="card" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3><span></span>${e.name}</h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p></button>`; }).join('');
+    $(id).innerHTML = ELK.map(k => { const e = ELS[k]; return `<button class="card" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3><span></span>${e.name}</h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="mu">Strong vs ${ELS[BEATS[k]].name} · Weak vs ${ELS[LOSES[k]].name}</p></button>`; }).join('');
   });
 }
 ['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (NET.on) lobbyPresence(); }));
@@ -1314,13 +1444,15 @@ function showPanels() {
   $('lvs').classList.toggle('hide', mode !== 'local');
   $('p1h').textContent = mode === 'local' ? 'Player 1 element' : 'Your element';
   $('pnlSolo').classList.toggle('hide', mode === 'online');
+  $('ldiff').classList.toggle('hide', mode === 'tutorial');
+  if (!$('play').disabled) $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight';
   $('pnlOnline').classList.toggle('hide', mode !== 'online');
   $('onJoin').classList.toggle('hide', NET.on);
   $('onLobby').classList.toggle('hide', !NET.on);
   if (NET.on) renderLobby();
 }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (NET.on && b.dataset.m !== 'online') leaveRoom(); mode = b.dataset.m; showPanels(); });
-$('play').addEventListener('click', () => { unlockAudio(); startOffline(); lockMouse(); });
+$('play').addEventListener('click', () => { unlockAudio(); if (mode === 'tutorial') startTutorial(); else startOffline(); lockMouse(); });
 $('create').addEventListener('click', () => { unlockAudio(); const a = 'abcdefghjkmnpqrstuvwxyz'; let c = ''; for (let i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)]; joinRoom(c); });
 $('join').addEventListener('click', () => { unlockAudio(); joinRoom($('code').value); });
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('code').value); });
@@ -1335,13 +1467,13 @@ function inputKind() { return touchy && !getPads().length ? 'touch' : getPads().
 function keyFor(i, kind) { return kind === 'pad' ? PADKEYS[i] : kind === 'touch' ? '' : (i === 0 ? 'Click' : KEYS[i]); }
 function helpHTML(el) {
   const E = ELS[el], kind = inputKind();
-  const rows = E.ab.map((a, i) => `<span class="k" style="--el:${a.ult ? '#d97bff' : E.css}">${kind === 'touch' ? SLOTNAME[i] : keyFor(i, kind)}</span><b>${a.n}</b><span>${a.ult ? 'Needs full Aura. ' : `Costs ${a.c} Flow. `}${DESC[a.k]}</span>`).join('');
+  const rows = E.ab.map((a, i) => `<span class="k" style="--el:${a.ult ? '#d97bff' : E.css}">${kind === 'touch' ? SLOTNAME[i] : keyFor(i, kind)}</span><b>${a.n}</b><span>${a.ult ? 'Needs full Aura. ' : `Costs ${a.c} Flow. `}${a.d}</span>`).join('');
   const mv = kind === 'pad' ? ['Left stick', 'Move', ''] : kind === 'touch' ? ['Left pad', 'Move', ''] : ['WASD', 'Move', ''];
   const aim = kind === 'pad' ? ['Right stick', 'Aim', ''] : kind === 'touch' ? ['Drag', 'Aim', 'Drag on the right side of the screen'] : ['Mouse', 'Aim', 'Click the game to lock the mouse'];
   const jump = kind === 'pad' ? ['A', 'Jump', ''] : kind === 'touch' ? ['Jump', 'Jump', ''] : ['Space', 'Jump', ''];
   const extra = [mv, aim, jump].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
-  return `<h3 style="color:${E.css}">${E.name} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
+  return `<h3 style="color:${E.css}">${E.name} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${E.name} hits ${ELS[BEATS[el]].name} 50% harder and does less to ${ELS[LOSES[el]].name}.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
 function showHelp(on) {
   const L = locals[0]; if (!L) return;
@@ -1378,7 +1510,7 @@ function boot(d) {
   if (d && (d.mode === 'solo' || d.mode === 'local')) mode = d.mode;
   renderCards(); showPanels(); resize();
   requestAnimationFrame(frame);
-  const ready = () => { $('play').disabled = false; $('play').textContent = 'Fight'; };
+  const ready = () => { $('play').disabled = false; $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight'; };
   try {
     new THREE.GLTFLoader().load('soldier.gltf.json', g => { MODEL = g; $('load').textContent = ''; ready(); },
       x => { $('load').textContent = `Loading characters… ${(x.loaded / 1e6).toFixed(1)} MB`; },
