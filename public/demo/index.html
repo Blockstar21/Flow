@@ -97,6 +97,18 @@ h2{font-size:20px;margin:18px 0 8px}
 .card ol{margin:0;padding-left:20px;font-size:14px;color:#f3e6d0}
 .ultn{margin:6px 0 0;font-size:13px;color:#e7b3ff}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.skins{display:flex;flex-wrap:wrap;gap:8px}
+.skins button{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:#000a;border:2px solid #fff3;color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.skins button i{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #0006 inset}
+.skins button[aria-pressed=true]{border-color:#ffd27a}
+.skins button:disabled{opacity:.45;cursor:default}
+.skins button small{color:#fffa}
+#foes select,#lsize select{max-width:150px}
+#lb{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#lb.hide{display:none}
+.lbbox{background:#1d1712;border:1px solid #fff2;border-radius:18px;padding:20px;width:min(440px,100%);max-height:85vh;overflow:auto}
+.lbbox h3{margin:0 0 4px}
+.lbt{width:100%;border-collapse:collapse;font-size:15px}.lbt td,.lbt th{padding:6px 4px;text-align:left;border-bottom:1px solid #fff1}.lbt th{color:#fffa;font-weight:500}.lbt td:first-child{color:#ffd27a;width:2em}
 button.go{font:800 20px Rubik;padding:14px 34px;border-radius:999px;border:0;background:var(--sun);color:#2a1606;cursor:pointer;min-height:44px;box-shadow:0 6px 20px #ff9a3c66}
 button.go:disabled,button.alt:disabled{opacity:.5;cursor:default}
 button.alt{font:700 16px Rubik;padding:12px 20px;border-radius:999px;border:2px solid #fff6;background:#1d140c;color:#fff;cursor:pointer;min-height:44px}
@@ -180,9 +192,9 @@ input{width:11em}
 </div>
 <div id="menu">
   <div class="wrap">
-    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Flow <span style="font-size:.32em;vertical-align:middle;background:#e8c66a;color:#1a1408;padding:4px 10px;border-radius:10px">DEMO · GODS</span></h1><button class="alt" id="gfx"></button><button class="alt" id="share">Share Flow</button></div>
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Flow <span style="font-size:.32em;vertical-align:middle;background:#e8c66a;color:#1a1408;padding:4px 10px;border-radius:10px">DEMO · GODS</span></h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share Flow</button></div>
     <p class="match" id="match"></p>
-    <p class="sub">A 2v2 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
+    <p class="sub">A 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
       <button data-m="local" aria-pressed="false">Same screen</button>
@@ -206,6 +218,7 @@ input{width:11em}
         <p class="note">Friends open this site, pick Online and enter the code.</p>
         <div class="row"><button class="alt" id="team0">Join Blue</button><button class="alt" id="team1">Join Red</button></div>
         <div class="plist" id="plist"></div>
+        <div class="row"><label>Format <select id="osize"><option value="2">2v2</option><option value="1">1v1</option></select></label></div>
         <div class="row"><button class="go" id="start">Start match</button><button class="alt" id="invite">Invite friends</button><button class="alt" id="leave">Leave room</button></div>
         <p class="note" id="lobnote"></p>
       </div>
@@ -213,6 +226,9 @@ input{width:11em}
     <div id="pnlPick">
       <h2 id="p1h">Your element</h2>
       <div class="cards" id="cards1"></div>
+      <h2>Your skin</h2>
+      <div class="skins" id="skins"></div>
+      <p class="note" id="stats"></p>
       <div id="p2wrap" class="hide">
         <h2>Player 2 element</h2>
         <div class="cards" id="cards2"></div>
@@ -222,12 +238,15 @@ input{width:11em}
       <div class="row">
         <button class="go" id="play" disabled>Loading…</button>
         <label id="ldiff">Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
+        <label id="lsize">Format <select id="size"><option value="2">2v2</option><option value="1">1v1</option></select></label>
         <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
       </div>
+      <div class="row" id="foes"><span>Opponents</span><select id="foe0" aria-label="Opponent 1"></select><select id="foe1" aria-label="Opponent 2"></select></div>
       <p class="note" id="padnote"></p>
     </div>
-    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · Y Aura special · A jump · B dodge · hold Y + A for a tower · hold Y + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
+    <div id="lb" class="hide"><div class="lbbox"><h3>Online leaderboard</h3><p class="note">Wins from online matches with friends.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
   </div>
 </div>
 <script src="three.min.js"></script>
@@ -305,13 +324,28 @@ const COMBO = {
   poseidon: [{ n: 'Coral tower', d: 'Raises a coral pillar of the deep under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'poseidon' },
          { n: 'Leviathan', d: 'A giant sea beast that leaps out and crushes enemies', k: 'proj', ac: 25, cd: 1, shape: 'dolphin', big: 2.6, dmg: 22, spd: 30, r: 1.6, kb: 20, splash: 4.5, grav: 6, life: 2.2 }]
 };
+const SKINS = [
+  { id: 'team', n: 'Team colors', need: 0 },
+  { id: 'shadow', n: 'Shadow', need: 1, col: 0x1c1c24, rough: .6 },
+  { id: 'frost', n: 'Frost', need: 3, col: 0xeaf6ff, rough: .2, metal: .1 },
+  { id: 'magma', n: 'Magma', need: 5, col: 0x3a1008, em: 0xff3a00, emI: .55 },
+  { id: 'jade', n: 'Jade', need: 8, col: 0x2f9e6a, rough: .25, metal: .2 },
+  { id: 'gold', n: 'Gold', need: 12, col: 0xe8b84a, rough: .22, metal: 1 },
+  { id: 'galaxy', n: 'Galaxy', need: 16, col: 0x2a1450, em: 0x8a4aff, emI: .5 },
+  { id: 'chrome', n: 'Chrome', need: 25, col: 0xdfe6ee, rough: .08, metal: 1 }];
+const SKIN = id => SKINS.find(k => k.id === id) || SKINS[0];
+function loadStats() { try { return Object.assign({ wins: 0, matches: 0, kos: 0, online: 0 }, JSON.parse(localStorage.getItem('flow-stats') || '{}')); } catch (e) { return { wins: 0, matches: 0, kos: 0, online: 0 }; } }
+let STATS = loadStats();
+function saveStats() { try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {} }
+function mySkin() { const id = localStorage.getItem('flow-skin') || 'team', k = SKIN(id); return STATS.wins >= k.need ? k.id : 'team'; }
+const CLIENT_ID = (() => { let v = localStorage.getItem('flow-id'); if (!v || !/^[a-z0-9]{12,32}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''); try { localStorage.setItem('flow-id', v); } catch (e) {} } return v; })();
 const ICON = { fire: '🔥', water: '💧', air: '🌪️', earth: '🪨', zeus: '⚡', poseidon: '🔱' };
 const HERO = { earth: 'Terra', fire: 'Blaze', air: 'Zephyr', water: 'Marina', zeus: 'Zeus', poseidon: 'Poseidon' };
 const ENAMES = { fire: ['Ember', 'Cinder', 'Scorch', 'Ash', 'Pyra', 'Flare', 'Sol'], water: ['Brook', 'Tide', 'Rain', 'Coral', 'Frost', 'Misty', 'Delta'], air: ['Gale', 'Skye', 'Breeze', 'Aero', 'Wren', 'Nimbus', 'Gust'], earth: ['Flint', 'Boulder', 'Moss', 'Clay', 'Rocky', 'Granite', 'Basalt'], zeus: ['Zeus', 'Volt', 'Bolt', 'Storm', 'Thunder'], poseidon: ['Poseidon', 'Triton', 'Nereus', 'Kraken', 'Abyss'] };
 function botNamer() { const used = new Set(); return el => { const pool = ENAMES[el].filter(n => !used.has(n)); const n = pool.length ? pool[Math.floor(Math.random() * pool.length)] : HERO[el]; used.add(n); return n; }; }
 const DESC = { proj: 'Ranged shot', spread: 'Wide burst, close range', wall: 'Wall that blocks enemy attacks', armor: 'Take less damage for a few seconds', dash: 'Quick dash in the way you aim', leap: 'Huge jump forward', burrow: 'Hide underground, then burst out', quake: 'Shockwave all around you' };
 const SLOTNAME = ['Attack', 'Special', 'Defense', 'Move', 'Aura'];
-const KEYS = ['Click', 'Q', 'E', 'Shift', 'R'], PADKEYS = ['RT', 'LT', 'RB', 'LB', 'Y'];
+const KEYS = ['Click', 'Q', 'E', 'Shift', 'R'], PADKEYS = ['RT', 'Y', 'RB', 'LB', 'LT'];
 const NAMES = ['Kestrel', 'Ash', 'Moss', 'Juniper', 'Flint', 'Sable', 'Wren', 'Cinder', 'Brook', 'Vale'];
 const TEAMCOL = [0x5b86d6, 0xd65b50], TEAMCSS = ['#7fb0ff', '#ff8a80'];
 
@@ -661,7 +695,8 @@ let MODEL = null;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#fffa'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const ringGeo = new THREE.RingGeometry(.55, .75, 32).rotateX(-Math.PI / 2);
 function findBone(root, end) { let b = null; root.traverse(o => { if (!b && o.isBone && o.name.endsWith(end)) b = o; }); return b; }
-function makeBody(teamCol, elCol) {
+function makeBody(teamCol, elCol, skinId) {
+  const SK = SKIN(skinId);
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: teamCol, transparent: true, opacity: .55, depthWrite: false }));
   ring.position.y = .03;
@@ -678,7 +713,7 @@ function makeBody(teamCol, elCol) {
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
-        if (!/visor/i.test(o.material.name)) { o.material.color.copy(tint).lerp(new THREE.Color(0xffffff), .35); o.material.userData.base = tint.getHex(); mats.push(o.material); }
+        if (!/visor/i.test(o.material.name)) { if (SK.col !== undefined) { o.material.color.setHex(SK.col); if (SK.rough !== undefined) o.material.roughness = SK.rough; if (SK.metal !== undefined) o.material.metalness = SK.metal; if (SK.em) { o.material.userData.skinEm = SK.em; o.material.userData.skinEmI = SK.emI; } } else o.material.color.copy(tint).lerp(new THREE.Color(0xffffff), .35); o.material.userData.base = tint.getHex(); mats.push(o.material); }
         else { o.material.emissive = new THREE.Color(elCol); o.material.emissiveIntensity = .6; }
       }
     });
@@ -721,11 +756,11 @@ const fighters = [];
 let locals = [];
 class F {
   // kind: 'local' (controlled on this device), 'bot' (AI run here), 'puppet' (mirrored from the network)
-  constructor(id, team, el, name, kind) {
-    Object.assign(this, { id, team, el, name, kind, E: ELS[el] });
+  constructor(id, team, el, name, kind, sk) {
+    Object.assign(this, { id, team, el, name, kind, sk, E: ELS[el] });
     this.auth = kind !== 'puppet';
     this.pos = new V3(); this.prev = new V3(); this.v = new V3(); this.kb = new V3(); this.mv = new V3(); this.net = null; this.aim = new V3(0, 0, 1);
-    this.body = makeBody(TEAMCOL[team], this.E.col); scene.add(this.body.g);
+    this.body = makeBody(TEAMCOL[team], this.E.col, sk); scene.add(this.body.g);
     if (this.E.god) {
       this.body.g.scale.setScalar(1.14);
       const halo = new THREE.Mesh(new THREE.TorusGeometry(.32, .035, 8, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(this.E.col).multiplyScalar(2.2), toneMapped: false }));
@@ -778,6 +813,7 @@ class F {
     if (this.hp <= 0) this.die(src);
   }
   die(src) {
+    if (src && src.kind === 'local' && src !== this && !tut) { STATS.kos++; saveStats(); }
     sfxKO(this.pos.clone().setY(1));
     this.hp = 0; this.alive = false; this.armor = 0; this.burrow = 0;
     feed(src ? `${src.name} took down ${this.name}` : `${this.name} is down`);
@@ -900,7 +936,7 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : 0;
     this.animate(dt, speedNow);
-    for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
+    for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
       const s = this.shells[k], on = k === 'ice' ? this.root > 0 && this.burrow <= 0 : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       s.visible = on;
@@ -1398,13 +1434,14 @@ function spawnFor(f) {
   return new V3((k - (n - 1) / 2) * 8, 0, f.team ? 22 : -22);
 }
 function buildFromRoster(ro) {
+  matchRecorded = false;
   fighters.forEach(f => f.destroy()); fighters.length = 0;
   clearArena();
   for (const e of ro) {
     let kind;
     if (NET.on) kind = e.id === NET.me ? 'local' : (e.b && NET.host ? 'bot' : 'puppet');
     else kind = e.b ? 'bot' : 'local';
-    fighters.push(new F(e.id, e.t, ELS[e.el] ? e.el : 'earth', e.n, kind));
+    fighters.push(new F(e.id, e.t, ELS[e.el] ? e.el : 'earth', e.n, kind, e.sk));
   }
   const ls = fighters.filter(f => f.kind === 'local');
   const pads = getPads().length;
@@ -1415,12 +1452,14 @@ function buildFromRoster(ro) {
   if (!seen && locals.length === 1) showHelp(true);
 }
 function offlineRoster() {
-  const nm = botNamer(), E4 = [0, 1, 2, 3].map(() => ELK[Math.floor(Math.random() * 4)]);
-  const names = E4.map(e => nm(e)); let ri = 0;
-  const rnd = () => E4[ri++];
-  if (mode === 'local' && $('vs').value === 'versus') return [{ id: 'p1', n: 'P1', el: sel[0], t: 0 }, { id: 'b1', n: names[0], el: rnd(), t: 0, b: 1 }, { id: 'p2', n: 'P2', el: sel[1], t: 1 }, { id: 'b2', n: names[1], el: rnd(), t: 1, b: 1 }];
-  if (mode === 'local') return [{ id: 'p1', n: 'P1', el: sel[0], t: 0 }, { id: 'p2', n: 'P2', el: sel[1], t: 0 }, { id: 'b1', n: names[0], el: rnd(), t: 1, b: 1 }, { id: 'b2', n: names[1], el: rnd(), t: 1, b: 1 }];
-  return [{ id: 'p1', n: 'You', el: sel[0], t: 0 }, { id: 'b0', n: names[0], el: rnd(), t: 0, b: 1 }, { id: 'b1', n: names[1], el: rnd(), t: 1, b: 1 }, { id: 'b2', n: names[2], el: rnd(), t: 1, b: 1 }];
+  const nm = botNamer(), size = +$('size').value === 1 ? 1 : 2, sk = mySkin();
+  const rnd = () => ELK[Math.floor(Math.random() * ELK.length)];
+  const foe = i => { const v = $('foe' + i).value; return ELS[v] ? v : rnd(); };
+  const bot = (id, t, el) => ({ id, n: nm(el), el, t, b: 1 });
+  const P1 = t => ({ id: 'p1', n: mode === 'local' ? 'P1' : 'You', el: sel[0], t, sk }), P2 = t => ({ id: 'p2', n: 'P2', el: sel[1], t, sk: 'team' });
+  if (mode === 'local' && $('vs').value === 'versus') return size === 1 ? [P1(0), P2(1)] : [P1(0), bot('b1', 0, rnd()), P2(1), bot('b2', 1, rnd())];
+  if (mode === 'local') return [P1(0), P2(0), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
+  return size === 1 ? [P1(0), bot('b1', 1, foe(0))] : [P1(0), bot('b0', 0, rnd()), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
 }
 let tut = null;
 const TUT = [
@@ -1510,9 +1549,20 @@ function checkRound() {
     const over = score[w] >= 3;
     state = over ? 'over' : 'between'; timer = over ? 4.5 : 3.2;
     banner(roundText(w, over), `${score[0]} – ${score[1]}`);
+    if (over) recordMatch(w);
     if (NET.on && G) { G.ph = state; G.sc = score.slice(); G.w = w; }
     return;
   }
+}
+let matchRecorded = false;
+function recordMatch(w) {
+  if (matchRecorded || tut || !locals.length) return; matchRecorded = true;
+  if (!NET.on && mode === 'local' && $('vs').value === 'versus') return;
+  const before = SKINS.filter(k => STATS.wins >= k.need).length, won = w === myTeam();
+  STATS.matches++; if (won) STATS.wins++; if (won && NET.on) STATS.online++; saveStats();
+  const now = SKINS.filter(k => STATS.wins >= k.need);
+  if (now.length > before) setTimeout(() => feed(`New skin unlocked: ${now[now.length - 1].n}`), 600);
+  if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won }) }).catch(() => {}); } catch (e) {} }
 }
 function toMenu() {
   tut = null; $('tut').classList.add('hide'); $('top').classList.remove('hide');
@@ -1535,7 +1585,7 @@ function readPad(p, L) {
   L.prevBtn = now;
   const edge = i => now[i] && !prev[i];
   return { mx: dz(p.axes[0] || 0), mz: -dz(p.axes[1] || 0), lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
-    fire: [now[7] || now[2], edge(6), edge(5), edge(4) || edge(10), false], jump: edge(0), dodge: edge(1), auraDown: edge(3) || edge(11), auraUp: (!now[3] && prev[3]) || (!now[11] && prev[11]) };
+    fire: [now[7] || now[2], edge(3), edge(5), edge(4) || edge(10), false], jump: edge(0), dodge: edge(1), auraDown: edge(6) || edge(11), auraUp: (!now[6] && prev[6]) || (!now[11] && prev[11]) };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
 function pCast(L, i) {
@@ -1771,7 +1821,7 @@ function netCast(f, i, o, d) {
 }
 function netPeers() { return NET.r ? NET.r.peers().filter(p => p.presence && typeof p.presence.n === 'string') : []; }
 function hostPeer() { const ps = netPeers().slice().sort((a, b) => ((a.presence.j || 0) - (b.presence.j || 0)) || (a.peer < b.peer ? -1 : 1)); return ps[0] || null; }
-function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt }).catch(() => {}); setTimeout(renderLobby, 50); } }
+function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt, sk: mySkin() }).catch(() => {}); setTimeout(renderLobby, 50); } }
 async function joinRoom(code) {
   code = String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
   if (!code) { $('onnote').textContent = 'Type the room code your friend gave you.'; return; }
@@ -1812,8 +1862,8 @@ function renderLobby() {
 }
 function hostStart() {
   const ps = netPeers();
-  const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0 }));
-  const size = Math.max(2, ...[0, 1].map(t => ro.filter(e => e.t === t).length));
+  const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0, sk: typeof p.presence.sk === 'string' ? p.presence.sk.slice(0, 12) : 'team' }));
+  const size = Math.max(+$('osize').value === 1 ? 1 : 2, ...[0, 1].map(t => ro.filter(e => e.t === t).length));
   const nm = botNamer(); let k = 0;
   for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * 4)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
   diff = +$('diff').value;
@@ -1882,12 +1932,13 @@ function followG(g) {
   if (!Array.isArray(g.ro)) return;
   if (g.mid !== NET.mid) {
     if (!g.ro.some(e => e && e.id === NET.me)) { if (state === 'menu') $('lobnote').textContent = 'A match is in progress. You will be in the next one.'; return; }
-    NET.mid = g.mid; NET.rid = -1; NET.last = {}; buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0 })));
+    NET.mid = g.mid; NET.rid = -1; NET.last = {}; buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0, sk: typeof e.sk === 'string' ? e.sk.slice(0, 12) : 'team' })));
   }
   if (g.rid !== NET.rid) { NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
   if ((g.ph === 'between' || g.ph === 'over') && (state === 'play' || state === 'count')) {
     score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : score; updatePips(); state = 'between';
     banner(roundText(g.w, g.ph === 'over'), `${score[0]} – ${score[1]}`);
+    if (g.ph === 'over') recordMatch(g.w);
   }
 }
 function hostAdvance() {
@@ -1982,6 +2033,27 @@ addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards()
 function renderMatch() { const order = ['water', 'fire', 'air', 'earth', 'water']; const sp = (k, t) => `<span class="e" style="--el:${ELS[k].css}">${t || ELS[k].name}</span>`; $('match').innerHTML = 'Matchups: ' + order.map(k => sp(k)).join(' beats ') + ` · ${sp('zeus')} beats ${sp('water')} &amp; ${sp('air')} · ${sp('earth')} beats ${sp('zeus')}`; }
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
 $('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
+function renderSkins() {
+  const cur = mySkin();
+  $('skins').innerHTML = SKINS.map(k => { const ok = STATS.wins >= k.need, c = k.id === 'team' ? 'linear-gradient(90deg,#5b86d6 50%,#d65b50 50%)' : '#' + k.col.toString(16).padStart(6, '0'); return `<button data-sk="${k.id}" aria-pressed="${k.id === cur}" ${ok ? '' : 'disabled'} style="--c:${c}"><i></i>${k.n}${ok ? '' : ` <small>🔒 ${k.need} win${k.need > 1 ? 's' : ''}</small>`}</button>`; }).join('');
+  $('stats').textContent = `Wins ${STATS.wins} · Matches ${STATS.matches} · Takedowns ${STATS.kos}` + (STATS.online ? ` · Online wins ${STATS.online}` : '');
+}
+$('skins').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; try { localStorage.setItem('flow-skin', b.dataset.sk); } catch (x) {} renderSkins(); if (NET.on) lobbyPresence(); });
+function renderFoes() {
+  const opts = '<option value="random">Random</option>' + ELK.map(k => `<option value="${k}">${ICON[k]} ${HERO[k]}</option>`).join('');
+  ['foe0', 'foe1'].forEach(id => { const v = $(id).value || localStorage.getItem('flow-' + id) || 'random'; $(id).innerHTML = opts; $(id).value = ELS[v] ? v : 'random'; });
+}
+['foe0', 'foe1', 'size'].forEach(id => $(id).addEventListener('change', () => { try { localStorage.setItem('flow-' + id, $(id).value); } catch (e) {} showPanels(); }));
+$('lbBtn').onclick = async () => {
+  $('lb').classList.remove('hide'); $('lbList').textContent = 'Loading…';
+  try {
+    const r = await fetch('/api/leaderboard?me=' + CLIENT_ID); const d = await r.json();
+    if (!d.length) { $('lbList').textContent = 'No online wins yet. Win a match with friends to get on the board.'; return; }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    $('lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>Player</th><th>Wins</th><th>Played</th></tr>${d.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.wins}</td><td>${e.matches}</td></tr>`).join('')}</table>`;
+  } catch (e) { $('lbList').textContent = 'The leaderboard is not available right now.'; }
+};
+$('lbClose').onclick = () => $('lb').classList.add('hide');
 function renderCards() {
   renderMatch();
   ['cards1', 'cards2'].forEach((id, w) => {
@@ -1996,12 +2068,19 @@ function showPanels() {
   $('p1h').textContent = mode === 'local' ? 'Player 1 element' : 'Your element';
   $('pnlSolo').classList.toggle('hide', mode === 'online');
   $('ldiff').classList.toggle('hide', mode === 'tutorial');
+  const versus = mode === 'local' && $('vs').value === 'versus', one = +$('size').value === 1;
+  $('lsize').classList.toggle('hide', mode === 'tutorial' || (mode === 'local' && !versus));
+  $('foes').classList.toggle('hide', mode === 'tutorial' || versus);
+  $('foe1').classList.toggle('hide', one && mode !== 'local');
+  renderSkins();
   if (!$('play').disabled) $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight';
   $('pnlOnline').classList.toggle('hide', mode !== 'online');
   $('onJoin').classList.toggle('hide', NET.on);
   $('onLobby').classList.toggle('hide', !NET.on);
   if (NET.on) renderLobby();
 }
+$('vs').addEventListener('change', () => showPanels());
+renderFoes(); try { const sv = localStorage.getItem('flow-size'); if (sv) $('size').value = sv; } catch (e) {}
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (NET.on && b.dataset.m !== 'online') leaveRoom(); mode = b.dataset.m; showPanels(); });
 $('play').addEventListener('click', () => { unlockAudio(); if (mode === 'tutorial') startTutorial(); else startOffline(); lockMouse(); });
 $('create').addEventListener('click', () => { unlockAudio(); const a = 'abcdefghjkmnpqrstuvwxyz'; let c = ''; for (let i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)]; joinRoom(c); });
@@ -2023,7 +2102,7 @@ function helpHTML(el) {
   const aim = kind === 'pad' ? ['Right stick', 'Aim', ''] : kind === 'touch' ? ['Drag', 'Aim', 'Drag on the right side of the screen'] : ['Mouse', 'Aim', 'Click the game to lock the mouse'];
   const jump = kind === 'pad' ? ['A', 'Jump', ''] : kind === 'touch' ? ['Jump', 'Jump', ''] : ['Space', 'Jump', ''];
   const dodge = kind === 'pad' ? ['B', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : kind === 'touch' ? ['Dodge', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'] : ['C / Ctrl', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 15 Flow'];
-  const auraK = kind === 'pad' ? 'Hold Y' : kind === 'touch' ? 'Hold Aura' : 'Hold R', atkK = kind === 'pad' ? 'RT' : kind === 'touch' ? 'Attack' : 'Click', jK = kind === 'pad' ? 'A' : kind === 'touch' ? 'Jump' : 'Space';
+  const auraK = kind === 'pad' ? 'Hold LT' : kind === 'touch' ? 'Hold Aura' : 'Hold R', atkK = kind === 'pad' ? 'RT' : kind === 'touch' ? 'Attack' : 'Click', jK = kind === 'pad' ? 'A' : kind === 'touch' ? 'Jump' : 'Space';
   const C2 = COMBO[el], combos = [[auraK + ' + ' + jK, C2[0].n, `Costs 35 Aura. ${C2[0].d}`], [auraK + ' + ' + atkK, C2[1].n, `Costs 25 Aura. ${C2[1].d}`]];
   const comboRows = combos.map(r => `<span class="k" style="--el:#d97bff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const extra = comboRows + [mv, aim, jump, dodge].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
@@ -2073,7 +2152,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { get state() { return state; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { recordMatch: w => recordMatch(w), get state() { return state; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>

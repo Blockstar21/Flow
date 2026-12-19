@@ -8,12 +8,42 @@ const PUB = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const MAX_ROOM = 8;
 
+// ---- Leaderboard (online match results), stored as JSON on a volume when DATA_DIR is set
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
+const LB_FILE = path.join(DATA_DIR, 'leaderboard.json');
+let LB = Object.create(null);
+try { const raw = JSON.parse(fs.readFileSync(LB_FILE, 'utf8')); for (const k of Object.keys(raw)) if (/^[a-z0-9]{12,32}$/.test(k)) LB[k] = raw[k]; } catch (e) {}
+let lbTimer = null;
+function saveLB() { if (lbTimer) return; lbTimer = setTimeout(() => { lbTimer = null; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LB_FILE + '.tmp', JSON.stringify(LB)); fs.renameSync(LB_FILE + '.tmp', LB_FILE); } catch (e) { console.error('lb save', e.message); } }, 1000); }
+const lastPost = new Map();
+function lbTop(me) { return Object.entries(LB).map(([id, e]) => ({ me: id === me, name: e.name, wins: e.wins, matches: e.matches })).sort((a, b) => b.wins - a.wins || (b.wins / Math.max(1, b.matches)) - (a.wins / Math.max(1, a.matches))).slice(0, 25); }
+function handleApi(req, res, u) {
+  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  if (u === '/api/leaderboard' && req.method === 'GET') { const me = new URL(req.url, 'http://x').searchParams.get('me') || ''; return json(200, lbTop(me)); }
+  if (u === '/api/result' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 1024) req.destroy(); });
+    req.on('end', () => {
+      let d; try { d = JSON.parse(body); } catch (e) { return json(400, { ok: false }); }
+      const id = String(d && d.id || ''); if (!/^[a-z0-9]{12,32}$/.test(id)) return json(400, { ok: false });
+      const now = Date.now(); if (now - (lastPost.get(id) || 0) < 20000) return json(429, { ok: false }); lastPost.set(id, now);
+      const name = String(d.name || 'Player').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Player';
+      const e = LB[id] || (LB[id] = { name, wins: 0, matches: 0 });
+      e.name = name; e.matches++; if (d.win === true) e.wins++;
+      saveLB(); json(200, { ok: true });
+    });
+    return;
+  }
+  json(404, { ok: false });
+}
+
 const srv = http.createServer((req, res) => {
   let u;
   try { u = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (u === '/demo') { res.writeHead(301, { Location: '/demo/' }); return res.end(); }
   if (u.endsWith('/')) u += 'index.html';
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u.startsWith('/api/')) return handleApi(req, res, u);
   const f = path.normalize(path.join(PUB, u));
   if (!f.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(f, (err, data) => {
