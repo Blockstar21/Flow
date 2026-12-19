@@ -544,7 +544,7 @@ const BIND_ACTS = [
   ['fwd', 'Move forward', 'KeyW', -1], ['back', 'Move back', 'KeyS', -1], ['left', 'Move left', 'KeyA', -1], ['right', 'Move right', 'KeyD', -1]
 ];
 const PADNAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
-const SETDEF = { vol: 90, music: 50, sens: 1, padSens: 1, invY: false, cb: 'off', keys: {}, pad: {} };
+const SETDEF = { voice: true, vol: 90, music: 50, sens: 1, padSens: 1, invY: false, cb: 'off', keys: {}, pad: {} };
 let SET = (() => { try { return Object.assign({}, SETDEF, JSON.parse(localStorage.getItem('flow-settings') || '{}')); } catch (e) { return Object.assign({}, SETDEF); } })();
 function saveSet() { try { localStorage.setItem('flow-settings', JSON.stringify(SET)); } catch (e) {} applySet(); }
 const keyLabel = c => !c ? '?' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? 'Space' : c.replace(/Left|Right/, '').replace('Arrow', '') || c;
@@ -590,6 +590,7 @@ function renderSettings() {
   ${row('Music', `<input type="range" min="0" max="100" id="sMusic" value="${SET.music}">`)}
   ${row('Mouse / touch look speed', `<input type="range" min="30" max="250" id="sSens" value="${Math.round(SET.sens * 100)}">`)}
   ${row('Controller look speed', `<input type="range" min="30" max="250" id="sPad" value="${Math.round(SET.padSens * 100)}">`)}
+  ${row('Fighter voice lines', `<input type="checkbox" id="sVoice" ${SET.voice ? 'checked' : ''}>`)}
   ${row('Invert look up/down', `<input type="checkbox" id="sInv" ${SET.invY ? 'checked' : ''}>`)}
   ${row('Colorblind teams', `<select id="sCb"><option value="off">Off (blue vs red)</option><option value="rg">Red-green safe (blue vs orange)</option><option value="by">Blue-yellow safe (teal vs pink)</option></select>`)}
   <h4>Keyboard</h4><div class="binds">${BIND_ACTS.map(a => `<button class="bind${bindWait && bindWait[0] === 'k' && bindWait[1] === a[0] ? ' wait' : ''}" data-k="${a[0]}"><span>${a[1]}</span><b>${bindWait && bindWait[0] === 'k' && bindWait[1] === a[0] ? 'Press a key…' : (a[0] === 'attack' && !SET.keys.attack ? 'Click / 1' : keyLabel(keyOf(a[0])))}</b></button>`).join('')}</div>
@@ -601,6 +602,7 @@ function renderSettings() {
   $('sSens').oninput = e => { SET.sens = +e.target.value / 100; saveSet(); };
   $('sPad').oninput = e => { SET.padSens = +e.target.value / 100; saveSet(); };
   $('sInv').onchange = e => { SET.invY = e.target.checked; saveSet(); };
+  $('sVoice').onchange = e => { SET.voice = e.target.checked; saveSet(); };
   $('sCb').onchange = e => { SET.cb = e.target.value; saveSet(); if (state === 'menu') renderCards(); };
   box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { bindWait = ['k', b.dataset.k]; renderSettings(); });
   box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { bindWait = ['p', b.dataset.p, null]; renderSettings(); });
@@ -1720,7 +1722,7 @@ class F {
   }
   die(src) {
     if ((src && src.kind === 'local') || this.kind === 'local') hitstop(.35, .3);
-    if (src && src.kind === 'local' && src !== this && !tut && !PRACTICE) { STATS.kos++; saveStats(); addXP(15); dailyEvent('ko'); }
+    if (src && src.kind === 'local' && src !== this && !tut && !PRACTICE) { STATS.kos++; saveStats(); addXP(15); dailyEvent('ko'); say(src, (VOICE[src.el] || {}).ko); }
     sfxKO(this.pos.clone().setY(1));
     this.hp = 0; this.alive = false; this.armor = 0; this.burrow = 0;
     feed(src ? `${src.name} took down ${this.name}` : `${this.name} is down`);
@@ -1734,7 +1736,8 @@ class F {
     if (!replay && (this.cd[i] > 0 || !this.alive || state !== 'play' || (this.burrow > 0 && a.k !== 'burrow'))) return false;
     if (!replay && a.ult && this.aura < 100) return false;
     if (!replay && !a.ult && !a.ac && this.flow < a.c) { if (this.kind === 'local') this.lowFlow = .4; return false; }
-    if (!replay && a.ult && this.kind === 'local') dailyEvent('ult');
+    if (!replay && a.ult && this.kind === 'local') { dailyEvent('ult'); say(this, (VOICE[this.el] || {}).ult); }
+    if (!replay && a.ult && this.boss) say(this, (VOICE[this.el] || {}).ult);
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
     this.castAnim = castAnimOf(this.el, a); if (!a.anim && this.castAnim && a.k !== 'escape') { this.castT = this.castMax = this.castAnim === 'grab' ? .42 : .34; }
@@ -1760,7 +1763,7 @@ class F {
       case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
       case 'whip': whip(this, a, o, aim); break;
       case 'vanish': case 'aegis': case 'quicksand': case 'sandstorm': newKinds(this, a, flat, o, aim, replay); break;
-      case 'taunt': { this.tauntT = 1.2; const ls = TAUNT_LINES[this.el] || ['Come on!']; popNum(this.pos.clone().add(new V3(0, 2.6, 0)), ls[Math.floor(Math.random() * ls.length)], '#' + new THREE.Color(this.E.col).getHexString()); burst(this.pos.clone().add(new V3(0, 1, 0)), srcEl(this.el) === 'fire' ? 'fire' : srcEl(this.el) === 'earth' ? 'rock' : srcEl(this.el) === 'water' ? 'ice' : 'air', 14); break; }
+      case 'taunt': { this.tauntT = 1.2; const ls = TAUNT_LINES[this.el] || ['Come on!'], line = ls[Math.floor(Math.random() * ls.length)]; if (this.kind === 'local' && !REPLAY) say(this, line, true); popNum(this.pos.clone().add(new V3(0, 2.6, 0)), line, '#' + new THREE.Color(this.E.col).getHexString()); burst(this.pos.clone().add(new V3(0, 1, 0)), srcEl(this.el) === 'fire' ? 'fire' : srcEl(this.el) === 'earth' ? 'rock' : srcEl(this.el) === 'water' ? 'ice' : 'air', 14); break; }
       case 'pound': if (!replay) { this.vy = -34; this.kb.set(0, 0, 0); this.hv.multiplyScalar(.2); } this.pound = a; this.castT = 0; break;
       case 'leap': if (a.bloom) addZone({ kind: 'heal', p: this.pos.clone(), rad: a.bloom.rad, t: a.bloom.dur, team: this.team, o: this, heal: a.bloom.heal, col: 0x6ad06a }); if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); this.hover = 1.1; } this.slam = a.slam; this.airT = 0; burst(this.pos.clone(), 'air', 18); break;
       case 'burrow': this.burrow = a.dur; this.burrowA = a; burst(this.pos.clone().setY(.3), 'rock', 20); break;
@@ -2674,7 +2677,7 @@ function unlockAudio() {
   const ir = c.createBuffer(2, sr * 2.2, sr);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t / 2.2, 3) * (t < .01 ? t / .01 : 1); } }
   const verb = c.createConvolver(); verb.buffer = ir; const vg = c.createGain(); vg.gain.value = .32; verb.connect(vg).connect(master);
-  AU = { c, master, verb, noise, brown, mg }; applySet();
+  AU = { c, master, verb, noise, brown, mg }; applySet(); musicStart();
   // ambient wind bed
   const wsrc = c.createBufferSource(); wsrc.buffer = brown; wsrc.loop = true;
   const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 380; wf.Q.value = .6;
@@ -2715,6 +2718,83 @@ function chimes(out, t, n = 5, peak = .25, base = 2200) { for (let i = 0; i < n;
 function thud(out, t, peak = 1, f = 70, dur = .35) { tone(out, t, dur, { f0: f * 1.8, f1: f * .5, peak }); nz(out, t, dur * .6, { type: 'lowpass', f0: 900, f1: 120, q: .5, peak: peak * .6, brown: true }); }
 function gravel(out, t, dur, peak = .5) { nz(out, t, dur, { type: 'lowpass', f0: 1800, f1: 300, q: .7, peak, a: .01 }); for (let i = 0; i < 10; i++) nz(out, t + Math.random() * dur * .8, .04, { type: 'bandpass', f0: R(500, 1800), q: 2, a: .002, peak: peak * R(.3, .8) }); }
 function whoosh(out, t, dur, f0, f1, peak = .5, q = 1.2) { nz(out, t, dur, { type: 'bandpass', f0, f1, q, a: dur * .35, peak }); }
+// ---------- Realm music (generated live) and fighter voice lines ----------
+const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygd: [0, 1, 4, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], major: [0, 2, 4, 5, 7, 9, 11], harm: [0, 2, 3, 5, 7, 8, 11], penta: [0, 2, 4, 7, 9, 12, 14], mpenta: [0, 3, 5, 7, 10, 12, 15] };
+const MUSIC = {
+  temple: { bpm: 92, root: 50, sc: 'dorian', prog: [0, 5, 3, 4], pad: 'triangle', lead: 'sine', bass: [0, 3, 4, 6], drums: 'soft', arp: 2 },
+  earth: { bpm: 84, root: 40, sc: 'mpenta', prog: [0, 3, 2, 0], pad: 'sawtooth', lead: 'triangle', bass: [0, 2, 4, 5], drums: 'heavy', arp: 2 },
+  fire: { bpm: 128, root: 45, sc: 'phrygd', prog: [0, 1, 0, 6], pad: 'sawtooth', lead: 'square', bass: [0, 1, 2, 3, 4, 5, 6, 7], drums: 'drive', arp: 1 },
+  air: { bpm: 100, root: 53, sc: 'lydian', prog: [0, 1, 4, 3], pad: 'sine', lead: 'sine', bass: [0, 4], drums: 'soft', arp: 1 },
+  water: { bpm: 76, root: 49, sc: 'minor', prog: [0, 5, 2, 6], pad: 'sine', lead: 'triangle', bass: [0, 5], drums: 'soft', arp: 2 },
+  metal: { bpm: 120, root: 40, sc: 'minor', prog: [0, 0, 5, 6], pad: 'square', lead: 'square', bass: [0, 1, 3, 4, 6], drums: 'industrial', arp: 1 },
+  plant: { bpm: 96, root: 55, sc: 'penta', prog: [0, 3, 4, 2], pad: 'triangle', lead: 'sine', bass: [0, 3, 5], drums: 'wood', arp: 1 },
+  shadow: { bpm: 70, root: 47, sc: 'harm', prog: [0, 5, 4, 0], pad: 'sawtooth', lead: 'sine', bass: [0], drums: 'heavy', arp: 4 },
+  light: { bpm: 108, root: 50, sc: 'major', prog: [0, 4, 5, 3], pad: 'triangle', lead: 'sine', bass: [0, 4], drums: 'soft', arp: 1 },
+  sand: { bpm: 104, root: 50, sc: 'phrygd', prog: [0, 1, 0, 1], pad: 'triangle', lead: 'triangle', bass: [0, 3, 4, 7], drums: 'hand', arp: 2 },
+  zeus: { bpm: 116, root: 48, sc: 'minor', prog: [0, 5, 6, 4], pad: 'sawtooth', lead: 'sawtooth', bass: [0, 2, 4, 6], drums: 'drive', arp: 2 }
+};
+MUSIC.poseidon = MUSIC.water;
+const MUS = { timer: 0, next: 0, step: 0 };
+const mfreq = m => 440 * Math.pow(2, (m - 69) / 12);
+function musicStart() {
+  if (!AU || MUS.timer) return;
+  AU.music = AU.c.createGain(); AU.music.gain.value = SET.music / 100 * .35;
+  const lp = AU.c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; AU.music.connect(lp).connect(AU.mg); AU.musLP = lp;
+  MUS.timer = setInterval(musicTick, 60);
+}
+function mNote(t, f, dur, type, vol, atk = .01, cut = 3000, dest = AU.music) {
+  const c = AU.c, o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter();
+  o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(fl).connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
+}
+function mNoise(t, dur, vol, type, f, q = 1) {
+  const c = AU.c, s = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter();
+  s.buffer = AU.noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  s.connect(fl).connect(g).connect(AU.music); s.start(t, Math.random()); s.stop(t + dur + .02);
+}
+function mKick(t, v, low = 50) { const c = AU.c, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(low, t + .14); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(AU.music); o.start(t); o.stop(t + .32); }
+function musicTick() {
+  if (!AU || !AU.music) return;
+  const c = AU.c;
+  if (c.state !== 'running' || SET.music <= 0) { MUS.next = 0; return; }
+  const key = Object.keys(MAPS).find(k => MAPS[k] === CUR) || 'temple', M = MUSIC[key] || MUSIC.temple;
+  const spb = 60 / M.bpm / 2, play = state === 'play' || state === 'count', calm = state === 'menu';
+  if (MUS.next < c.currentTime) MUS.next = c.currentTime + .06;
+  while (MUS.next < c.currentTime + .25) {
+    const t = MUS.next, st = MUS.step, s = st % 8, bar = Math.floor(st / 8) % M.prog.length, sc = SCALES[M.sc];
+    const deg = d => { const n = sc.length, o = Math.floor(d / n); return M.root + sc[((d % n) + n) % n] + 12 * o; };
+    const r = M.prog[bar], chord = [deg(r), deg(r + 2), deg(r + 4)];
+    if (s === 0) chord.forEach((m, i) => mNote(t, mfreq(m + 12), spb * 8.2, M.pad, .045 - i * .006, .35, M.pad === 'sine' ? 4000 : 1400));
+    if (!calm && M.bass.includes(s)) mNote(t, mfreq(chord[0] - 12), spb * 1.6, M.bass.length > 4 ? 'sawtooth' : 'triangle', .09, .01, 600);
+    if (st % M.arp === 0 && (play || s % 4 === 0)) { const k = Math.floor(st / M.arp), m = chord[k % 3] + 24 + (k % 6 >= 3 ? 12 : 0); mNote(t, mfreq(m), spb * 1.4, M.lead, calm ? .02 : .028, .005, 3500); }
+    if (play) {
+      const d = M.drums;
+      if (d === 'heavy') { if (s === 0 || s === 5) mKick(t, .5, 38); if (s === 4) mNoise(t, .25, .14, 'bandpass', 900, .8); }
+      else if (d === 'drive') { if (s % 2 === 0) mKick(t, .42); if (s === 2 || s === 6) mNoise(t, .14, .16, 'bandpass', 1800, .7); mNoise(t, .04, .05, 'highpass', 8000); }
+      else if (d === 'industrial') { if (s === 0 || s === 3 || s === 4) mKick(t, .45, 42); if (s === 2 || s === 6) { mNoise(t, .12, .18, 'bandpass', 2500, 2); mNote(t, 1200, .08, 'square', .02, .001, 5000); } mNoise(t, .03, .04, 'highpass', 9000); }
+      else if (d === 'wood') { if (s === 0 || s === 4) mKick(t, .3); if (s % 2 === 1) mNote(t, mfreq(chord[1] + 24), .09, 'sine', .05, .001, 6000); }
+      else if (d === 'hand') { if (s === 0 || s === 3 || s === 6) mNote(t, s === 0 ? 110 : 190, .18, 'sine', .25, .002, 800); if (s === 2 || s === 5 || s === 7) mNoise(t, .07, .1, 'bandpass', 2600, 3); }
+      else { if (s === 0) mKick(t, .3); if (s === 4) mNoise(t, .12, .07, 'bandpass', 1500, .8); if (s % 2 === 1) mNoise(t, .03, .025, 'highpass', 9000); }
+    }
+    MUS.next += spb; MUS.step++;
+  }
+}
+// Voice lines use the browser's built-in speech voices.
+const VOICE = {
+  earth: { p: .6, r: .9, ult: 'The ground obeys me!', ko: 'Crushed.' }, fire: { p: 1.1, r: 1.15, ult: 'Burn it all!', ko: 'Burned out.' },
+  air: { p: 1.3, r: 1.2, ult: 'Feel the storm!', ko: 'Blown away.' }, water: { p: 1, r: .95, ult: 'Freeze!', ko: 'Washed out.' },
+  zeus: { p: .5, r: .85, ult: 'Kneel before Olympus!', ko: 'Struck down.' }, poseidon: { p: .55, r: .85, ult: 'The sea rises!', ko: 'Swept away.' },
+  metal: { p: .45, r: .9, ult: 'Steel storm!', ko: 'Scrap.' }, plant: { p: 1.2, r: 1, ult: 'Grow!', ko: 'Pruned.' },
+  shadow: { p: .7, r: .85, ult: 'Into the dark.', ko: 'Gone.' }, light: { p: 1.35, r: 1.1, ult: 'Shine!', ko: 'Lights out.' }, sand: { p: .8, r: .95, ult: 'Be buried!', ko: 'Dust.' }
+};
+let voiceT = 0;
+function say(f, text, force) {
+  if (!SET.voice || !text || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+  const now = performance.now(); if (!force && now - voiceT < 1800) return; voiceT = now;
+  try { const v = VOICE[f && f.el] || { p: 1, r: 1 }, u = new SpeechSynthesisUtterance(text); u.pitch = v.p; u.rate = v.r; u.volume = Math.min(1, SET.vol / 100); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
 function sfx(a, f) {
   if (!AU) return;
   let el = f && f.el; const t = AU.c.currentTime + .005, pos = f && f.pos ? f.pos.clone().setY(1.2) : null;
@@ -2932,7 +3012,7 @@ function startStory(ch) {
   const b = fighters.find(f => f.id === 'boss');
   if (b) { b.boss = { hp: 2.4 + ch * .14, dmg: 1 + ch * .03 }; b.body.g.scale.multiplyScalar(1.4); b.name = C.n.split(',')[0]; }
   startRound();
-  setTimeout(() => feed(`Boss: ${C.n}`), 300);
+  setTimeout(() => { feed(`Boss: ${C.n}`); if (b) say(b, C.n.split(',')[0] + '. ' + C.t, true); }, 300);
 }
 function storyEnd(won) {
   if (STORYCH == null) return;
@@ -3792,7 +3872,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
