@@ -309,12 +309,45 @@ const ELS = {
     { n: 'Riptide', d: 'Ride a rushing current that bowls over anyone in your way', c: 20, k: 'dash', cd: 3.5, pow: 40, up: 0, ram: { dmg: 10, kb: 18 } },
     { n: 'Tsunami', d: 'A giant wave rolls forward and washes everyone away', ult: 1, k: 'proj', cd: 1, shape: 'tsunami', dmg: 24, spd: 20, r: 6, kb: 24, pierce: true, tick: 99, life: 2.6, ground: 1 }]}
 };
+// ---------- Five more elements: Metal, Plant, Shadow, Light, Sand ----------
+Object.assign(ELS, {
+  metal: { name: 'Metal', type: 'metal', css: '#b8c4d0', col: 0x9fb0c4, spd: .92, ab: [
+    { n: 'Blade throw', d: 'Spinning steel blade. Slow to swing but hits hard', c: 9, k: 'proj', cd: .6, dmg: 10.5, spd: 46, r: .6, kb: 6, shape: 'blade', life: 1, anim: 'throw' },
+    { n: 'Blade fan', d: 'Fan of five blades that shreds everything close in front of you', c: 26, k: 'spread', cd: 4.5, count: 5, arc: .45, flat: 1, dmg: 8, spd: 40, r: .5, kb: 5, shape: 'blade', life: .55 },
+    { n: 'Iron skin', d: 'Coat yourself in steel: take 60% less damage and shrug off knockback', c: 25, k: 'armor', cd: 11, dur: 4, red: .6, vis: 'metal' },
+    { n: 'Rail charge', d: 'Charge forward like a train and flatten anyone in the way', c: 20, k: 'dash', cd: 3.8, pow: 33, up: 0, ram: { dmg: 11, kb: 16 } },
+    { n: 'Blade storm', d: 'A ring of blades bursts out and shreds every nearby enemy', ult: 1, k: 'quake', cd: 1, dmg: 24, rad: 9, kb: 14, vis: 'metal' }]},
+  plant: { name: 'Plant', type: 'plant', css: '#5ed16a', col: 0x3fbf55, ab: [
+    { n: 'Thorn shot', d: 'Quick volley of thorns', c: 6, k: 'proj', cd: .4, dmg: 7, spd: 58, r: .4, kb: 2.5, shape: 'thorn', life: .8, anim: 'jab' },
+    { n: 'Vine snare', d: 'Vines race along the ground and trap the first enemy they reach', c: 24, k: 'proj', cd: 4.5, dmg: 8, spd: 24, r: 1.1, kb: 1, shape: 'vine', ground: 1, fx: 'freeze', root: 1.5, life: 1 },
+    { n: 'Bramble wall', d: 'A thorny hedge grows out of the ground and blocks attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 6.5, h: 3.2, d2: 1.2, mat: 'plant' },
+    { n: 'Bloom step', d: 'Vault forward and leave a flower bed that heals your team', c: 22, k: 'leap', cd: 6, up: 11, fwd: 12, bloom: { heal: 6, rad: 3.6, dur: 4 } },
+    { n: 'Overgrowth', d: 'Roots burst out and trap every nearby enemy, and your team heals', ult: 1, k: 'quake', cd: 1, dmg: 18, rad: 9, kb: 4, fx: 'freeze', root: 2, vis: 'plant', heal: 25 }]},
+  shadow: { name: 'Shadow', type: 'shadow', css: '#9a7cff', col: 0x6a4ad0, ab: [
+    { n: 'Shadow claw', d: 'Fast slash of darkness', c: 8, k: 'proj', cd: .45, dmg: 8.5, spd: 62, r: .5, kb: 3, shape: 'shade', life: .55, anim: 'jab' },
+    { n: 'Vanish', d: 'Turn invisible for a few seconds. Your next hit deals 50% more', c: 26, k: 'vanish', cd: 9, dur: 3 },
+    { n: 'Shade cloak', d: 'Wrap yourself in shadow and take less damage', c: 24, k: 'armor', cd: 10, dur: 3.5, red: .45, vis: 'shadow' },
+    { n: 'Shadow step', d: 'Teleport behind the nearest enemy', c: 22, k: 'blink', cd: 5, dist: 10, behind: 18, dmg: 6, rad: 2.6, vis: 'shadow' },
+    { n: 'Eclipse', d: 'Darkness swallows everyone near you and slows them', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9.5, kb: 8, fx: 'blind', vis: 'shadow' }]},
+  light: { name: 'Light', type: 'light', css: '#fff2a8', col: 0xffe680, ab: [
+    { n: 'Light dart', d: 'Very fast bolt of light', c: 8, k: 'proj', cd: .45, dmg: 8, spd: 88, r: .4, kb: 3, shape: 'light', life: .6, anim: 'overhead' },
+    { n: 'Laser beam', d: 'A steady laser you can sweep across enemies', c: 30, k: 'stream', cd: 5, dur: 1.2, rate: 24, dmg: 2.1, spd: 70, r: .35, kb: .5, shape: 'light', life: .35, jitter: .01 },
+    { n: 'Radiant shield', d: 'Shields you and nearby teammates for a few seconds', c: 28, k: 'aegis', cd: 11, dur: 3.5, red: .35, rad: 8, vis: 'light' },
+    { n: 'Flash', d: 'Blink forward in a burst of light that blinds enemies where you land', c: 22, k: 'blink', cd: 4.5, dist: 11, dmg: 6, rad: 3.6, fx: 'blind', vis: 'light' },
+    { n: 'Solar flare', d: 'A blinding explosion of light all around you', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 10, kb: 10, fx: 'blind', vis: 'light' }]},
+  sand: { name: 'Sand', type: 'sand', css: '#e8c27a', col: 0xd8a85a, ab: [
+    { n: 'Sand blast', d: 'Burst of stinging sand', c: 7, k: 'proj', cd: .5, dmg: 8, spd: 50, r: .55, kb: 5, shape: 'sand', life: .75, anim: 'throw' },
+    { n: 'Quicksand', d: 'Turn the ground where you aim into quicksand that slows and hurts enemies', c: 26, k: 'quicksand', cd: 6, range: 16, rad: 4, dur: 5, dps: 3 },
+    { n: 'Sandstorm', d: 'Whip up a storm that hides you and slows enemies near you', c: 26, k: 'sandstorm', cd: 10, dur: 3.5, rad: 4.5 },
+    { n: 'Dune surf', d: 'Ride a wave of sand forward', c: 20, k: 'dash', cd: 3.5, pow: 34, up: 2, trail: 'sand' },
+    { n: 'Desert tomb', d: 'The ground swallows every nearby enemy and holds them in place', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 4, fx: 'freeze', root: 1.6, vis: 'sand' }]}
+});
 // Type chart: each element is strong against the next one in this loop.
 const BEATS = { water: 'fire', fire: 'air', air: 'earth', earth: 'water' };
 const LOSES = { fire: 'water', air: 'fire', earth: 'air', water: 'earth' };
 const tp = el => (ELS[el] && ELS[el].type) || el;
-const STRONG = { water: ['fire'], fire: ['air'], air: ['earth'], earth: ['water', 'lightning'], lightning: ['water', 'air'] };
-const TNAME = { water: 'Water', fire: 'Fire', air: 'Air', earth: 'Earth', lightning: 'Lightning' };
+const STRONG = { water: ['fire', 'sand'], fire: ['air', 'plant', 'metal'], air: ['earth'], earth: ['water', 'lightning'], lightning: ['water', 'air', 'metal'], metal: ['earth', 'light'], plant: ['water', 'sand'], sand: ['fire', 'lightning'], shadow: ['light', 'air'], light: ['shadow', 'plant'] };
+const TNAME = { water: 'Water', fire: 'Fire', air: 'Air', earth: 'Earth', lightning: 'Lightning', metal: 'Metal', plant: 'Plant', sand: 'Sand', shadow: 'Shadow', light: 'Light' };
 const typeMult = (atk, def) => (STRONG[tp(atk)] || []).includes(tp(def)) ? 1.5 : (STRONG[tp(def)] || []).includes(tp(atk)) ? .7 : 1;
 const strongVs = el => (STRONG[tp(el)] || []).map(t => TNAME[t]).join(' & ');
 const weakVs = el => Object.keys(STRONG).filter(t => STRONG[t].includes(tp(el))).map(t => TNAME[t]).join(' & ');
@@ -713,7 +746,7 @@ const MAPS = {
     amb: { col: [1, 1, 1], rate: 60, y: [6, 14], vy: [-.2, 0], size: [.06, .12], life: [4, 6], grav: .25, wind: .6 },
     feature: 'Slick ice patches: harder to stop and turn on them', build: buildWaterRealm }
 };
-const MAP_KEYS = Object.keys(MAPS);
+let MAP_KEYS = Object.keys(MAPS);
 let CUR = MAPS.temple, MAPK = 'temple';
 
 function buildEarthRealm(g) {
@@ -880,7 +913,9 @@ function mapTick(dt) {
         }
       }
     });
-  } else if (CUR === MAPS.air) {
+  } else if (CUR === MAPS.metal && u.stacks) { for (const st of u.stacks) if (Math.random() < dt * 2) dust.emit(st.clone().add(rv(1.5, 0)), new V3(R(-1, 1) + 2, R(3, 6), R(-1, 1)), COL.smoke, R(8, 14), R(4, 7), -.2, .5, 4); }
+  else if (CUR === MAPS.zeus && Math.random() < dt * .25) { const a = R(0, 6.3), d = R(90, 200), top = new V3(Math.cos(a) * d, R(60, 90), Math.sin(a) * d); boltLine(top, top.clone().add(new V3(R(-8, 8), -R(40, 70), R(-8, 8))), .3, .6); flashAt(top.clone().setY(40), 0xdfe8ff, 3, .3, 200); if (Math.random() < .5) sfxThunder(top, .3); }
+  else if (CUR === MAPS.air) {
     for (const ig of u.isl.children) ig.position.y = ig.userData.y0 + Math.sin(GT.value * .4 + ig.userData.ph) * 1.5;
     u.pads.forEach((p, i) => {
       const [x, z] = UPDRAFTS[i]; p.material.emissiveIntensity = .6 + Math.sin(GT.value * 4 + i) * .2;
@@ -896,6 +931,172 @@ function mapTick(dt) {
   }
 }
 MAPS.temple.g = TG; MAPS.temple.envDone = true;
+// ---------- More realms (Metal, Plant, Shadow, Light, Sand, Olympus) and themed props ----------
+function floorVor(S, n, rep, plate, gap, gapW = 2.2, emi = null) {
+  const v = vorCells(S, n), tone = []; for (let i = 0; i < n; i++) tone.push(R(.82, 1.15));
+  const map = texFrom(S, (x, y) => { const i = y * S + x, e = v.edge[i], nn = fbm2(x * .08, y * .08); if (e < gapW) return gap(x, y, nn); const c = plate(x, y, nn, tone[v.id[i]], e); return c; }, true, rep);
+  const bump = texFrom(S, (x, y) => { const e = v.edge[y * S + x], h = Math.min(255, e * 28 + fbm2(x * .15, y * .15) * 40 + 50); return [h, h, h]; }, false, rep);
+  const out = { map, bump, bs: .55, rough: .85 };
+  if (emi) { out.emi = texFrom(S, (x, y) => { const e = v.edge[y * S + x], k = Math.max(0, 1 - e / 4); return [emi[0] * k, emi[1] * k, emi[2] * k]; }, true, rep); out.emiI = 1.4; }
+  return out;
+}
+Object.assign(FLOORS, {
+  // Metal: riveted steel deck plates with rust
+  metal() { const S = 256, G = 64; const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, n = fbm2(x * .05, y * .05), rust = Math.max(0, fbm2(x * .03 + 7, y * .03)) * .6; if (gx < 2 || gy < 2) return [30, 32, 36]; const rv2 = ((gx - 6) ** 2 + (gy - 6) ** 2 < 5 || (gx - G + 6) ** 2 + (gy - 6) ** 2 < 5 || (gx - 6) ** 2 + (gy - G + 6) ** 2 < 5 || (gx - G + 6) ** 2 + (gy - G + 6) ** 2 < 5) ? 40 : 0; const b = 120 + n * 18 + rv2; return [b + rust * 70, b - rust * 10, b - rust * 40 + 8]; }, true, 8);
+    const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : 180; return [h, h, h]; }, false, 8);
+    return { map, bump, bs: .2, rough: .45, metal: .7, env: .8 }; },
+  // Plant: mossy old cobbles with grass between
+  plant() { return floorVor(256, 40, 10, (x, y, n, t) => [(96 + n * 16) * t, (100 + n * 18) * t, (84 + n * 12) * t].map((c, i) => i === 1 && Math.max(0, fbm2(x * .06, y * .06)) > .25 ? c + 30 : c), (x, y, n) => [52 + n * 10, 96 + n * 20, 38]); },
+  // Shadow: cracked black slate with faint violet glow in the cracks
+  shadow() { const o = floorVor(256, 28, 7, (x, y, n, t) => [(38 + n * 10) * t, (34 + n * 8) * t, (46 + n * 10) * t], () => [120, 70, 220], 1.8, [140, 80, 255]); o.emiI = .9; o.rough = .55; return o; },
+  // Light: white and gold crystal-marble tiles
+  light() { const S = 256, G = 64; const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; if (gx < 2 || gy < 2) return [240, 200, 110]; const w = Math.abs(Math.sin((x - y * .5) * .03 + fbm2(x * .015, y * .015) * 5)), vein = Math.pow(1 - w, 12) * 40; return [246 - vein, 240 - vein, 226 - vein * .6]; }, true, 8);
+    const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : 200; return [h, h, h]; }, false, 8);
+    return { map, bump, bs: .1, rough: .15, metal: .05, env: 1 }; },
+  // Sand: wind-worn sandstone tiles half covered in sand
+  sand() { return floorVor(256, 34, 9, (x, y, n, t) => { const drift = Math.max(0, fbm2(x * .02, y * .02)) * 60; return [(196 + n * 14) * t + drift * .3, (160 + n * 12) * t + drift * .25, (108 + n * 10) * t + drift * .1]; }, (x, y, n) => [214 + n * 10, 182 + n * 10, 120]); },
+  // Olympus: white marble with gold seams (warmer than the Air realm)
+  zeus() { const f = FLOORS.light(); return f; }
+});
+const PROP_SPOTS = [[-27, -27, .8], [27, 27, .8], [-42, 3, 1.57], [42, -3, 1.57]];
+function propWall(x, z, yaw, w, h, d, vis, hp = 70) {
+  return { m: vis, p: new V3(x, 0, z), yaw, w, h, H: h, d, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, hp, hp0: hp, prop: 1 };
+}
+const PM = {};
+const pmat = (k, o) => PM[k] || (PM[k] = new THREE.MeshStandardMaterial(o));
+function box(g, w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+function cyl(g, r0, r1, h, mat, x, y, z, seg = 10) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+// Each prop: a visual group plus a box you can hide behind. Props crack and break when hit enough.
+const PROPS = {
+  fire(g) { // burnt-down house: charred walls, broken roof beams, glowing embers
+    const wood = pmat('char', { color: 0x1e1612, roughness: .9, emissive: 0x2a0800, emissiveIntensity: .3 }), ember = pmat('ember2', { color: 0x2a0a02, emissive: 0xff4a10, emissiveIntensity: 1.2 });
+    box(g, 5, 2.6, .35, wood, 0, 1.3, 0); box(g, .35, 2, 3, wood, -2.3, 1, 1.3); box(g, .35, 1.4, 2.2, wood, 2.3, .7, .9, 0, 0, .1);
+    for (let i = 0; i < 4; i++) box(g, .25, .25, 4, wood, -1.8 + i * 1.2, 2.6 - i * .3, 1.2, 0, R(-.4, .4), R(-.3, .3));
+    for (let i = 0; i < 5; i++) box(g, R(.3, .7), .12, R(.3, .7), ember, R(-2, 2), .08, R(.3, 2.4), R(0, 3));
+    return [5.4, 2.6, 1.2];
+  },
+  water(g) { // sunken ship frozen into the ice: tilted hull, mast, torn sail
+    const hull = pmat('hull', { color: 0x3a2a1e, roughness: .85 }), ice = pmat('icep', { color: 0xd8f0ff, roughness: .15, transparent: true, opacity: .8, emissive: 0x1a4a66, emissiveIntensity: .3 });
+    const hg = new THREE.CylinderGeometry(1.4, 1.4, 6.5, 14, 1, false, 0, Math.PI); const h = new THREE.Mesh(hg, hull); h.rotation.set(0, 0, Math.PI / 2); h.rotation.order = 'ZYX'; h.position.y = 1.3; h.castShadow = true; g.add(h);
+    box(g, 6.4, .15, 2.7, hull, 0, 1.3, 0); const mast = cyl(g, .12, .15, 5, hull, .6, 3.6, 0); mast.rotation.z = .25;
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.2, 3, 3), pmat('sail', { color: 0xd8ccb0, side: THREE.DoubleSide, roughness: 1 })); sail.position.set(1.1, 4, .1); sail.rotation.z = .25; sail.castShadow = true; g.add(sail);
+    box(g, 7.4, .5, 3.6, ice, 0, .25, 0); g.rotation.z = .08;
+    return [6.6, 2.7, 2.8];
+  },
+  earth(g) { const r = pmat('arch', { color: 0x8a5a3a, flatShading: true, roughness: .95 }); const a = new THREE.Mesh(lumpy(new THREE.TorusGeometry(2.4, .7, 6, 12, Math.PI), .12, 1.5), r); a.castShadow = true; g.add(a); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(R(.5, .9), 0), .1, 3), r); b.position.set(R(-2, 2), .4, R(-1, 1)); b.castShadow = true; g.add(b); } return [5.6, 3, 1.4]; },
+  air(g) { // crashed sky-ship gondola with a torn balloon
+    const wood = pmat('skyw', { color: 0x8a6a48, roughness: .8 }), cloth = pmat('balloon', { color: 0xe8d8c0, side: THREE.DoubleSide, roughness: 1 });
+    box(g, 4.4, 1.4, 2, wood, 0, .7, 0, 0, 0, .1); box(g, .2, 2.2, .2, wood, -1.8, 1.8, 0); box(g, .2, 2.2, .2, wood, 1.8, 1.9, 0);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5), cloth); b.position.set(2.4, .3, 1.2); b.rotation.set(1.2, 0, .4); b.castShadow = true; g.add(b);
+    return [4.6, 1.6, 2.2];
+  },
+  temple(g) { const st = pmat('statue', { color: 0xcdbb98, roughness: .8 }); cyl(g, 1, 1.2, .8, st, 0, .4, 0); const body = cyl(g, .5, .7, 2.4, st, 0, 2, 0, 8); const head = new THREE.Mesh(new THREE.SphereGeometry(.45, 10, 8), st); head.position.set(.4, .35, 1.3); head.castShadow = true; g.add(head); body.rotation.z = .12; return [2.4, 3.2, 2.4]; },
+  metal(g) { // giant gear and a scrap heap
+    const steel = pmat('rust', { color: 0x8a5a3a, metalness: .8, roughness: .55 }), dark = pmat('steel2', { color: 0x5a6470, metalness: 1, roughness: .35 });
+    const gear = new THREE.Mesh(new THREE.TorusGeometry(1.8, .45, 8, 24), steel); gear.position.y = 2.1; gear.castShadow = true; g.add(gear);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; box(g, .5, .6, .9, steel, Math.cos(a) * 2.35, 2.1 + Math.sin(a) * 2.35, 0, 0, 0, a); }
+    for (let i = 0; i < 6; i++) box(g, R(.6, 1.4), R(.3, .8), R(.6, 1.4), dark, R(-2.5, 2.5), .3, R(-.6, .8), R(0, 3), R(-.3, .3), R(-.3, .3));
+    return [5, 4.2, 1.2];
+  },
+  plant(g) { // giant mushroom cluster and a root arch
+    const stem = pmat('stem', { color: 0xe8e0d0, roughness: .8 }), cap = pmat('cap', { color: 0xc83a3a, roughness: .6, emissive: 0x2a0000 }), root = pmat('root', { color: 0x4a3020, roughness: .95, flatShading: true });
+    for (const [x, s] of [[-1.2, 1.3], [1, .9], [2.1, .6]]) { cyl(g, .25 * s, .35 * s, 2.6 * s, stem, x, 1.3 * s, 0); const c = new THREE.Mesh(new THREE.SphereGeometry(1.1 * s, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), cap); c.position.set(x, 2.6 * s, 0); c.castShadow = true; g.add(c); }
+    const r = new THREE.Mesh(lumpy(new THREE.TorusGeometry(1.8, .35, 6, 12, Math.PI), .15, 2), root); r.position.set(-.2, 0, -.6); r.castShadow = true; g.add(r);
+    return [4.8, 3.2, 1.6];
+  },
+  shadow(g) { // crypt with tombstones and a dead tree
+    const st = pmat('crypt', { color: 0x4a4658, roughness: .9 }), wood = pmat('dead', { color: 0x2a2228, roughness: 1 });
+    box(g, 3.4, 2.6, 2.2, st, 0, 1.3, 0); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.2, 4), st); roof.position.y = 3.2; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+    for (let i = 0; i < 3; i++) box(g, .7, 1.1, .2, st, -2.6 + i * 1.1 + 4, .55, 1.6, 0, R(-.15, .15), R(-.15, .15));
+    const t = cyl(g, .12, .2, 3.2, wood, -2.4, 1.6, .4, 6); t.rotation.z = .15; for (let i = 0; i < 3; i++) { const br = cyl(g, .04, .08, 1.4, wood, -2.4 + R(-.4, .4), 2 + i * .4, .4, 5); br.rotation.z = R(-1.2, 1.2); }
+    return [3.6, 3.6, 2.4];
+  },
+  light(g) { // crystal pillar cluster on a golden base
+    const cr = pmat('crys', { color: 0xfff8e0, emissive: 0xffe680, emissiveIntensity: .7, roughness: .05, flatShading: true, transparent: true, opacity: .88 }), gold = pmat('gold2', { color: 0xe8b84a, metalness: 1, roughness: .25 });
+    cyl(g, 1.8, 2, .5, gold, 0, .25, 0, 8);
+    for (let i = 0; i < 5; i++) { const h = R(2, 4.5), c = new THREE.Mesh(new THREE.OctahedronGeometry(.5, 0), cr); c.scale.set(1, h, 1); c.position.set(R(-1.1, 1.1), .5 + h * .45, R(-.6, .6)); c.rotation.set(R(-.2, .2), R(0, 3), R(-.2, .2)); c.castShadow = true; g.add(c); }
+    return [3.6, 4, 2];
+  },
+  sand(g) { // half-buried pyramid tip, a rib cage and cacti
+    const ss2 = pmat('sstone', { color: 0xd8b070, roughness: 1, flatShading: true }), bone = pmat('bone', { color: 0xf0e8d8, roughness: .7 }), cac = pmat('cactus', { color: 0x4a8a3a, roughness: .8 });
+    const py = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3, 4), ss2); py.position.y = 1.2; py.rotation.y = Math.PI / 4; py.castShadow = true; g.add(py);
+    for (let i = 0; i < 4; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(.9, .08, 5, 10, Math.PI), bone); rb.position.set(2.6, 0, -1 + i * .5); rb.castShadow = true; g.add(rb); }
+    cyl(g, .22, .25, 2, cac, -2.6, 1, .6, 8); const arm = cyl(g, .14, .16, .8, cac, -2.3, 1.3, .6, 8); arm.rotation.z = -.9;
+    return [5, 2.8, 3];
+  },
+  zeus(g) { // broken Olympus columns and a scorched tree
+    const mb = pmat('marble', { color: 0xf2eee6, roughness: .35 }), burnt = pmat('char', { color: 0x1e1612, roughness: .9, emissive: 0x2a0800, emissiveIntensity: .3 });
+    cyl(g, .55, .6, 4, mb, -1.2, 2, 0, 16); const c2 = cyl(g, .55, .6, 2, mb, 1.2, 1, 0, 16); c2.rotation.z = .05; const f = cyl(g, .55, .55, 3, mb, 2.2, .5, 1.2, 16); f.rotation.set(0, .3, Math.PI / 2);
+    box(g, 3.6, .4, 1.4, mb, -.2, 4.2, 0, 0, 0, -.1);
+    const t = cyl(g, .15, .25, 3, burnt, -2.8, 1.5, 1, 6); t.rotation.z = -.2;
+    return [4.2, 4.2, 1.4];
+  }
+};
+PROPS.poseidon = PROPS.water;
+function spawnProps() {
+  const fn = PROPS[MAPK] || PROPS.temple;
+  for (const [x, z, yaw] of PROP_SPOTS) {
+    const g = new THREE.Group(); const [w, h, d] = fn(g); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    walls.push(propWall(x, z, yaw, w, h, d, g, 70));
+  }
+}
+function crackWall(w, dmg) {
+  if (!w.hp) return;
+  w.hp -= dmg; w.hitT = .15;
+  const q = w.p.clone().setY(R(.4, w.h)); for (let k = 0; k < 4; k++) dust.emit(q.clone().add(rv(w.w * .3, 0)), rv(3, 2), COL.dirt2, R(.2, .5), .5, 12);
+  if (w.hp > 0) { if (w.m.isGroup) w.m.scale.setScalar(.9 + .1 * w.hp / w.hp0); return; }
+  // break apart
+  w.h = -10; w.life = 0; w.broken = 1;
+  const c = w.p.clone().setY(1); debris(c, 'rock', 12, 7); burst(c, 'rock', 24); shock(w.p.clone().setY(.08), 0xc8a26a, 4, .5); shakeAt(w.p, .6, 14); sfxWall(w.p); sfxImpact(w.p, 'rock');
+  feed('Cover destroyed');
+}
+function genericRealm(spec) {
+  return g => {
+    realmTerrain(g, spec.h, spec.c);
+    realmPlaza(g, 0xffffff, spec.inlay, { curb: spec.curb, glow: .5, floor: spec.floor });
+    if (spec.deco) spec.deco(g, spec.h);
+  };
+}
+const hillsH = (amp, start = 70) => (x, z) => { const d = Math.hypot(x, z), n = noise(x, z); return ss(start, start + 40, d) * (amp + n * amp * .4) + ss(200, 360, d) * (amp * 2 + noise(x * .7, z * .7) * amp) + Math.max(0, d - ARENA - 4) * .02; };
+const dunesH = (x, z) => { const d = Math.hypot(x, z); return ss(ARENA + 6, ARENA + 30, d) * (Math.sin(x * .05 + noise(x * .2, z * .2)) * 4 + Math.cos(z * .04) * 3 + 4) + ss(150, 320, d) * 20; };
+Object.assign(MAPS, {
+  metal: { name: 'Metal Realm: Rust Forge', sky: { zen: [.12, .12, .16], hor: [.75, .45, .25], gnd: [.2, .14, .1], sunC: [1, .6, .3], cl: .45, cc0: [.2, .16, .14], cc1: [.7, .45, .3], night: 0 },
+    sunDir: [.5, .22, -.8], sun: [0xffb070, 2], hemi: [0xb0a090, 0x302820, .35], fog: [0x5a4a40, 70, 520], exp: .95, ruin: 0x6a6e76, runeC: 0x3a3e46, rune: 0xff8a30,
+    amb: { col: [1, .6, .25], rate: 35, y: [.2, 5], vy: [.4, 1.2], size: [.04, .09], life: [1.5, 3], grav: -.2 }, feature: 'Scrap piles and giant gears to hide behind',
+    build: genericRealm({ h: hillsH(18), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.22 + n * .08, .18 + n * .05, .15); c.lerp(new THREE.Color(.42, .24, .14), ss(.4, 1, n) * .5); }, inlay: 0xff8a30, curb: 0x4a4e56, floor: 'metal',
+      deco: (g, hF) => { const st = pmat('stack', { color: 0x3a3634, roughness: .8 }); g.userData.stacks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + R(-.2, .2), d = R(90, 160), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(25, 50); cyl(g, R(2, 3.5), R(3, 4.5), h, st, x, hF(x, z) + h / 2, z, 12); g.userData.stacks.push(new V3(x, hF(x, z) + h, z)); }
+        const gm2 = pmat('rust', { color: 0x8a5a3a, metalness: .8, roughness: .55 }); for (let i = 0; i < 6; i++) { const [x, z] = ring(R(0, 6.3), 70, 110); const gr = new THREE.Mesh(new THREE.TorusGeometry(R(5, 10), R(1, 2), 6, 20), gm2); gr.position.set(x, hF(x, z) + R(2, 6), z); gr.rotation.set(R(-.6, .6), R(0, 3), R(-.6, .6)); g.add(gr); } } }) },
+  plant: { name: 'Plant Realm: Overgrown Ruins', sky: { zen: [.18, .42, .55], hor: [.75, .9, .7], gnd: [.25, .35, .2], sunC: [1, .95, .8], cl: .55, cc0: [.6, .7, .6], cc1: [1, 1, .9], night: 0 },
+    sunDir: [-.4, .5, .7], sun: [0xfff0c0, 2.2], hemi: [0xc0e8b0, 0x2a4a20, .4], fog: [0x9ab89a, 60, 480], exp: .9, ruin: 0x7a8a6a, runeC: 0x4a5a3a, rune: 0x8aff6a,
+    amb: { col: [.9, 1, .6], rate: 40, y: [.3, 6], vy: [-.1, .2], size: [.05, .1], life: [3, 5], grav: 0 }, feature: 'Giant mushrooms and roots to hide behind',
+    build: genericRealm({ h: hillsH(14), c: (c, x, y, z, sl) => { const n = noise(x * 2.5, z * 2.5) * .5 + .5; c.setRGB(.18 + n * .1, .38 + n * .15, .12); c.lerp(new THREE.Color(.3, .24, .16), ss(.3, .6, sl)); }, inlay: 0x8aff6a, curb: 0x5a6a4a, floor: 'plant',
+      deco: (g, hF) => { const tr = pmat('trunk', { color: 0x4a3020, roughness: .95 }), lf = pmat('canopy', { color: 0x2f7a2a, roughness: .9, flatShading: true }); for (let i = 0; i < 26; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 14, 140), h = R(12, 26), y0 = hF(x, z); cyl(g, R(1, 1.8), R(1.6, 2.6), h, tr, x, y0 + h / 2, z, 8); const c = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(5, 9), 1), .2, .3), lf); c.position.set(x, y0 + h + 2, z); c.castShadow = true; g.add(c); }
+        const vm = pmat('vine2', { color: 0x3a8a2a, roughness: .9 }); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28, r = ARENA + 3, v = new THREE.Mesh(new THREE.TorusGeometry(R(1.5, 3), .2, 5, 10, Math.PI), vm); v.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); v.rotation.y = -a + Math.PI / 2; v.castShadow = true; g.add(v); } } }) },
+  shadow: { name: 'Shadow Realm: Dark Graveyard', sky: { zen: [.02, .01, .05], hor: [.16, .08, .22], gnd: [.03, .02, .05], sunC: [.7, .6, 1], cl: .5, cc0: [.05, .03, .08], cc1: [.3, .2, .4], night: 1 },
+    sunDir: [.3, .5, .8], sun: [0xb8a8ff, 1.2], hemi: [0x5a4a8a, 0x100818, .5], fog: [0x140c20, 40, 360], exp: 1.05, ruin: 0x4a4658, runeC: 0x2a2638, rune: 0x9a6aff,
+    amb: { col: [.6, .4, 1], rate: 30, y: [.2, 3], vy: [-.05, .1], size: [.3, .6], life: [2, 4], grav: 0 }, feature: 'Crypts and tombstones in the dark',
+    build: genericRealm({ h: hillsH(12), c: (c, x, y, z) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.08 + n * .04, .07 + n * .03, .1 + n * .05); }, inlay: 0x9a6aff, curb: 0x2a2638, floor: 'shadow',
+      deco: (g, hF) => { const st = pmat('crypt', { color: 0x4a4658, roughness: .9 }), wd = pmat('dead', { color: 0x2a2228, roughness: 1 }); scatter(g, new THREE.BoxGeometry(.8, 1.3, .25).translate(0, .65, 0), st, 70, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 5, 85); o.position.set(x, hF(x, z) - .1, z); o.rotation.set(R(-.15, .15), R(0, 6), R(-.15, .15)); o.scale.setScalar(R(.8, 1.4)); });
+        for (let i = 0; i < 20; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 8, 120), h = R(5, 10), t = cyl(g, .25, .5, h, wd, x, hF(x, z) + h / 2, z, 6); t.rotation.z = R(-.15, .15); for (let k = 0; k < 4; k++) { const b = cyl(g, .06, .14, R(2, 3.5), wd, x, hF(x, z) + h * R(.5, .95), z, 5); b.rotation.set(R(-1, 1), R(0, 6), R(-1.2, 1.2)); } } } }) },
+  light: { name: 'Light Realm: Crystal Temple', sky: { zen: [.35, .55, .9], hor: [1, .95, .85], gnd: [.95, .92, .85], sunC: [1, .95, .8], cl: .6, cc0: [.9, .85, .8], cc1: [1, 1, 1], night: 0 },
+    sunDir: [-.2, .6, .7], sun: [0xfff4d8, 2.3], hemi: [0xfff0d0, 0xc0b090, .45], fog: [0xe8e0d0, 90, 700], exp: .64, ruin: 0xf0e8d0, runeC: 0xd8c8a0, rune: 0xffe680,
+    amb: { col: [1, .95, .7], rate: 40, y: [.5, 7], vy: [.05, .3], size: [.05, .1], life: [3, 5], grav: -.05 }, feature: 'Glowing crystal pillars as cover',
+    build: genericRealm({ h: hillsH(22, 75), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.86 + n * .08, .84 + n * .06, .76); c.lerp(new THREE.Color(.7, .66, .6), ss(.3, .6, sl)); }, inlay: 0xffe680, curb: 0xe8d8b0, floor: 'light',
+      deco: (g, hF) => { const cr = pmat('crys', { color: 0xfff8e0, emissive: 0xffe680, emissiveIntensity: .7, roughness: .05, flatShading: true, transparent: true, opacity: .88 }); scatter(g, new THREE.OctahedronGeometry(1, 0), cr, 50, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 8, 160); const h = R(4, 22); o.position.set(x, hF(x, z) + h * .4, z); o.scale.set(R(1.2, 3), h, R(1.2, 3)); o.rotation.set(R(-.2, .2), R(0, 3), R(-.2, .2)); }); } }) },
+  sand: { name: 'Sand Realm: Buried Pyramids', sky: { zen: [.2, .45, .8], hor: [1, .85, .6], gnd: [.8, .65, .45], sunC: [1, .9, .7], cl: .7, cc0: [.9, .8, .7], cc1: [1, .95, .85], night: 0 },
+    sunDir: [.6, .45, .6], sun: [0xffe0b0, 2.6], hemi: [0xffe8c0, 0x8a6a40, .35], fog: [0xe8c89a, 90, 650], exp: .72, ruin: 0xd8b070, runeC: 0xa88848, rune: 0xffc060,
+    amb: { col: [.95, .8, .55], rate: 50, y: [.2, 3], vy: [-.05, .1], size: [.04, .08], life: [1.5, 3], grav: .2, wind: 4 }, feature: 'Pyramid tips, bones and cacti as cover',
+    build: genericRealm({ h: dunesH, c: (c, x, y, z) => { const n = noise(x * 3, z * 3) * .5 + .5; c.setRGB(.86 + n * .06, .7 + n * .05, .46); }, inlay: 0xffc060, curb: 0xc8a060, floor: 'sand',
+      deco: (g, hF) => { const ss2 = pmat('sstone', { color: 0xd8b070, roughness: 1, flatShading: true }); for (const [a, d, s] of [[.6, 160, 60], [2.2, 220, 90], [3.9, 180, 70], [5.2, 260, 110]]) { const p = new THREE.Mesh(new THREE.ConeGeometry(s, s * .8, 4), ss2); p.position.set(Math.cos(a) * d, hF(Math.cos(a) * d, Math.sin(a) * d) + s * .3, Math.sin(a) * d); p.rotation.y = Math.PI / 4 + a; g.add(p); }
+        const cac = pmat('cactus', { color: 0x4a8a3a, roughness: .8 }); for (let i = 0; i < 24; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 6, 90), h = R(2, 4.5); cyl(g, .3, .35, h, cac, x, hF(x, z) + h / 2, z, 8); } } }) },
+  zeus: { name: 'Lightning Realm: Olympus Ruins', sky: { zen: [.15, .18, .3], hor: [.6, .62, .7], gnd: [.4, .42, .5], sunC: [.9, .9, 1], cl: .38, cc0: [.25, .26, .32], cc1: [.7, .72, .8], night: 0 },
+    sunDir: [-.3, .4, .8], sun: [0xe0e4ff, 1.9], hemi: [0xc0c8e8, 0x404458, .4], fog: [0x8a90a8, 80, 600], exp: .74, ruin: 0xf2eee6, runeC: 0xc8c4bc, rune: 0xffe14a,
+    amb: { col: [1, .95, .6], rate: 15, y: [.5, 6], vy: [-.1, .1], size: [.04, .08], life: [.3, .6], grav: 0 }, feature: 'Broken columns and lightning in the clouds',
+    build: genericRealm({ h: hillsH(30, 65), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.42 + n * .1, .44 + n * .1, .48 + n * .1); c.lerp(new THREE.Color(.9, .92, .95), ss(40, 70, y)); }, inlay: 0xffe14a, curb: 0xd8d4cc, floor: 'zeus',
+      deco: (g, hF) => { const mb = pmat('marble', { color: 0xf2eee6, roughness: .35 }); for (let i = 0; i < 16; i++) { const a = (i + .5) / 16 * 6.28, x = Math.cos(a) * (ARENA + 5), z = Math.sin(a) * (ARENA + 5), h = i % 3 === 1 ? R(2, 4) : 9; cyl(g, .85, .95, h, mb, x, h / 2, z, 16); } g.userData.zeusSky = 1; } }) }
+});
+MAP_KEYS = Object.keys(MAPS);
 
 // ---------- Post-processing ----------
 let composer = null, viewsPass = null, bloomPass = null;
@@ -1021,6 +1222,7 @@ function burst(p, shape, n = 14) {
     else if (shape === 'bolt') { glow.emit(p, rv(9, 2), i % 2 ? COL.bolt : COL.bolt2, R(.15, .35), R(.15, .35), 6); }
     else if (shape === 'sea' || shape === 'dolphin' || shape === 'trident' || shape === 'tsunami') { dust.emit(p, rv(5, 5), i % 2 ? COL.sea : COL.foam, R(.25, .5), R(.4, .8), 16); if (i % 2) dust.emit(p, rv(2, 1), COL.foam, R(.4, .7), R(.3, .5), 0, .4, 1); }
     else if (shape === 'ice') { glow.emit(p, rv(7, 2), COL.ice, R(.2, .4), R(.3, .6), 10); dust.emit(p, rv(4, 2), COL.ice2, R(.2, .35), R(.4, .8), 14); }
+    else if (SHAPECOL[shape]) { const c = SHAPECOL[shape]; (shape === 'light' || shape === 'shade' || shape === 'shadow' ? glow : dust).emit(p, rv(6, 2), COL[c[i % 2]], R(.2, .45), R(.3, .6), shape === 'light' || shape === 'shade' || shape === 'shadow' ? 0 : 10); }
     else { dust.emit(p, rv(6, 1), COL.air, R(.4, 1), R(.3, .6), 0, .6, 3); }
   }
 }
@@ -1060,7 +1262,7 @@ function padMesh(kind) {
 function headMesh(kind, elCol) {
   const g = new THREE.Group();
   if (kind === 'flame') { const m = new THREE.Mesh(new THREE.ConeGeometry(.09, .34, 8).translate(0, .17, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, .3), toneMapped: false })); m.position.set(0, .14, -.02); m.rotation.x = -.4; g.add(m); g.userData.flame = m; }
-  else if (kind === 'hood') { const m = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * .66), gm('hood' + elCol, { color: elCol === 0x14141a ? 0x14141a : 0xe8eef2, roughness: .95, side: THREE.DoubleSide })); m.position.set(0, .07, -.02); m.rotation.x = -.35; g.add(m); }
+  else if (kind === 'hood') { const m = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * .66), gm('hood' + elCol, { color: elCol, roughness: .95, side: THREE.DoubleSide })); m.position.set(0, .07, -.02); m.rotation.x = -.35; g.add(m); }
   else if (kind === 'laurel' || kind === 'crown' || kind === 'icecrown' || kind === 'crest') {
     const mat = kind === 'icecrown' ? gm('ice', { color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .6, roughness: .05, flatShading: true }) : kind === 'crest' ? gm('chrome', { color: 0xeef2f6, roughness: .06, metalness: 1 }) : gm('gold', { color: 0xe8b84a, roughness: .25, metalness: 1 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.105, .014, 6, 24).rotateX(Math.PI / 2), mat); ring.position.y = .1; g.add(ring);
@@ -1084,11 +1286,11 @@ function gearUp(f) {
   if (f.el === 'earth') for (const side of ['Left', 'Right']) att(side + 'ForeArm', padMesh('rock'), [0, .12, 0], 1.25);
   if (f.el === 'fire' || f.el === 'water' || f.el === 'air') att('Hips', new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 6, 20).rotateX(Math.PI / 2), f.el === 'fire' ? gm('ember', {}) : gm('sash' + f.el, { color: f.el === 'water' ? 0x5ec8d8 : 0xffffff, roughness: .6 })), [0, .08, 0]);
   if (f.el === 'air') att('Neck', new THREE.Mesh(new THREE.TorusGeometry(.1, .04, 6, 16).rotateX(Math.PI / 2), gm('scarf', { color: 0xdfe8ee, roughness: .9 })), [0, .02, 0]);
-  if (O.chest === 'rock') att('Spine2', new THREE.Mesh(lumpy(new THREE.BoxGeometry(.3, .2, .07, 3, 2, 1), .08, 7), gm('rock', { color: 0x7a6250, flatShading: true, roughness: .95 })), [0, .06, .12], 1.35);
+  if (O.chest === 'rock') att('Spine2', new THREE.Mesh(lumpy(new THREE.BoxGeometry(.3, .2, .07, 3, 2, 1), .08, 7), f.el === 'metal' ? gm('chrome', { color: 0xeef2f6, roughness: .06, metalness: 1 }) : gm('rock', { color: 0x7a6250, flatShading: true, roughness: .95 })), [0, .06, .12], 1.35);
   const bracers = SG.bracers || O.bracers;
   if (bracers) for (const side of ['Left', 'Right']) att(side + 'ForeArm', new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .17, 10), gm('ember', { color: 0x2a1008, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: .5 })), [0, .14, 0]);
   const head = SG.head !== undefined ? SG.head : O.head;
-  if (head) { const h = att('Head', headMesh(head, SG.cape === 0x14141a ? 0x14141a : elCol), [0, 0, 0]); if (h) b.headGear = h; }
+  if (head) { const h = att('Head', headMesh(head, SG.cape === 0x14141a ? 0x14141a : O.hood || 0xe8eef2), [0, 0, 0]); if (h) b.headGear = h; }
   // eyes glow with Aura
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(elCol), toneMapped: false, transparent: true, opacity: .0 });
   b.eyes = eyeM;
@@ -1124,6 +1326,10 @@ function gearTick(f, dt, speed) {
     else if (k === 'mist') dust.emit(p, new V3(R(-.2, .2), R(.1, .4), R(-.2, .2)), COL.ice, R(.25, .5), R(.6, 1), 0, .25, 1);
     else if (k === 'dust') dust.emit(p, new V3(R(-.2, .2), R(-.4, 0), R(-.2, .2)), COL.dirt2, R(.08, .16), R(.5, .9), 2, .6);
     else if (k === 'sparks') glow.emit(p, rv(1.2), SPARK, R(.04, .08), R(.1, .2), 0, 1);
+    else if (k === 'leaves') dust.emit(p, new V3(R(-.4, .4), R(-.6, -.2), R(-.4, .4)), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.08, .14), R(.8, 1.2), .5, .9);
+    else if (k === 'shade') dust.emit(p, new V3(R(-.2, .2), R(.2, .6), R(-.2, .2)), COL.shade2, R(.3, .6), R(.6, 1), 0, .5, 1);
+    else if (k === 'motes') glow.emit(p, new V3(R(-.2, .2), R(.2, .6), R(-.2, .2)), COL.light, R(.05, .1), R(.6, 1), 0, .9);
+    else if (k === 'sandgrains') dust.emit(p, new V3(R(-.4, .4), R(-.2, .2), R(-.4, .4)), COL.sand, R(.05, .1), R(.5, .9), 1, .8);
     else dust.emit(p, new V3(R(-.6, .6), R(.2, .6), R(-.6, .6)), COL.air, R(.12, .25), R(.4, .7), 0, .3, 1);
   }
 }
@@ -1267,6 +1473,8 @@ class F {
     if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
     const tm = src && src.el ? typeMult(src.el, this.el) : 1;
     dmg *= tm;
+    if (src && src.backstab > 0 && dmg > 0 && src.team !== this.team) { dmg *= 1.5; src.backstab = 0; popNum(this.pos.clone().add(new V3(0, 2.8, 0)), 'Backstab!', '#b89aff'); }
+    if (a && a.fx === 'blind') { blindFx(this, 1.1); this.slow = Math.max(this.slow, 1); }
     if (src && src.kind === 'bot' && this.kind === 'local') dmg *= [.5, .75, 1][diff];
     if (this.armor > 0) dmg *= 1 - this.armorA.red;
     this.hp -= dmg;
@@ -1275,6 +1483,7 @@ class F {
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
     if (a && a.fx === 'burn') this.burn = 2.5;
     if (a && a.fx === 'shock') { this.root = Math.max(this.root, .3); this.slow = Math.max(this.slow, .8); }
+    if (a && a.fx === 'freeze') this.rootK = rootKOf(a);
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
     if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff');
     if (this.hp <= 0) this.die(src);
@@ -1302,6 +1511,7 @@ class F {
     this.yaw = Math.atan2(flat.x, flat.z); this.aim.copy(aim).normalize();
     const o = origin || this.pos.clone().add(new V3(0, 1.4, 0)).addScaledVector(flat, .9);
     if (a.k !== 'escape' && a.k !== 'pound' && a.k !== 'taunt') sourceFx(this, a, o, flat);
+    if (this.vanish > 0 && a.k !== 'vanish' && a.k !== 'sandstorm' && a.k !== 'escape' && a.k !== 'taunt') { this.vanish = 0; this.backstab = .8; }
     switch (a.k) {
       case 'proj': spawnProj(this, a, o, aim); break;
       case 'spread': { const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
@@ -1318,9 +1528,10 @@ class F {
       case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); break;
       case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
       case 'whip': whip(this, a, o, aim); break;
+      case 'vanish': case 'aegis': case 'quicksand': case 'sandstorm': newKinds(this, a, flat, o, aim, replay); break;
       case 'taunt': { this.tauntT = 1.2; const ls = TAUNT_LINES[this.el] || ['Come on!']; popNum(this.pos.clone().add(new V3(0, 2.6, 0)), ls[Math.floor(Math.random() * ls.length)], '#' + new THREE.Color(this.E.col).getHexString()); burst(this.pos.clone().add(new V3(0, 1, 0)), srcEl(this.el) === 'fire' ? 'fire' : srcEl(this.el) === 'earth' ? 'rock' : srcEl(this.el) === 'water' ? 'ice' : 'air', 14); break; }
       case 'pound': if (!replay) { this.vy = -34; this.kb.set(0, 0, 0); this.hv.multiplyScalar(.2); } this.pound = a; this.castT = 0; break;
-      case 'leap': if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); this.hover = 1.1; } this.slam = a.slam; this.airT = 0; burst(this.pos.clone(), 'air', 18); break;
+      case 'leap': if (a.bloom) addZone({ kind: 'heal', p: this.pos.clone(), rad: a.bloom.rad, t: a.bloom.dur, team: this.team, o: this, heal: a.bloom.heal, col: 0x6ad06a }); if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); this.hover = 1.1; } this.slam = a.slam; this.airT = 0; burst(this.pos.clone(), 'air', 18); break;
       case 'burrow': this.burrow = a.dur; this.burrowA = a; burst(this.pos.clone().setY(.3), 'rock', 20); break;
     }
     if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, a.n); if (tut) tutEvent('cast', i); }
@@ -1377,7 +1588,7 @@ class F {
     if (this.auth) {
       if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
-      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
@@ -1440,9 +1651,11 @@ class F {
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
     gearTick(this, dt, speedNow);
+    if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
+    { const hid = this.vanish > 0 && this.alive && this.team !== myTeam() && !(mode === 'local' && $('vs').value === 'versus'); b.g.visible = !hid || Math.random() < .03; this.hiddenNow = hid; }
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
-      const s = this.shells[k], on = k === 'ice' ? this.root > 0 && this.burrow <= 0 : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
+      const s = this.shells[k], on = (k === 'ice' || k === 'vine' || k === 'sandr') ? this.root > 0 && this.burrow <= 0 && (this.rootK || 'ice') === k : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       s.visible = on;
       if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : k === 'storm' ? 6 : .3); if (k === 'storm') s.rotation.x += dt * 4; s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
     }
@@ -1537,8 +1750,13 @@ const pMat = {
   gust: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.35, 1.4), transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
 };
 pMat.spikeline = pMat.rock;
+const QHEX = { metal: 0xcfd8e2, plant: 0x5ed16a, shadow: 0x6a4ad0, light: 0xfff2a0, sand: 0xe8c27a };
 function quake(o, a) {
-  const ice = a.vis === 'ice';
+  const ice = a.vis === 'ice', qc = SHAPECOL[a.vis];
+  if (a.heal) for (const f of fighters) if (f.team === o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad + 4) { if (f.auth) f.hp = Math.min(100, f.hp + a.heal); popNum(f.pos.clone().add(new V3(0, 2.4, 0)), '+' + a.heal, '#7ef08a'); }
+  if (qc) { shock(o.pos.clone().setY(.1), QHEX[a.vis], a.rad, .7); flashAt(o.pos.clone().setY(2), QHEX[a.vis], a.vis === 'light' ? 9 : 4, .6, a.rad * 2); shakeAt(o.pos, 1, a.rad * 3); for (let k = 0; k < 90; k++) { const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5), v = new V3(Math.cos(ang) * a.rad * 2.2, R(1, 5), Math.sin(ang) * a.rad * 2.2); (a.vis === 'light' || a.vis === 'shadow' ? glow : dust).emit(p, v, COL[qc[k % 2]], R(.4, .9), .6, a.vis === 'light' || a.vis === 'shadow' ? 0 : 10, .9, 1); }
+    for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth && !a.root) f.vy = Math.max(f.vy, 6); }
+    return; }
   shock(o.pos.clone().setY(.1), ice ? 0x9fe4ff : 0xd8a868, a.rad, .7); shock(o.pos.clone().setY(.1), ice ? 0xffffff : 0xffd8a0, a.rad * .6, .5); shakeAt(o.pos, 1, a.rad * 3); flashAt(o.pos.clone().setY(2), ice ? 0x9fe4ff : 0xffb060, 5, .6, a.rad * 2);
   for (let k = 0; k < 90; k++) {
     const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5);
@@ -1624,9 +1842,11 @@ function chainZap(o, a, origin, aim) {
 }
 function blink(o, a, flat, replay) {
   const from = o.pos.clone().setY(o.pos.y + 1);
+  if (a.behind && !replay) { let best = null, bd = a.behind; for (const f of fighters) if (f.team !== o.team && f.alive && f.burrow <= 0 && f.pos.distanceTo(o.pos) < bd) { bd = f.pos.distanceTo(o.pos); best = f; } if (best) { const back = new V3(-Math.sin(best.yaw), 0, -Math.cos(best.yaw)); o.pos.copy(best.pos).addScaledVector(back, 1.8); o.pos.y = Math.max(0, best.pos.y); o.yaw = best.yaw; flat = new V3(); } }
   if (!replay) { o.pos.addScaledVector(flat, a.dist); const d = Math.hypot(o.pos.x, o.pos.z); if (d > ARENA - 1) { o.pos.x *= (ARENA - 1) / d; o.pos.z *= (ARENA - 1) / d; } o.kb.set(0, 0, 0); o.dodgeT = .2; }
   const dest = replay ? o.pos.clone().addScaledVector(flat, a.dist) : o.pos.clone();
-  boltLine(from, dest.clone().setY(dest.y + 1), .25, .5); burst(from, 'bolt', 16); burst(dest.clone().setY(1), 'bolt', 22); shock(dest.clone().setY(.08), 0xffe14a, a.rad, .4);
+  if (a.vis) { burst(from, a.vis, 16); burst(dest.clone().setY(1), a.vis, 22); shock(dest.clone().setY(.08), a.vis === 'light' ? 0xfff2a0 : 0x7a5aff, a.rad, .4); if (a.vis === 'light') flashAt(dest.clone().setY(1.5), 0xfff2a0, 5, .4, 14); }
+  else { boltLine(from, dest.clone().setY(dest.y + 1), .25, .5); burst(from, 'bolt', 16); burst(dest.clone().setY(1), 'bolt', 22); shock(dest.clone().setY(.08), 0xffe14a, a.rad, .4); }
   for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(dest) < a.rad) zap(o, f, a);
 }
 function updateStrikes(dt) {
@@ -1644,6 +1864,11 @@ function updateStrikes(dt) {
   }
 }
 const towerMat = {
+  metal: new THREE.MeshStandardMaterial({ color: 0xa8b4c2, flatShading: true, roughness: .25, metalness: 1 }),
+  plant: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, flatShading: true, roughness: .9, emissive: 0x0a2a0a }),
+  shadow: new THREE.MeshStandardMaterial({ color: 0x1a1428, flatShading: true, roughness: .5, emissive: 0x2a1450, emissiveIntensity: .6 }),
+  light: new THREE.MeshStandardMaterial({ color: 0xfff8e0, flatShading: true, roughness: .1, emissive: 0xffe680, emissiveIntensity: .5, transparent: true, opacity: .85 }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xd8b070, flatShading: true, roughness: 1 }),
   earth: new THREE.MeshStandardMaterial({ color: 0x7d6248, flatShading: true, roughness: .95 }),
   fire: new THREE.MeshStandardMaterial({ color: 0x1c1412, emissive: 0xff3a08, emissiveIntensity: .12, flatShading: true, roughness: .55, metalness: .2 }),
   water: new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x2a6a90, emissiveIntensity: .6, roughness: .04, metalness: .1, transparent: true, opacity: .82, flatShading: true, envMapIntensity: 1.6 }),
@@ -1688,7 +1913,8 @@ function updateTowers(dt) {
   }
 }
 const tmpH = new V3();
-function srcEl(el) { return el === 'zeus' ? 'bolt' : el === 'poseidon' ? 'water' : ELS[el] ? el : 'air'; }
+const SRCMAP = { zeus: 'bolt', poseidon: 'water', metal: 'earth', plant: 'earth', sand: 'earth', shadow: 'air', light: 'bolt' };
+function srcEl(el) { return SRCMAP[el] || (ELS[el] ? el : 'air'); }
 const GRABK = { proj: 1, spread: 1, wall: 1, tower: 1, armor: 1, whip: 0 }, DRAWK = { proj: 1, spread: 1, wall: 1, whip: 1, stream: 1, tower: 1 };
 function castAnimOf(el, a) { if (a.anim) return a.anim; const s = srcEl(el); if (s === 'earth' && GRABK[a.k]) return 'grab'; if (s === 'water' && DRAWK[a.k]) return 'draw'; return null; }
 // Where each element's power comes from: Earth rips rock out of the ground, Water pulls it up from a puddle, Fire ignites at the fists, Air gathers in a swirl, lightning crackles down from the sky.
@@ -1769,7 +1995,8 @@ function arenaWall(x, z, yaw, w, h, d, mat) {
 }
 function spawnArena() {
   if (tut) return;
-  for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat));
+  for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
+  spawnProps();
   (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, runeMat.clone()); wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
 function arenaWallTick(w, dt) {
@@ -1817,6 +2044,97 @@ function updateDebris(dt) {
     if (d.t < .3) d.m.scale.multiplyScalar(Math.pow(.02, dt)); if (d.t <= 0) { d.on = false; d.m.visible = false; } }
   for (let i = DECALS.length - 1; i >= 0; i--) { const e = DECALS[i]; e.t -= dt; e.m.material.opacity = e.op * Math.min(1, e.t / (e.max * .4)); if (e.t <= 0) { scene.remove(e.m); e.m.material.dispose(); DECALS.splice(i, 1); } }
 }
+// ---------- Support for the new elements (shapes, colors, mechanics) ----------
+Object.assign(COL, { metal: C(0xcfd8e2), metal2: C(0x7a8898), leaf: C(0x5ed16a), leaf2: C(0x2f8a3a), shade: C(0x6a4ad0), shade2: C(0x1a1030), light: C(0xfff6c8), light2: C(0xffe066), sand: C(0xe8c27a), sand2: C(0xb08850) });
+const SHAPECOL = { blade: ['metal', 'metal2'], thorn: ['leaf', 'leaf2'], vine: ['leaf', 'leaf2'], shade: ['shade', 'shade2'], light: ['light', 'light2'], sand: ['sand', 'sand2'], metal: ['metal', 'metal2'], plant: ['leaf', 'leaf2'], shadow: ['shade', 'shade2'] };
+Object.assign(pGeo, {
+  blade: (() => { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? .18 : .5; s.lineTo(Math.cos(a) * r, Math.sin(a) * r); } const g = new THREE.ExtrudeGeometry(s, { depth: .04, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.center(); return g; })(),
+  thorn: new THREE.ConeGeometry(.08, .55, 5).rotateX(Math.PI / 2),
+  vine: new THREE.BoxGeometry(.05, .05, .05),
+  shade: new THREE.TorusGeometry(.45, .07, 6, 14, Math.PI * .9),
+  light: new THREE.CylinderGeometry(.06, .06, 1.1, 6).rotateX(Math.PI / 2),
+  sand: new THREE.IcosahedronGeometry(.32, 0)
+});
+Object.assign(pMat, {
+  blade: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1, roughness: .15 }),
+  thorn: new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: .6, emissive: 0x1a4a10 }),
+  vine: new THREE.MeshBasicMaterial({ color: 0x3fbf55 }),
+  shade: new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .3, 1.4), transparent: true, opacity: .85, toneMapped: false, side: THREE.DoubleSide }),
+  light: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 1.6), toneMapped: false }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xd8b070, roughness: 1, flatShading: true, transparent: true, opacity: .85 })
+});
+Object.assign(TRAIL, { blade: C(0xdfe6ee), thorn: C(0x5ed16a), shade: C(0x7a5aff), light: C(0xfff2a0), sand: C(0xe8c27a) });
+Object.assign(IMPACT, { blade: 0xcfd8e2, thorn: 0x5ed16a, vine: 0x3fbf55, shade: 0x7a5aff, light: 0xfff2a0, sand: 0xe8c27a });
+Object.assign(shellMats, {
+  metal: new THREE.MeshStandardMaterial({ color: 0xcfd8e2, metalness: 1, roughness: .2, transparent: true, opacity: .55, flatShading: true }),
+  shadow: new THREE.MeshBasicMaterial({ color: 0x2a1650, transparent: true, opacity: .45, depthWrite: false }),
+  light: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, .9), wireframe: true, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+  vine: new THREE.MeshStandardMaterial({ color: 0x2f8a3a, roughness: .8, wireframe: true }),
+  sandr: new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 1, transparent: true, opacity: .8, flatShading: true })
+});
+Object.assign(shellGeo, { metal: new THREE.IcosahedronGeometry(1.1, 1), shadow: new THREE.SphereGeometry(1.3, 16, 12), light: new THREE.IcosahedronGeometry(1.4, 1), vine: new THREE.CylinderGeometry(.7, .8, 1.6, 8, 4, true), sandr: new THREE.CylinderGeometry(.9, 1.1, 1.2, 9, 2) });
+Object.assign(ICON, { metal: '⚙️', plant: '🌿', shadow: '🌑', light: '☀️', sand: '🏜️' });
+Object.assign(HERO, { metal: 'Ferro', plant: 'Flora', shadow: 'Umbra', light: 'Lumen', sand: 'Dune' });
+Object.assign(ENAMES, { metal: ['Steel', 'Rivet', 'Cobalt', 'Anvil', 'Chrome', 'Forge'], plant: ['Ivy', 'Fern', 'Thorn', 'Willow', 'Moss', 'Sage'], shadow: ['Shade', 'Raven', 'Dusk', 'Wraith', 'Nyx', 'Gloom'], light: ['Ray', 'Halo', 'Prism', 'Dawn', 'Gleam', 'Aurora'], sand: ['Mirage', 'Dusty', 'Sirocco', 'Oasis', 'Grit', 'Sahara'] });
+Object.assign(COMBO, {
+  metal: [{ n: 'Iron tower', d: 'Raises a steel pillar under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'metal' }, { n: 'Buzzsaw', d: 'A giant spinning saw that cuts through enemies', k: 'proj', ac: 25, cd: 1, shape: 'blade', big: 3, dmg: 18, spd: 34, r: 1.6, kb: 14, pierce: 1, tick: 99, life: 1.6 }],
+  plant: [{ n: 'Great tree', d: 'A tree shoots up under you', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'plant' }, { n: 'Seed bomb', d: 'A giant seed that bursts into trapping vines', k: 'proj', ac: 25, cd: 1, shape: 'sand', big: 2.4, dmg: 18, spd: 30, r: 1.3, kb: 8, splash: 4.5, fx: 'freeze', root: 1.2, grav: 7, life: 2.2 }],
+  shadow: [{ n: 'Shadow spire', d: 'A spire of darkness lifts you up', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'shadow' }, { n: 'Void orb', d: 'An orb of darkness that explodes and blinds', k: 'proj', ac: 25, cd: 1, shape: 'shade', big: 2.8, dmg: 20, spd: 36, r: 1.4, kb: 10, splash: 4.5, fx: 'blind', life: 1.8 }],
+  light: [{ n: 'Crystal tower', d: 'A shining crystal lifts you up', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'light' }, { n: 'Sunbeam', d: 'A huge beam of light that pierces everything', k: 'proj', ac: 25, cd: 1, shape: 'light', big: 3, dmg: 18, spd: 80, r: 1.4, kb: 10, pierce: 1, tick: 99, life: .9 }],
+  sand: [{ n: 'Sand pillar', d: 'A pillar of packed sand rises under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'sand' }, { n: 'Boulder of sand', d: 'A huge ball of sand that bursts into a slowing cloud', k: 'proj', ac: 25, cd: 1, shape: 'sand', big: 2.8, dmg: 20, spd: 32, r: 1.4, kb: 14, splash: 5, grav: 6, life: 2.2 }]
+});
+Object.assign(ESC, {
+  metal: { n: 'Iron pillar', d: 'A steel pillar shoots up under you, lifting you and blocking shots', k: 'escape', c: 10, cd: 6, mode: 'earth' },
+  plant: { n: 'Seed glide', d: 'A vine flings you up. Hold Jump to float down on a leaf', k: 'escape', c: 10, cd: 6, mode: 'air' },
+  shadow: { n: 'Shade flash', d: 'Flash through the air as a shadow, then glide down', k: 'escape', c: 10, cd: 6, mode: 'zeus' },
+  light: { n: 'Light flash', d: 'Flash through the air as light, then glide down', k: 'escape', c: 10, cd: 6, mode: 'zeus' },
+  sand: { n: 'Sand dive', d: 'Sink into the sand, race underground, then burst up and blast enemies', k: 'escape', c: 10, cd: 6, mode: 'water', dmg: 7, rad: 3.2, geyser: 1 }
+});
+Object.assign(TAUNT_LINES, { metal: ['Forged for this', 'Steel never bends'], plant: ['Watch me grow', 'Rooted and ready'], shadow: ['You never saw me', 'Fear the dark'], light: ['Too bright?', 'Shine on'], sand: ['Lost in the dunes', 'Time runs out'] });
+Object.assign(OUTFIT, {
+  metal: { build: [1.12, 1.03, 1.12], pads: 'chrome', chest: 'rock', head: 'crest', cape: null, aura: 'sparks' },
+  plant: { build: [.98, 1.02, .98], pads: 'jade', head: 'laurel', cape: { col: 0x2f7a3a, w: .44, h: .75 }, aura: 'leaves' },
+  shadow: { build: [.96, 1.03, .96], pads: null, head: 'hood', hood: 0x1a1428, cape: { col: 0x14101e, em: 0x1a0a3a, w: .5, h: .9 }, aura: 'shade' },
+  light: { build: [1, 1.02, 1], pads: 'gold', head: 'halo', cape: { col: 0xf8f2dc, em: 0x3a3010, w: .48, h: .85, robe: 1 }, aura: 'motes' },
+  sand: { build: [1, 1, 1], pads: null, head: 'hood', hood: 0xc8a060, cape: { col: 0xc8a060, w: .44, h: .7 }, aura: 'sandgrains' }
+});
+// root shells and colors for the new looks
+function rootKOf(a) { return a && (a.shape === 'vine' || a.vis === 'plant' || (a.shape === 'sand' && a.root)) ? (a.vis === 'sand' || (a.shape === 'sand' && !a.vis) ? 'sandr' : 'vine') : a && a.vis === 'sand' ? 'sandr' : 'ice'; }
+// zones: healing flower beds, quicksand, moving sandstorms
+const zones = [];
+function addZone(z) { const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: z.col, transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.scale.setScalar(z.rad); m.position.set(z.p.x, .06, z.p.z); scene.add(m); z.m = m; zones.push(z); }
+function updateZones(dt) {
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const z = zones[i]; z.t -= dt;
+    if (z.follow) { z.p.copy(z.follow.pos); z.m.position.set(z.p.x, .06, z.p.z); }
+    z.m.material.opacity = .45 * Math.min(1, z.t / .5); z.m.rotation.y += dt * (z.kind === 'sand' ? 1.5 : .3);
+    const n = z.kind === 'storm' ? 10 : 4;
+    if (Math.random() < dt * n * 3) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, z.kind === 'storm' ? R(.2, 3) : .2, z.p.z + Math.sin(a) * r); z.kind === 'heal' ? glow.emit(q, new V3(0, R(.8, 1.6), 0), Math.random() < .5 ? COL.leaf : C(0xffb0d0), R(.12, .25), R(.5, .9), -.5, .9) : dust.emit(q, z.kind === 'storm' ? new V3(-Math.sin(a) * 6, R(-.5, .5), Math.cos(a) * 6) : rv(.6, .3), COL.sand, R(.3, .7), R(.4, .8), 0, .6, 1); }
+    if (state === 'play') for (const f of fighters) {
+      if (!f.auth || !f.alive || f.pos.distanceTo(z.p) > z.rad) continue;
+      if (z.kind === 'heal' && f.team === z.team) f.hp = Math.min(100, f.hp + z.heal * dt);
+      else if ((z.kind === 'sand' || z.kind === 'storm') && f.team !== z.team && f.pos.y < 1) { f.slow = Math.max(f.slow, .3); if (z.dps) { f.hp -= z.dps * dt * typeMult(z.o.el, f.el); if (f.hp <= 0) f.die(z.o); } }
+    }
+    if (z.t <= 0) { scene.remove(z.m); z.m.material.dispose(); zones.splice(i, 1); }
+  }
+}
+function newKinds(o, a, flat, o2, aim, replay) {
+  switch (a.k) {
+    case 'vanish': o.vanish = a.dur; for (let k = 0; k < 30; k++) dust.emit(o.pos.clone().add(rv(.6, 1)), rv(2, 1), COL.shade, R(.4, .8), .6, 0, .7, 2); return true;
+    case 'aegis': for (const f of fighters) if (f.team === o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { if (f.auth) { f.armor = a.dur; f.armorA = { red: a.red, vis: 'light' }; } burst(f.pos.clone().add(new V3(0, 1, 0)), 'light', 12); } shock(o.pos.clone().setY(.08), 0xfff2a0, a.rad, .5); return true;
+    case 'quicksand': { const p = o.pos.clone().addScaledVector(flat, Math.min(a.range, 10)); const d = Math.hypot(p.x, p.z); if (d > ARENA - 2) p.multiplyScalar((ARENA - 2) / d); p.y = 0; addZone({ kind: 'sand', p, rad: a.rad, t: a.dur, team: o.team, o, dps: a.dps, col: 0xa8803a }); burst(p.clone().setY(.3), 'sand', 20); return true; }
+    case 'sandstorm': o.vanish = a.dur; addZone({ kind: 'storm', p: o.pos.clone(), follow: o, rad: a.rad, t: a.dur, team: o.team, o, col: 0xc8a060 }); return true;
+  }
+  return false;
+}
+function blindFx(f, t) { f.blind = Math.max(f.blind || 0, t); }
+let blindEl = null;
+function updateBlind(dt) {
+  let mx = 0; for (const L of locals) mx = Math.max(mx, L.f.blind || 0);
+  if (!blindEl) { blindEl = document.createElement('div'); blindEl.style.cssText = 'position:fixed;inset:0;background:#fffbe8;pointer-events:none;z-index:5;opacity:0;transition:none'; document.body.append(blindEl); }
+  blindEl.style.opacity = Math.min(.92, mx * .9).toFixed(3);
+  for (const f of fighters) if (f.blind > 0) f.blind -= dt;
+}
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
   if (sh === 'dolphin') shakeAt(p.pos, .3, 9);
@@ -1824,7 +2142,7 @@ function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh =
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
   impactFx(p.pos, sh, p.a.big || 1);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
+function clearArena() { zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -1856,7 +2174,7 @@ function updateProjs(dt) {
     const gnd = sh === 'tornado' || a.ground;
     if (!dead && !gnd && p.pos.y < .1) dead = true;
     if (!dead && !gnd) for (const t of towers) if (p.pos.y < t.top && Math.hypot(p.pos.x - t.p.x, p.pos.z - t.p.z) < t.r) { dead = true; break; }
-    if (!dead) for (const w of walls) if (w.team !== p.o.team && inWall(w, p.pos, a.r * .5)) { if (w.reflect) { p.vel.negate(); if (gnd) p.vel.y = 0; if (sh === 'tsunami') p.m.rotation.y += Math.PI; p.o = w.o; p.hit.clear(); p.life = Math.max(p.life, 1); p.pos.addScaledVector(p.vel, dt * 3); burst(p.pos, 'air', 8); } else dead = true; break; }
+    if (!dead) for (const w of walls) if (w.team !== p.o.team && inWall(w, p.pos, a.r * .5)) { if (w.reflect) { p.vel.negate(); if (gnd) p.vel.y = 0; if (sh === 'tsunami') p.m.rotation.y += Math.PI; p.o = w.o; p.hit.clear(); p.life = Math.max(p.life, 1); p.pos.addScaledVector(p.vel, dt * 3); burst(p.pos, 'air', 8); } else { if (w.hp) crackWall(w, a.dmg * (a.big ? 1.5 : 1) * (a.heavy ? 1.3 : 1)); dead = true; } break; }
     if (!dead) for (const f of fighters) {
       if (f.team === p.o.team || !f.alive || f.burrow > 0) continue;
       tmp.copy(f.pos); tmp.y += f.slideT > 0 ? .3 : 1;
@@ -1890,13 +2208,13 @@ function updateProjs(dt) {
   }
   for (let i = projs.length - 1; i >= 0; i--) if (projs[i].clash) { scene.remove(projs[i].m); projs.splice(i, 1); }
   for (let i = walls.length - 1; i >= 0; i--) {
-    const w = walls[i]; if (w.arena) { arenaWallTick(w, dt); continue; }
+    const w = walls[i]; if (w.arena) { arenaWallTick(w, dt); if (w.life <= 0) { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); walls.splice(i, 1); } continue; }
     w.t += dt; w.life -= dt;
     const rise = Math.min(1, w.t / .25), sink = Math.min(1, Math.max(0, w.life) / .4);
     w.m.position.y = -w.h * (1 - Math.min(rise, sink));
     if (w.mat === 'sea' && Math.random() < .6) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), w.h * Math.min(1, w.t / .25), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), rv(1, 2), COL.foam, R(.2, .4), .5, 8);
     if (w.mat === 'air') { w.m.material.opacity = .12 + Math.sin(w.t * 12) * .05; if (Math.random() < .5) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
-    if (w.life <= 0) { scene.remove(w.m); w.m.geometry.dispose(); walls.splice(i, 1); }
+    if (w.life <= 0) { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); walls.splice(i, 1); }
   }
 }
 
@@ -2446,7 +2764,7 @@ function brain(f, dt) {
   if (f.think <= 0) {
     f.think = diff === 0 ? R(.7, 1.3) : R(.35, .9);
     let best = null, bd = 1e9;
-    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' && diff === 2 ? -3 : 0) - (typeMult(f.el, o.el) > 1 ? 5 : 0); if (d < bd) { bd = d; best = o; } }
+    for (const o of fighters) if (o.team !== f.team && o.alive && !(o.vanish > 0 && o.pos.distanceTo(f.pos) > 3)) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' && diff === 2 ? -3 : 0) - (typeMult(f.el, o.el) > 1 ? 5 : 0); if (d < bd) { bd = d; best = o; } }
     f.target = best;
     if (Math.random() < .35) f.strafe *= -1;
     f.want = f.el === 'fire' ? R(7, 13) : R(11, 19);
@@ -2460,7 +2778,7 @@ function brain(f, dt) {
   if (Math.hypot(f.pos.x, f.pos.z) > ARENA - 4) f.mv.addScaledVector(f.pos.clone().setY(0).normalize(), -1.5);
   if (f.mv.lengthSq() > 1) f.mv.normalize();
   if (f.castT <= 0) f.yaw = Math.atan2(to.x, to.z);
-  if (f.botCd > 0) return;
+  if (f.botCd > 0 || f.blind > 0) return;
   const th = threat(f), E = f.E, rate = [.28, .55, 1][diff];
   if (th && diff === 2 && f.dodgeCd > 0 && f.botBlock <= 0 && f.flow > 30 && Math.random() < .3) { f.botBlock = .5; f.blockStart = GT.value - .3; return; }
   if (th && diff > 0 && f.dodgeCd <= 0 && Math.random() < .25 * rate) { f.dodge(perp.clone().multiplyScalar(f.strafe)); f.botCd = R(.4, .8); return; }
@@ -2482,6 +2800,10 @@ function brain(f, dt) {
     else if (a.k === 'wall') { use = (th && Math.random() < .5 * rate) || (d < 22 && Math.random() < dt * 2); aim = to; }
     else if (a.k === 'armor') { use = (f.hp < 75 && d < 14 && Math.random() < .3 * rate) || (a.aura && d < 4); aim = to; }
     else if (a.k === 'dash' || a.k === 'leap') { if (th && Math.random() < .5 * rate) { use = true; aim = perp.clone().multiplyScalar(f.strafe); } else if (d > 26 && Math.random() < .2) { use = true; aim = to; } }
+    else if (a.k === 'vanish' || a.k === 'sandstorm') { use = d < 14 && Math.random() < (th ? .5 : .1) * rate; aim = to; }
+    else if (a.k === 'aegis') { use = (th || f.hp < 70) && Math.random() < .4 * rate; aim = to; }
+    else if (a.k === 'quicksand') { use = d < 16 && Math.random() < .3 * rate; aim = to; }
+    else if (a.k === 'blink') { use = d > 6 && d < 18 && Math.random() < .15 * rate; aim = to; }
     else if (a.k === 'burrow') { use = (th && Math.random() < .35 * rate) || (d < 6 && Math.random() < .3); aim = to; }
     if (use && f.cast(i, aim)) { f.botCd = R(.35, .9) / rate; break; }
   }
@@ -2605,11 +2927,11 @@ function hostStart() {
   const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0, sk: typeof p.presence.sk === 'string' ? p.presence.sk.slice(0, 12) : 'team' }));
   const size = Math.max(+$('osize').value === 1 ? 1 : 2, ...[0, 1].map(t => ro.filter(e => e.t === t).length));
   const nm = botNamer(); let k = 0;
-  for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * 4)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
+  for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * ELK.length)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0)]; }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
   if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
@@ -2624,6 +2946,7 @@ function applyState(f, s) {
   f.root = s[6] & 4 ? Math.max(f.root, .2) : Math.min(f.root, 0);
   const bl = !!(s[6] & 8); if (bl && !f.blocking) f.blockStart = GT.value; f.blocking = bl;
   if (s[6] & 16) f.slideT = Math.max(f.slideT, .15);
+  f.vanish = s[6] & 32 ? Math.max(f.vanish || 0, .2) : 0;
 }
 function netTick(dt) {
   if (!NET.on || !NET.r) return;
@@ -2742,7 +3065,7 @@ function frame(now) {
       for (const f of fighters) f.step(dt);
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
@@ -2757,7 +3080,7 @@ function frame(now) {
         for (const o of fighters) {
           const t = o.tags[li]; if (!t) continue;
           const s = toView(L, o.pos.clone().add(new V3(0, 2.3, 0)));
-          t.style.display = s.on && o.burrow <= 0 ? '' : 'none';
+          t.style.display = s.on && o.burrow <= 0 && !o.hiddenNow ? '' : 'none';
           t.style.left = s.x + 'px'; t.style.top = s.y + 'px';
           t.className = (o.alive ? '' : 'dead') + (L.lock === o ? ' lockon' : '');
           t.lastChild.firstChild.style.width = o.hp + '%';
@@ -2784,7 +3107,7 @@ function menuPad() {
     const dir = edge(15) || (now.stickR && !prev.stickR) ? 1 : edge(14) || (now.stickL && !prev.stickL) ? -1 : 0;
     if (mode === 'local' && pads.length < 2 && pi > 0) return;
     const who = mode === 'local' ? (pads.length >= 2 ? pi : 1) : 0;
-    if (dir) { sel[who] = ELK[(ELK.indexOf(sel[who]) + dir + 4) % 4]; renderCards(); if (NET.on) lobbyPresence(); }
+    if (dir) { sel[who] = ELK[(ELK.indexOf(sel[who]) + dir + ELK.length) % ELK.length]; renderCards(); if (NET.on) lobbyPresence(); }
     if (edge(0) && pi === 0) { unlockAudio(); if (mode === 'online') { if (NET.on && NET.host) hostStart(); } else if (!$('play').disabled) { if (mode === 'tutorial') startTutorial(); else startOffline(); } }
   });
   const n = pads.length;
@@ -2931,7 +3254,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { recordMatch: w => recordMatch(w), get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
