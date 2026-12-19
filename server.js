@@ -20,8 +20,99 @@ let lbTimer = null;
 function saveLB() { if (lbTimer) return; lbTimer = setTimeout(() => { lbTimer = null; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LB_FILE + '.tmp', JSON.stringify(LB)); fs.renameSync(LB_FILE + '.tmp', LB_FILE); } catch (e) { console.error('lb save', e.message); } }, 1000); }
 const lastPost = new Map();
 function lbTop(me) { return Object.entries(LB).map(([id, e]) => ({ me: id === me, name: e.name, wins: e.wins, matches: e.matches })).sort((a, b) => b.wins - a.wins || (b.wins / Math.max(1, b.matches)) - (a.wins / Math.max(1, a.matches))).slice(0, 25); }
+// ---- Player accounts (name + password), profiles synced across devices, friends, ranked rating
+const crypto = require('crypto');
+const ACC_FILE = path.join(DATA_DIR, 'accounts.json');
+let ACC = Object.create(null); // key: lower-case name
+try { const raw = JSON.parse(fs.readFileSync(ACC_FILE, 'utf8')); for (const k of Object.keys(raw)) if (/^[a-z0-9_]{3,16}$/.test(k)) ACC[k] = raw[k]; } catch (e) {}
+const TOKENS = new Map(); for (const k in ACC) for (const t of ACC[k].tokens || []) TOKENS.set(t, k);
+let accTimer = null;
+function saveACC() { if (accTimer) return; accTimer = setTimeout(() => { accTimer = null; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(ACC_FILE + '.tmp', JSON.stringify(ACC)); fs.renameSync(ACC_FILE + '.tmp', ACC_FILE); } catch (e) { console.error('acc save', e.message); } }, 1000); }
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
+const TIERS = [[1100, 'Bronze'], [1250, 'Silver'], [1400, 'Gold'], [1550, 'Platinum'], [1700, 'Diamond'], [1e9, 'Master']];
+const tierOf = r => TIERS.find(t => r < t[0])[1];
+function cleanProf(p) {
+  const o = {}; if (!p || typeof p !== 'object') return o;
+  for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'story', 'combos', 'orbs']) if (Number.isFinite(+p[k])) o[k] = Math.max(0, Math.min(1e7, Math.floor(+p[k])));
+  if (p.daily && typeof p.daily === 'object' && typeof p.daily.d === 'string' && p.daily.d.length <= 12) { const pr = {}; if (p.daily.p && typeof p.daily.p === 'object') for (const k of Object.keys(p.daily.p).slice(0, 12)) if (/^[a-z]{1,12}$/.test(k)) pr[k] = Math.max(0, Math.min(999, +p.daily.p[k] || 0)); o.daily = { d: p.daily.d, p: pr, done: Array.isArray(p.daily.done) ? p.daily.done.filter(x => typeof x === 'string').slice(0, 6) : [] }; }
+  return o;
+}
+function mergeProf(a, b) {
+  const o = Object.assign({}, a);
+  for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'story', 'combos', 'orbs']) o[k] = Math.max(a[k] || 0, b[k] || 0);
+  if (b.daily && (!a.daily || b.daily.d > a.daily.d)) o.daily = b.daily;
+  else if (b.daily && a.daily && b.daily.d === a.daily.d) { const p = Object.assign({}, a.daily.p); for (const k in b.daily.p) p[k] = Math.max(p[k] || 0, b.daily.p[k]); o.daily = { d: a.daily.d, p, done: [...new Set([...(a.daily.done || []), ...(b.daily.done || [])])] }; }
+  return o;
+}
+const ONLINE = new Map(); // account key -> ws
+function acctOf(req) { const h = req.headers.authorization || ''; const t = h.startsWith('Bearer ') ? h.slice(7) : ''; return t && TOKENS.get(t) || null; }
+function pub(k) { const a = ACC[k]; return { name: a.name, prof: a.prof || {}, rating: a.rating || 1000, tier: tierOf(a.rating || 1000), rw: a.rw || 0, rl: a.rl || 0, friends: (a.friends || []).filter(f => ACC[f]).map(f => ACC[f].name) }; }
+function friendList(k) {
+  return (ACC[k].friends || []).filter(f => ACC[f]).map(f => { const ws = ONLINE.get(f), room = ws && ws.room && /^tf-[a-z0-9]{1,6}$/.test(ws.room) ? ws.room.slice(3) : null; const xp = (ACC[f].prof || {}).xp || 0; return { name: ACC[f].name, online: !!ws, room, xp, tier: tierOf(ACC[f].rating || 1000) }; });
+}
+// Quick match: rooms the server made, and who belongs in each (for ranked results)
+const QM = new Map(); // code -> { members: Set(accountKey|clientId), done: Set }
+function handleAcct(req, res, u, json, body) {
+  const k = acctOf(req);
+  if (u === '/api/register' || u === '/api/login') {
+    const name = String(body.name || '').trim(), pw = String(body.pass || '');
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return json(400, { ok: false, err: 'Names are 3 to 16 letters, numbers or _' });
+    if (pw.length < 4 || pw.length > 64) return json(400, { ok: false, err: 'Passwords need at least 4 characters' });
+    const key = name.toLowerCase();
+    if (u === '/api/register') {
+      if (ACC[key]) return json(409, { ok: false, err: 'That name is taken' });
+      const salt = crypto.randomBytes(12).toString('hex');
+      ACC[key] = { name, salt, hash: hashPw(pw, salt), tokens: [], prof: cleanProf(body.prof), rating: 1000, friends: [], created: Date.now() };
+    } else {
+      const a = ACC[key]; if (!a || hashPw(pw, a.salt) !== a.hash) return json(401, { ok: false, err: 'Wrong name or password' });
+      if (body.prof) a.prof = mergeProf(a.prof || {}, cleanProf(body.prof));
+    }
+    const tok = crypto.randomBytes(18).toString('hex'), a = ACC[key];
+    a.tokens = [...(a.tokens || []), tok].slice(-6); TOKENS.set(tok, key);
+    saveACC(); return json(200, Object.assign({ ok: true, token: tok }, pub(key)));
+  }
+  if (!k) return json(401, { ok: false, err: 'Sign in first' });
+  if (u === '/api/me') return json(200, Object.assign({ ok: true }, pub(k)));
+  if (u === '/api/sync') { ACC[k].prof = mergeProf(ACC[k].prof || {}, cleanProf(body.prof)); saveACC(); return json(200, Object.assign({ ok: true }, pub(k))); }
+  if (u === '/api/logout') { const t = (req.headers.authorization || '').slice(7); TOKENS.delete(t); ACC[k].tokens = (ACC[k].tokens || []).filter(x => x !== t); saveACC(); return json(200, { ok: true }); }
+  if (u === '/api/friends') return json(200, { ok: true, friends: friendList(k) });
+  if (u === '/api/friends/add' || u === '/api/friends/remove') {
+    const f = String(body.name || '').trim().toLowerCase();
+    if (u.endsWith('add')) { if (!ACC[f]) return json(404, { ok: false, err: 'No player with that name' }); if (f === k) return json(400, { ok: false, err: 'That is you' }); ACC[k].friends = [...new Set([...(ACC[k].friends || []), f])].slice(0, 100); }
+    else ACC[k].friends = (ACC[k].friends || []).filter(x => x !== f);
+    saveACC(); return json(200, { ok: true, friends: friendList(k) });
+  }
+  json(404, { ok: false });
+}
+function rankedResult(k, code, win) {
+  const q = QM.get(code); if (!q || !q.members.has(k) || q.done.has(k)) return null;
+  q.done.add(k); const a = ACC[k]; a.rating = Math.max(0, (a.rating || 1000) + (win ? 24 : -16)); if (win) a.rw = (a.rw || 0) + 1; else a.rl = (a.rl || 0) + 1; saveACC();
+  return { rating: a.rating, tier: tierOf(a.rating) };
+}
+function rankedTop(meKey) { return Object.entries(ACC).filter(([, a]) => (a.rw || 0) + (a.rl || 0) > 0).map(([key, a]) => ({ me: key === meKey, name: a.name, rating: a.rating || 1000, tier: tierOf(a.rating || 1000), wins: a.rw || 0, matches: (a.rw || 0) + (a.rl || 0) })).sort((x, y) => y.rating - x.rating).slice(0, 25); }
+const QQ = []; // quick match queue of ws
+function qmTick() {
+  for (let i = QQ.length - 1; i >= 0; i--) if (QQ[i].readyState !== 1 || !QQ[i].qm) QQ.splice(i, 1);
+  const now = Date.now(), go = n => {
+    const grp = QQ.splice(0, n), code = 'q' + crypto.randomBytes(3).toString('hex').slice(0, 5);
+    QM.set(code, { members: new Set(grp.map(w => w.acct || w.id)), done: new Set(), at: now });
+    grp.forEach((w, i) => { w.qm = null; send(w, { t: 'qm-go', code, n, host: i === 0, team: i % 2 }); });
+  };
+  while (QQ.length >= 4) go(4);
+  if (QQ.length >= 2 && now - QQ[0].qm.at > 8000) go(2);
+  for (const w of QQ) if (now - w.qm.at > 30000 && !w.qm.told) { w.qm.told = true; send(w, { t: 'qm-none' }); }
+  for (const [c, q] of QM) if (now - q.at > 3 * 3600e3) QM.delete(c);
+}
+setInterval(qmTick, 1000);
 function handleApi(req, res, u) {
   const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  if (u === '/api/ranked' && req.method === 'GET') return json(200, rankedTop(acctOf(req)));
+  if (/^\/api\/(register|login|me|sync|logout|friends(\/add|\/remove)?)$/.test(u)) {
+    if (req.method === 'GET') return handleAcct(req, res, u, json, {});
+    let body = ''; req.on('data', c => { body += c; if (body.length > 8192) req.destroy(); });
+    req.on('end', () => { let d = {}; try { d = JSON.parse(body || '{}') || {}; } catch (e) { return json(400, { ok: false }); } try { handleAcct(req, res, u, json, d); } catch (e) { console.error(e); json(500, { ok: false }); } });
+    return;
+  }
   if (u === '/api/leaderboard' && req.method === 'GET') { const me = new URL(req.url, 'http://x').searchParams.get('me') || ''; return json(200, lbTop(me)); }
   if (u === '/api/result' && req.method === 'POST') {
     let body = '';
@@ -33,7 +124,9 @@ function handleApi(req, res, u) {
       const name = String(d.name || 'Player').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Player';
       const e = LB[id] || (LB[id] = { name, wins: 0, matches: 0 });
       e.name = name; e.matches++; if (d.win === true) e.wins++;
-      saveLB(); json(200, { ok: true });
+      saveLB();
+      const ak = acctOf(req), rk = ak && typeof d.qm === 'string' ? rankedResult(ak, d.qm, d.win === true) : null;
+      json(200, Object.assign({ ok: true }, rk || {}));
     });
     return;
   }
@@ -109,8 +202,11 @@ wss.on('connection', ws => {
       }
       bcast(rooms.get(ws.room), ws, { t: 'p', peer: ws.id, d: ws.pres });
     } else if (m.t === 'leave') leave(ws);
+    else if (m.t === 'hello' && typeof m.token === 'string') { const k = TOKENS.get(m.token); if (k) { ws.acct = k; ONLINE.set(k, ws); } }
+    else if (m.t === 'qm') { if (!QQ.includes(ws)) { ws.qm = { at: Date.now() }; QQ.push(ws); } send(ws, { t: 'qm-wait', n: QQ.length }); }
+    else if (m.t === 'qmx') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); }
   });
-  ws.on('close', () => leave(ws));
+  ws.on('close', () => { leave(ws); if (ws.acct && ONLINE.get(ws.acct) === ws) ONLINE.delete(ws.acct); ws.qm = null; });
 });
 
 setInterval(() => {

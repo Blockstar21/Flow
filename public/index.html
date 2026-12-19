@@ -153,6 +153,7 @@ body.touchplay #lockbtn{display:block}
 .slot kbd{position:static;display:inline-block;min-width:28px;padding:2px 6px;margin:-2px auto 4px;border-radius:999px;background:var(--el);color:#1d140c;font:800 11px Rubik}
 .slot{place-items:start center;align-content:center;grid-template-rows:auto 1fr}
 #helpbtn{position:fixed;top:max(12px,env(safe-area-inset-top));left:96px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
+#acct{position:fixed;inset:0;display:grid;place-items:center;background:#000a;z-index:20;padding:16px}#acct.hide{display:none}#acctbox{background:#1d140cf2;border:1px solid #fff3;border-radius:18px;padding:18px 20px;max-width:560px;width:100%;max-height:92vh;overflow:auto}#acctbox h3{margin:0 0 8px}#acctbox h4{margin:14px 0 6px}#acctbox input{padding:9px 12px;border-radius:10px;border:1px solid #fff3;background:#0006;color:#fff;font:500 14px Rubik}.lvl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}.lvl i{grid-column:1/-1;height:10px;border-radius:9px;background:#fff2;overflow:hidden}.lvl em{display:block;height:100%;background:linear-gradient(90deg,var(--sun),#d97bff)}.daily{display:grid;gap:6px}.dch{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 10px;border-radius:10px;background:#ffffff0d}.dch small{opacity:.7}.dch.done{background:#3a6b3a55}.dch.done b{color:#8fe08f}.flist{display:grid;gap:6px}.fr{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#ffffff0d}.fr i{width:9px;height:9px;border-radius:50%;background:#777}.fr i.on{background:#5ee07a}.fr span{flex:1;opacity:.8;font-size:13px}.fr button{padding:4px 10px;min-height:0}
 #settings{position:fixed;inset:0;display:grid;place-items:center;background:#000a;z-index:20;padding:16px}#setbox{background:#1d140cf2;border:1px solid #fff3;border-radius:18px;padding:18px 20px;max-width:680px;width:100%;max-height:92vh;overflow:auto}#setbox h3{margin:0 0 10px}#setbox h4{margin:14px 0 6px;opacity:.85}.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #fff1}.srow input[type=range]{width:min(220px,45vw)}.binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}.bind{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid #fff3;background:#ffffff0d;color:#fff;font:500 13px Rubik;cursor:pointer}.bind b{color:var(--sun)}.bind.wait{border-color:var(--sun);background:#ffb34722}
 #help{position:fixed;inset:0;display:grid;place-items:center;background:#0008;pointer-events:auto;z-index:5;padding:16px}
 #help .box{background:#1d140cf2;border:2px solid #fff3;border-radius:18px;padding:clamp(12px,3vh,18px) 20px;max-width:560px;width:100%;max-height:100%;overflow:auto}
@@ -192,6 +193,7 @@ body.touchplay #lockbtn{display:block}
 <body>
 <div id="views"></div>
 <div id="tint"></div>
+<div id="acct" class="hide"><div class="box" id="acctbox"></div></div>
 <div id="settings" class="hide"><div class="box" id="setbox"></div></div>
 <div id="toast" role="status"></div>
 <div id="hud" class="hide">
@@ -207,7 +209,7 @@ body.touchplay #lockbtn{display:block}
 </div>
 <div id="menu">
   <div class="wrap">
-    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button></div>
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button><button class="alt" id="acctBtn">Profile</button></div>
     <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
     <p class="sub">A 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
@@ -222,6 +224,7 @@ body.touchplay #lockbtn{display:block}
       <div id="onJoin">
         <div class="row">
           <label>Your name <input id="nick" maxlength="16" autocomplete="nickname"></label>
+          <button class="go" id="qmBtn">Quick match</button>
           <button class="go" id="create">Create room</button>
           <span>or</span>
           <input id="code" maxlength="6" placeholder="code" aria-label="Room code" autocomplete="off">
@@ -393,9 +396,120 @@ const SKINS = [
 const SKIN = id => SKINS.find(k => k.id === id) || SKINS[0];
 function loadStats() { try { return Object.assign({ wins: 0, matches: 0, kos: 0, online: 0 }, JSON.parse(localStorage.getItem('flow-stats') || '{}')); } catch (e) { return { wins: 0, matches: 0, kos: 0, online: 0 }; } }
 let STATS = loadStats();
-function saveStats() { try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {} }
+function saveStats() { try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {} scheduleSync(); }
 function mySkin() { const id = localStorage.getItem('flow-skin') || 'team', k = SKIN(id); return STATS.wins >= k.need ? k.id : 'team'; }
 const CLIENT_ID = (() => { let v = localStorage.getItem('flow-id'); if (!v || !/^[a-z0-9]{12,32}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''); try { localStorage.setItem('flow-id', v); } catch (e) {} } return v; })();
+// ---------- Accounts, XP levels, daily challenges, friends, quick match ----------
+let ACCT = (() => { try { return JSON.parse(localStorage.getItem('flow-acct') || 'null'); } catch (e) { return null; } })();
+const lvlOf = xp => Math.floor((Math.sqrt(1 + 8 * (xp || 0) / 100) - 1) / 2) + 1;
+const xpFor = l => 100 * (l - 1) * l / 2;
+function addXP(n, why) {
+  if (tut || !n) return; const before = lvlOf(STATS.xp); STATS.xp = (STATS.xp || 0) + n; saveStats();
+  setTimeout(() => feed(`+${n} XP${why ? ' · ' + why : ''}`), 250);
+  const after = lvlOf(STATS.xp); if (after > before) setTimeout(() => feed(`Level up! You are level ${after}`), 900);
+  renderAcctBtn();
+}
+const DAILY_POOL = [
+  { k: 'win', n: 2, t: 'Win 2 matches', xp: 120 }, { k: 'ko', n: 6, t: 'Take down 6 fighters', xp: 100 }, { k: 'combo', n: 2, t: 'Trigger 2 team combos', xp: 100 },
+  { k: 'orb', n: 3, t: 'Grab 3 power-up orbs', xp: 80 }, { k: 'ult', n: 4, t: 'Use your Aura special 4 times', xp: 80 }, { k: 'parry', n: 3, t: 'Parry 3 attacks', xp: 100 },
+  { k: 'online', n: 2, t: 'Finish 2 online matches', xp: 150 }, { k: 'story', n: 1, t: 'Clear a story chapter', xp: 120 }, { k: 'match', n: 3, t: 'Play 3 matches', xp: 80 }
+];
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function dailyToday() {
+  const d = today(), r = rng32(hashStr('daily' + d)), pool = DAILY_POOL.slice(), out = [];
+  while (out.length < 3) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  if (!STATS.daily || STATS.daily.d !== d) { STATS.daily = { d, p: {}, done: [] }; }
+  return out;
+}
+function dailyEvent(k, n = 1) {
+  if (tut || PRACTICE) return;
+  const list = dailyToday(), D = STATS.daily;
+  if (!list.some(c => c.k === k)) return;
+  D.p[k] = (D.p[k] || 0) + n;
+  for (const c of list) if (c.k === k && D.p[k] >= c.n && !D.done.includes(k)) { D.done.push(k); setTimeout(() => feed(`Daily challenge done: ${c.t}`), 600); addXP(c.xp, 'daily challenge'); }
+  saveStats();
+}
+let syncT = 0;
+function scheduleSync() { if (!ACCT || syncT) return; syncT = setTimeout(() => { syncT = 0; acctApi('/api/sync', { prof: profOut() }).then(d => d.ok && profIn(d)).catch(() => {}); }, 2500); }
+function profOut() { return { wins: STATS.wins, matches: STATS.matches, kos: STATS.kos, online: STATS.online, xp: STATS.xp || 0, story: storyProg(), combos: STATS.combos || 0, orbs: STATS.orbs || 0, daily: STATS.daily }; }
+function profIn(d) {
+  const p = d.prof || {};
+  for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'combos', 'orbs']) STATS[k] = Math.max(STATS[k] || 0, p[k] || 0);
+  if (p.daily && (!STATS.daily || p.daily.d >= STATS.daily.d)) { if (STATS.daily && p.daily.d === STATS.daily.d) { for (const k in p.daily.p) STATS.daily.p[k] = Math.max(STATS.daily.p[k] || 0, p.daily.p[k]); STATS.daily.done = [...new Set([...STATS.daily.done, ...(p.daily.done || [])])]; } else STATS.daily = p.daily; }
+  if ((p.story || 0) > storyProg()) try { localStorage.setItem('flow-story', String(p.story)); } catch (e) {}
+  try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {}
+  if (ACCT) { ACCT.name = d.name || ACCT.name; ACCT.rating = d.rating; ACCT.tier = d.tier; try { localStorage.setItem('flow-acct', JSON.stringify(ACCT)); } catch (e) {} }
+  renderAcctBtn(); if (state === 'menu') { renderSkins(); if (mode === 'story') renderStory(); }
+}
+async function acctApi(u, body) {
+  const r = await fetch(u, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {}), body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({ ok: false }));
+  if (r.status === 401 && ACCT && u !== '/api/login') { ACCT = null; try { localStorage.removeItem('flow-acct'); } catch (e) {} renderAcctBtn(); }
+  return d;
+}
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function renderAcctBtn() {
+  const b = $('acctBtn'); if (!b) return;
+  const l = lvlOf(STATS.xp || 0);
+  b.textContent = ACCT ? `Lv ${l} · ${ACCT.name}` : `Lv ${l} · Profile`;
+}
+async function renderAcct() {
+  const box = $('acctbox'); const l = lvlOf(STATS.xp || 0), x0 = xpFor(l), x1 = xpFor(l + 1);
+  const daily = dailyToday(), D = STATS.daily;
+  let html = `<h3>${ACCT ? escH(ACCT.name) : 'Your profile'}</h3>
+    <div class="lvl"><b>Level ${l}</b><span>${(STATS.xp || 0) - x0} / ${x1 - x0} XP</span><i><em style="width:${Math.round(((STATS.xp || 0) - x0) / (x1 - x0) * 100)}%"></em></i></div>
+    <p class="note">${STATS.wins} wins · ${STATS.matches} matches · ${STATS.kos} takedowns · story ${storyProg()}/${STORY.length}${ACCT && ACCT.tier ? ` · Ranked: <b>${ACCT.tier}</b> (${ACCT.rating})` : ''}</p>
+    <h4>Daily challenges</h4><div class="daily">${daily.map(c => { const v = Math.min(c.n, D.p[c.k] || 0), done = D.done.includes(c.k); return `<div class="dch${done ? ' done' : ''}"><span>${c.t}</span><b>${done ? 'Done' : v + ' / ' + c.n}</b><small>+${c.xp} XP</small></div>`; }).join('')}</div>`;
+  if (!ACCT) html += `<h4>Account</h4><p class="note">Sign in to keep your level, skins and story progress on every device, rank up in Quick match, and add friends.</p>
+    <div class="row"><input id="aName" maxlength="16" placeholder="Name" autocomplete="username"><input id="aPass" type="password" maxlength="64" placeholder="Password" autocomplete="current-password"></div>
+    <div class="row"><button class="go" id="aLogin">Sign in</button><button class="alt" id="aReg">Create account</button></div><p class="note" id="aNote"></p>`;
+  else html += `<h4>Friends</h4><div id="flist" class="flist">Loading…</div><div class="row"><input id="fName" maxlength="16" placeholder="Friend's name"><button class="alt" id="fAdd">Add friend</button></div><p class="note" id="fNote"></p><div class="row"><button class="alt" id="aOut">Sign out</button></div>`;
+  html += `<div class="row"><button class="go" id="aClose">Done</button></div>`;
+  box.innerHTML = html;
+  $('aClose').onclick = () => $('acct').classList.add('hide');
+  if (!ACCT) {
+    const go = async u => { $('aNote').textContent = '…'; const d = await acctApi(u, { name: $('aName').value, pass: $('aPass').value, prof: profOut() }).catch(() => ({ ok: false, err: 'Could not reach the server' })); if (!d.ok) { $('aNote').textContent = d.err || 'Something went wrong'; return; } ACCT = { token: d.token, name: d.name }; profIn(d); acctHello(); renderAcct(); };
+    $('aLogin').onclick = () => go('/api/login'); $('aReg').onclick = () => go('/api/register');
+  } else {
+    $('aOut').onclick = async () => { await acctApi('/api/logout', {}).catch(() => {}); ACCT = null; try { localStorage.removeItem('flow-acct'); } catch (e) {} renderAcctBtn(); renderAcct(); };
+    $('fAdd').onclick = async () => { const d = await acctApi('/api/friends/add', { name: $('fName').value }).catch(() => ({ ok: false })); $('fNote').textContent = d.ok ? 'Friend added.' : d.err || 'Could not add that friend'; if (d.ok) drawFriends(d.friends); };
+    acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
+    acctApi('/api/friends').then(d => drawFriends(d.ok ? d.friends : null)).catch(() => drawFriends(null));
+  }
+}
+function drawFriends(fs) {
+  const el = $('flist'); if (!el) return;
+  if (!fs) { el.textContent = 'Friends are not available right now.'; return; }
+  if (!fs.length) { el.textContent = 'No friends yet. Add someone by their account name.'; return; }
+  el.innerHTML = fs.map(f => `<div class="fr"><i class="${f.online ? 'on' : ''}"></i><b>${escH(f.name)}</b><span>Lv ${lvlOf(f.xp)} · ${f.tier}${f.online ? (f.room ? ' · in a room' : ' · online') : ''}</span>${f.room ? `<button class="alt fj" data-room="${escH(f.room)}">Join</button>` : ''}<button class="alt fx" data-n="${escH(f.name)}" aria-label="Remove">✕</button></div>`).join('');
+  el.querySelectorAll('.fj').forEach(b => b.onclick = () => { $('acct').classList.add('hide'); mode = 'online'; showPanels(); joinRoom(b.dataset.room); });
+  el.querySelectorAll('.fx').forEach(b => b.onclick = async () => { const d = await acctApi('/api/friends/remove', { name: b.dataset.n }).catch(() => ({})); if (d.ok) drawFriends(d.friends); });
+}
+function acctHello() { try { localStorage.setItem('flow-acct', JSON.stringify(ACCT)); } catch (e) {} renderAcctBtn(); if (ACCT && NET.room && NET.room.send) NET.room.send({ t: 'hello', token: ACCT.token }); }
+// Quick match
+let QMS = null;
+async function quickMatch() {
+  if (QMS) { if (NET.room && NET.room.send) NET.room.send({ t: 'qmx' }); QMS = null; $('qmBtn').textContent = 'Quick match'; $('onnote').textContent = 'Search cancelled.'; return; }
+  const room = await ensureRoom();
+  if (!room || !room.send) { $('onnote').textContent = 'Quick match needs the game server. Try again in a moment.'; return; }
+  QMS = { at: Date.now() }; room.onQM = qmMsg; room.send({ t: 'qm' });
+  $('qmBtn').textContent = 'Cancel search'; $('onnote').textContent = 'Looking for players…';
+}
+function qmMsg(m) {
+  if (!QMS) return;
+  if (m.t === 'qm-wait') $('onnote').textContent = `Looking for players… (${m.n} searching)`;
+  else if (m.t === 'qm-none') $('onnote').textContent = 'Not many players online right now. Keep waiting, or play Solo vs bots.';
+  else if (m.t === 'qm-go') {
+    QMS = null; $('qmBtn').textContent = 'Quick match';
+    NET.qm = { code: m.code, n: m.n }; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
+    joinRoom(m.code).then(() => {
+      const t0 = Date.now(), iv = setInterval(() => {
+        if (!NET.on || state !== 'menu') return clearInterval(iv);
+        if (netPeers().length >= m.n || Date.now() - t0 > 10000) { clearInterval(iv); renderLobby(); if (NET.host) { $('omap').value = 'random'; hostStart(); } }
+      }, 400);
+    });
+  }
+}
 const HEAVY = {};
 function heavyOf(el, fin) {
   const k = el + (fin ? ':F' : ':H');
@@ -1573,7 +1687,7 @@ class F {
     if (this.blocking && dmg > 0) {
       const hp = this.pos.clone().add(new V3(0, 1.3, 0));
       if (GT.value - this.blockStart < .22) {
-        popNum(hp, 'Parry!', '#ffe66b'); this.flow = Math.min(100, this.flow + 20); this.aura = Math.min(100, this.aura + 10);
+        popNum(hp, 'Parry!', '#ffe66b'); if (this.kind === 'local') dailyEvent('parry'); this.flow = Math.min(100, this.flow + 20); this.aura = Math.min(100, this.aura + 10);
         burst(hp, 'bolt', 18); shock(this.pos.clone().setY(.08), 0xffe66b, 3, .35); sfxParry(this.pos); if (this.kind === 'local') hitstop(.16);
         return;
       }
@@ -1605,7 +1719,7 @@ class F {
   }
   die(src) {
     if ((src && src.kind === 'local') || this.kind === 'local') hitstop(.35, .3);
-    if (src && src.kind === 'local' && src !== this && !tut) { STATS.kos++; saveStats(); }
+    if (src && src.kind === 'local' && src !== this && !tut && !PRACTICE) { STATS.kos++; saveStats(); addXP(15); dailyEvent('ko'); }
     sfxKO(this.pos.clone().setY(1));
     this.hp = 0; this.alive = false; this.armor = 0; this.burrow = 0;
     feed(src ? `${src.name} took down ${this.name}` : `${this.name} is down`);
@@ -1619,6 +1733,7 @@ class F {
     if (!replay && (this.cd[i] > 0 || !this.alive || state !== 'play' || (this.burrow > 0 && a.k !== 'burrow'))) return false;
     if (!replay && a.ult && this.aura < 100) return false;
     if (!replay && !a.ult && !a.ac && this.flow < a.c) { if (this.kind === 'local') this.lowFlow = .4; return false; }
+    if (!replay && a.ult && this.kind === 'local') dailyEvent('ult');
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
     this.castAnim = castAnimOf(this.el, a); if (!a.anim && this.castAnim && a.k !== 'escape') { this.castT = this.castMax = this.castAnim === 'grab' ? .42 : .34; }
@@ -2289,6 +2404,7 @@ function teamComboCheck(v, src) {
   feed(`${lh.o.name} + ${src.name}: ${c.n}`);
   shock(v.pos.clone().setY(.08), c.col, 4.5, .5); burst(p, c.shape || srcShape(src), 22); burst(p, srcShape(lh.o), 12);
   if (c.thunder) sfxThunder(v.pos, .6);
+  if (src.kind === 'local' || lh.o.kind === 'local') { STATS.combos = (STATS.combos || 0) + 1; dailyEvent('combo'); }
   if (c.z) addZone({ kind: 'combo', p: v.pos.clone().setY(0), rad: c.z.rad, t: c.z.t, team: src.team, o: src, col: c.col, dps: c.z.dps || 0, burn: c.z.burn, slow: c.z.slow, mud: c.z.mud, swirl: c.z.swirl });
   return { dmg: c.dmg, a: { fx: c.fx, tcombo: 1, root: c.fx === 'freeze' ? 1 : 0 } };
 }
@@ -2385,6 +2501,7 @@ function updateOrbs(dt) {
         if (o.k === 'aura') taker.aura = Math.min(100, taker.aura + 40);
         else if (o.k === 'shield') { taker.armor = Math.max(taker.armor, 4); taker.armorA = { red: .45, vis: 'light' }; }
         else taker.haste = 5;
+        if (taker.kind === 'local') { STATS.orbs = (STATS.orbs || 0) + 1; dailyEvent('orb'); }
       }
       popNum(taker.pos.clone().add(new V3(0, 2.6, 0)), ORB_T[o.k].n, '#' + new THREE.Color(ORB_T[o.k].col).getHexString());
       burst(o.g.position.clone(), 'light', 16); shock(taker.pos.clone().setY(.08), ORB_T[o.k].col, 3, .4); sfxParry(taker.pos);
@@ -2818,7 +2935,7 @@ function startStory(ch) {
 }
 function storyEnd(won) {
   if (STORYCH == null) return;
-  if (won) { const p = storyProg(); try { if (STORYCH + 1 > p) localStorage.setItem('flow-story', String(STORYCH + 1)); } catch (e) {} storySel = Math.min(STORY.length - 1, STORYCH + 1); setTimeout(() => feed(STORYCH === STORY.length - 1 ? 'You conquered Olympus!' : `Chapter ${STORYCH + 1} cleared. Next: ${STORY[Math.min(STORY.length - 1, STORYCH + 1)].n}`), 500); }
+  if (won) { addXP(150, 'chapter cleared'); dailyEvent('story'); const p = storyProg(); try { if (STORYCH + 1 > p) localStorage.setItem('flow-story', String(STORYCH + 1)); } catch (e) {} storySel = Math.min(STORY.length - 1, STORYCH + 1); setTimeout(() => feed(STORYCH === STORY.length - 1 ? 'You conquered Olympus!' : `Chapter ${STORYCH + 1} cleared. Next: ${STORY[Math.min(STORY.length - 1, STORYCH + 1)].n}`), 500); }
 }
 
 // ---------- Practice room: free training with a dummy and a damage meter ----------
@@ -2964,9 +3081,10 @@ function recordMatch(w) {
   if (!NET.on && mode === 'local' && $('vs').value === 'versus') return;
   const before = SKINS.filter(k => STATS.wins >= k.need).length, won = w === myTeam();
   STATS.matches++; if (won) STATS.wins++; if (won && NET.on) STATS.online++; saveStats();
+  addXP(won ? 100 : 40, won ? 'victory' : 'match played'); dailyEvent('match'); if (won) dailyEvent('win'); if (NET.on) dailyEvent('online');
   const now = SKINS.filter(k => STATS.wins >= k.need);
   if (now.length > before) setTimeout(() => feed(`New skin unlocked: ${now[now.length - 1].n}`), 600);
-  if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won }) }).catch(() => {}); } catch (e) {} }
+  if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {}), body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won, qm: NET.qm && NET.qm.code === NET.code ? NET.qm.code : undefined }) }).then(r => r.json()).then(d => { if (d && d.tier && ACCT) { ACCT.rating = d.rating; ACCT.tier = d.tier; acctHello(); setTimeout(() => feed(`Ranked: ${d.tier} (${d.rating})`), 1200); } }).catch(() => {}); } catch (e) {} }
 }
 function toMenu() {
   document.body.classList.remove('touchplay');
@@ -3225,7 +3343,7 @@ function wsRoom() {
     const to = setTimeout(() => { try { ws.close(); } catch (e) {} rej(new Error('timeout')); }, 5000);
     const send = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
     const api = {
-      closed: false,
+      closed: false, send, onQM: null,
       join(name) {
         return new Promise((ok, no) => {
           if (ws.readyState !== 1) return no(new Error('closed'));
@@ -3259,10 +3377,10 @@ function wsRoom() {
         });
       }
     };
-    ws.onopen = () => { clearTimeout(to); res(api); };
+    ws.onopen = () => { clearTimeout(to); if (ACCT) send({ t: 'hello', token: ACCT.token }); res(api); };
     ws.onerror = () => { clearTimeout(to); rej(new Error('error')); };
     ws.onclose = () => { api.closed = true; if (cur) { const c = cur; cur = null; c._closed(); onNetClosed(); } };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (cur) cur._msg(m); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (typeof m.t === 'string' && m.t.startsWith('qm')) { if (api.onQM) api.onQM(m); } else if (cur) cur._msg(m); };
   });
 }
 const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0 };
@@ -3529,6 +3647,9 @@ addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards()
 function renderMatch() { const rep = { water: 'water', fire: 'fire', air: 'air', earth: 'earth', lightning: 'zeus', metal: 'metal', plant: 'plant', sand: 'sand', shadow: 'shadow', light: 'light' }; const sp = t => `<span class="e" style="--el:${ELS[rep[t]].css}">${TNAME[t]}</span>`; $('match').innerHTML = 'Strong hits do 50% more. ' + Object.keys(STRONG).map(t => `${sp(t)} beats ${STRONG[t].map(sp).join(' &amp; ')}`).join(' · '); }
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
 $('setBtn').onclick = () => showSettings(true);
+$('acctBtn').onclick = () => { $('acct').classList.remove('hide'); renderAcct(); };
+$('qmBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nick', $('nick').value); } catch (e) {} quickMatch(); };
+renderAcctBtn(); if (ACCT) acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').classList.contains('hide') && !bindWait) showSettings(false); });
 applySet();
 $('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
@@ -3546,10 +3667,13 @@ function renderFoes() {
 $('lbBtn').onclick = async () => {
   $('lb').classList.remove('hide'); $('lbList').textContent = 'Loading…';
   try {
+    const rk = await fetch('/api/ranked', { headers: ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {} }).then(r => r.json()).catch(() => []);
     const r = await fetch('/api/leaderboard?me=' + CLIENT_ID); const d = await r.json();
-    if (!d.length) { $('lbList').textContent = 'No online wins yet. Win a match with friends to get on the board.'; return; }
+    const esc0 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const rkHtml = `<h4>Ranked (Quick match, signed-in players)</h4>` + (rk.length ? `<table class="lbt"><tr><th>#</th><th>Player</th><th>Tier</th><th>Rating</th></tr>${rk.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc0(e.name)}</td><td>${e.tier}</td><td>${e.rating}</td></tr>`).join('')}</table>` : '<p class="note">No ranked matches yet. Sign in and use Quick match.</p>') + '<h4>Online wins</h4>';
+    if (!d.length) { $('lbList').innerHTML = rkHtml + 'No online wins yet. Win a match with friends to get on the board.'; return; }
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    $('lbList').innerHTML = `<table class="lbt"><tr><th>#</th><th>Player</th><th>Wins</th><th>Played</th></tr>${d.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.wins}</td><td>${e.matches}</td></tr>`).join('')}</table>`;
+    $('lbList').innerHTML = rkHtml + `<table class="lbt"><tr><th>#</th><th>Player</th><th>Wins</th><th>Played</th></tr>${d.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.wins}</td><td>${e.matches}</td></tr>`).join('')}</table>`;
   } catch (e) { $('lbList').textContent = 'The leaderboard is not available right now.'; }
 };
 $('lbClose').onclick = () => $('lb').classList.add('hide');
