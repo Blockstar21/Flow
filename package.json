@@ -1,0 +1,10 @@
+{
+  "name": "tempest-field",
+  "version": "1.0.0",
+  "private": true,
+  "description": "2v2 elemental arena game with online rooms",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}
