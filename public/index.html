@@ -2,10 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Flow</title>
 <meta name="description" content="Flow: a 2v2 elemental arena. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends.">
 <meta name="claude:search" content="Flow is a 3D third-person elemental arena battler played in the browser. Pick earth, fire, air or water and fight 2v2 rounds on a golden-hour grassland with animated characters, throwing rock blocks, fire blasts, tornadoes and ice shards. Play solo with bots, split-screen with a second controller, or online with friends in a room. Supports gamepads, mouse and keyboard, and touch.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Flow">
+<meta property="og:title" content="Flow: 2v2 elemental arena">
+<meta property="og:description" content="Pick earth, fire, air or water and battle your friends online. Join my room!">
+<meta property="og:url" content="https://flow-production-9657ada3.up.railway.app/">
+<meta property="og:image" content="https://flow-production-9657ada3.up.railway.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Flow: 2v2 elemental arena">
+<meta name="twitter:image" content="https://flow-production-9657ada3.up.railway.app/og.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d140c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flow">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +72,7 @@ canvas{display:block;position:fixed;inset:0}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(36px,8vw,72px);text-shadow:0 4px 20px #000a;line-height:1.05;pointer-events:none}
 #banner small{display:block;font-size:18px;font-weight:500;margin-top:8px}
 #quit{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
-#menu{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(180deg,#1d140c55,#1d140cdd 70%);pointer-events:auto;user-select:text}
+#menu{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(180deg,#1d140c55,#1d140cdd 70%);pointer-events:auto;user-select:text}
 #menu .wrap{max-width:980px;width:100%}
 h1{letter-spacing:.02em;font-size:clamp(56px,10vw,96px);line-height:1.02;margin:0;font-weight:800;color:#fff;text-shadow:0 4px 24px #0006}
 h2{font-size:20px;margin:18px 0 8px}
@@ -94,11 +113,16 @@ input{width:11em}
 .touchy .slot{width:50px;height:50px;font-size:0}
 .touchy .hpbox{bottom:12px}
 .hide{display:none!important}
+#toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d140ce6;color:#fff;padding:10px 18px;border-radius:999px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+.titlerow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.titlerow img{width:64px;height:64px;border-radius:16px;box-shadow:0 6px 20px #0006}
 @media (prefers-reduced-motion:reduce){.card,.call{transition:none}}
 </style>
 </head>
 <body>
 <div id="views"></div>
+<div id="toast" role="status"></div>
 <div id="hud" class="hide">
   <div id="top"><span style="color:var(--blue)">Blue</span><div class="pips" id="pip0" style="--c:var(--blue)"></div><span>vs</span><div class="pips" id="pip1" style="--c:var(--red)"></div><span style="color:var(--red)">Red</span></div>
   <button id="quit">Leave</button>
@@ -108,28 +132,12 @@ input{width:11em}
 </div>
 <div id="menu">
   <div class="wrap">
-    <h1>Flow</h1>
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Flow</h1><button class="alt" id="share">Share Flow</button></div>
     <p class="sub">A 2v2 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
       <button data-m="local" aria-pressed="false">Same screen</button>
       <button data-m="online" aria-pressed="false">Online</button>
-    </div>
-    <div id="pnlPick">
-      <h2 id="p1h">Your element</h2>
-      <div class="cards" id="cards1"></div>
-      <div id="p2wrap" class="hide">
-        <h2>Player 2 element</h2>
-        <div class="cards" id="cards2"></div>
-      </div>
-    </div>
-    <div id="pnlSolo">
-      <div class="row">
-        <button class="go" id="play" disabled>Loading…</button>
-        <label>Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
-        <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
-      </div>
-      <p class="note" id="padnote"></p>
     </div>
     <div id="pnlOnline" class="hide">
       <div id="onJoin">
@@ -148,9 +156,25 @@ input{width:11em}
         <p class="note">Friends open this site, pick Online and enter the code.</p>
         <div class="row"><button class="alt" id="team0">Join Blue</button><button class="alt" id="team1">Join Red</button></div>
         <div class="plist" id="plist"></div>
-        <div class="row"><button class="go" id="start">Start match</button><button class="alt" id="leave">Leave room</button></div>
+        <div class="row"><button class="go" id="start">Start match</button><button class="alt" id="invite">Invite friends</button><button class="alt" id="leave">Leave room</button></div>
         <p class="note" id="lobnote"></p>
       </div>
+    </div>
+    <div id="pnlPick">
+      <h2 id="p1h">Your element</h2>
+      <div class="cards" id="cards1"></div>
+      <div id="p2wrap" class="hide">
+        <h2>Player 2 element</h2>
+        <div class="cards" id="cards2"></div>
+      </div>
+    </div>
+    <div id="pnlSolo">
+      <div class="row">
+        <button class="go" id="play" disabled>Loading…</button>
+        <label>Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
+        <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
+      </div>
+      <p class="note" id="padnote"></p>
     </div>
     <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · Y Aura special · A jump.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
@@ -1267,9 +1291,20 @@ $('start').addEventListener('click', () => { unlockAudio(); if (NET.host) { host
 $('leave').addEventListener('click', leaveRoom);
 $('quit').addEventListener('click', () => { if (NET.on) { if (NET.host) { G = { mid: NET.mid, ph: 'lobby', rid: NET.rid, sc: score, ro: [] }; NET.r.presence({ g: G }).catch(() => {}); } leaveRoom(); } else toMenu(); });
 try { $('nick').value = localStorage.getItem('flow-nick') || ''; } catch (e) {}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+async function shareLink(url, text) {
+  const data = { title: 'Flow', text, url };
+  if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast(url); }
+}
+const baseUrl = location.origin + location.pathname;
+$('share').addEventListener('click', () => shareLink(baseUrl, 'Play Flow with me: a 2v2 elemental arena.'));
+$('invite').addEventListener('click', () => shareLink(baseUrl + '?room=' + NET.code, `Join my Flow room. Code: ${NET.code.toUpperCase()}`));
+const roomParam = (new URLSearchParams(location.search).get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+if (roomParam) { mode = 'online'; $('code').value = roomParam; }
 (async () => {
   const room = await ensureRoom();
-  $('onnote').textContent = room ? 'Create a room and send your friends the code, or join a friend\u2019s room. Up to 8 players.' : 'Online play needs the game\u2019s website. Open it from the shared link to play with friends.';
+  $('onnote').textContent = room ? (roomParam ? 'You were invited to room ' + roomParam.toUpperCase() + '. Type your name and tap Join.' : 'Create a room and send your friends the code, or join a friend\u2019s room. Up to 8 players.') : 'Online play needs the game\u2019s website. Open it from the shared link to play with friends.';
   if (!room) $('create').disabled = $('join').disabled = true;
 })();
 
