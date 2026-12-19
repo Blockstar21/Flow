@@ -165,7 +165,7 @@ body.touchplay #lockbtn{display:block}
 .card .keyb{display:inline-block;min-width:24px;padding:0 6px;margin-right:6px;border-radius:999px;background:var(--el);color:#1d140c;font:800 11px/18px Rubik;text-align:center}
 .card ol{list-style:none;padding-left:0}
 .hide{display:none!important}
-.match{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700;font-size:14px;margin:6px 0 0}
+.match{font-weight:700;font-size:14px;margin:6px 0 0}.match summary{cursor:pointer;opacity:.85;width:max-content}#match{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
 .match span.e{padding:3px 10px;border-radius:999px;background:var(--el);color:#1d140c}
 .card .mu{margin:6px 0 0;font-size:12px;color:#f3e6d0}
 #tut{position:fixed;top:max(64px,calc(env(safe-area-inset-top) + 56px));left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 24px));background:#1d140ce6;border:2px solid var(--sun);border-radius:16px;padding:12px 16px;pointer-events:auto;text-align:left}
@@ -179,6 +179,7 @@ body.touchplay #lockbtn{display:block}
 #toast.on{opacity:1}
 .titlerow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .titlerow img{width:64px;height:64px;border-radius:16px;box-shadow:0 6px 20px #0006}
+@media (max-width:560px){#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.card,.call{transition:none}}
 </style>
 </head>
@@ -198,7 +199,7 @@ body.touchplay #lockbtn{display:block}
 <div id="menu">
   <div class="wrap">
     <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button></div>
-    <p class="match" id="match"></p>
+    <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
     <p class="sub">A 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
@@ -296,7 +297,7 @@ const ELS = {
     { n: 'Wave slide', d: 'Surf forward on a wave that bowls over anyone in your way', c: 20, k: 'dash', cd: 3.5, pow: 36, up: 0, ram: { dmg: 9, kb: 14 } },
     { n: 'Glacier', d: 'Freezing blast that locks every nearby enemy in ice', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', root: 2, vis: 'ice' }]},
   zeus: { name: 'Lightning', god: 1, type: 'lightning', css: '#ffe14a', col: 0xffd21a, ab: [
-    { n: 'Lightning bolt', d: 'Lightning-fast bolt that stuns for a split second', c: 9, k: 'proj', cd: .55, dmg: 9, spd: 90, r: .55, kb: 4, shape: 'bolt', fx: 'shock', life: .7, anim: 'overhead' },
+    { n: 'Lightning bolt', d: 'Lightning-fast bolt that stuns for a split second', c: 9, k: 'proj', cd: .65, dmg: 9, spd: 90, r: .55, kb: 4, shape: 'bolt', fx: 'shock', life: .7, anim: 'overhead' },
     { n: 'Chain lightning', d: 'Zaps the enemy you aim at, then jumps to two more nearby', c: 25, k: 'chain', cd: 3.5, range: 26, dmg: 11, jumps: 2, jr: 11, fx: 'shock' },
     { n: 'Storm shield', d: 'Crackling shell: take less damage and shock anyone close', c: 25, k: 'armor', cd: 10, dur: 4, red: .4, vis: 'storm', aura: 10, rad: 3.4 },
     { n: 'Thunder step', d: 'Teleport forward in a flash and shock enemies where you land', c: 22, k: 'blink', cd: 4, dist: 12, dmg: 9, rad: 3.6, fx: 'shock' },
@@ -311,31 +312,31 @@ const ELS = {
 // ---------- Five more elements: Metal, Plant, Shadow, Light, Sand ----------
 Object.assign(ELS, {
   metal: { name: 'Metal', type: 'metal', css: '#b8c4d0', col: 0x9fb0c4, spd: .92, ab: [
-    { n: 'Blade throw', d: 'Spinning steel blade. Slow to swing but hits hard', c: 9, k: 'proj', cd: .6, dmg: 10.5, spd: 46, r: .6, kb: 6, shape: 'blade', life: 1, anim: 'throw' },
+    { n: 'Blade throw', d: 'Spinning steel blade. Slow to swing but hits hard', c: 9, k: 'proj', cd: .7, dmg: 10.5, spd: 46, r: .6, kb: 6, shape: 'blade', life: 1, anim: 'throw' },
     { n: 'Blade fan', d: 'Fan of five blades that shreds everything close in front of you', c: 26, k: 'spread', cd: 4.5, count: 5, arc: .45, flat: 1, dmg: 8, spd: 40, r: .5, kb: 5, shape: 'blade', life: .55 },
     { n: 'Iron skin', d: 'Coat yourself in steel: take 60% less damage and shrug off knockback', c: 25, k: 'armor', cd: 11, dur: 4, red: .6, vis: 'metal' },
     { n: 'Rail charge', d: 'Charge forward like a train and flatten anyone in the way', c: 20, k: 'dash', cd: 3.8, pow: 33, up: 0, ram: { dmg: 11, kb: 16 } },
     { n: 'Blade storm', d: 'A ring of blades bursts out and shreds every nearby enemy', ult: 1, k: 'quake', cd: 1, dmg: 24, rad: 9, kb: 14, vis: 'metal' }]},
   plant: { name: 'Plant', type: 'plant', css: '#5ed16a', col: 0x3fbf55, ab: [
-    { n: 'Thorn shot', d: 'Quick volley of thorns', c: 6, k: 'proj', cd: .4, dmg: 7, spd: 58, r: .4, kb: 2.5, shape: 'thorn', life: .8, anim: 'jab' },
+    { n: 'Thorn shot', d: 'Quick volley of thorns', c: 6, k: 'proj', cd: .45, dmg: 6, spd: 58, r: .4, kb: 2.5, shape: 'thorn', life: .8, anim: 'jab' },
     { n: 'Vine snare', d: 'Vines race along the ground and trap the first enemy they reach', c: 24, k: 'proj', cd: 4.5, dmg: 8, spd: 24, r: 1.1, kb: 1, shape: 'vine', ground: 1, fx: 'freeze', root: 1.5, life: 1 },
     { n: 'Bramble wall', d: 'A thorny hedge grows out of the ground and blocks attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 6.5, h: 3.2, d2: 1.2, mat: 'plant' },
     { n: 'Bloom step', d: 'Vault forward and leave a flower bed that heals your team', c: 22, k: 'leap', cd: 6, up: 11, fwd: 12, bloom: { heal: 6, rad: 3.6, dur: 4 } },
-    { n: 'Overgrowth', d: 'Roots burst out and trap every nearby enemy, and your team heals', ult: 1, k: 'quake', cd: 1, dmg: 18, rad: 9, kb: 4, fx: 'freeze', root: 2, vis: 'plant', heal: 25 }]},
+    { n: 'Overgrowth', d: 'Roots burst out and trap every nearby enemy, and your team heals', ult: 1, k: 'quake', cd: 1, dmg: 18, rad: 9, kb: 4, fx: 'freeze', root: 1.6, vis: 'plant', heal: 18 }]},
   shadow: { name: 'Shadow', type: 'shadow', css: '#9a7cff', col: 0x6a4ad0, ab: [
-    { n: 'Shadow claw', d: 'Fast slash of darkness', c: 8, k: 'proj', cd: .45, dmg: 8.5, spd: 62, r: .5, kb: 3, shape: 'shade', life: .55, anim: 'jab' },
+    { n: 'Shadow claw', d: 'Fast slash of darkness', c: 8, k: 'proj', cd: .5, dmg: 7.5, spd: 62, r: .5, kb: 3, shape: 'shade', life: .42, anim: 'jab' },
     { n: 'Vanish', d: 'Turn invisible for a few seconds. Your next hit deals 50% more', c: 26, k: 'vanish', cd: 9, dur: 3 },
     { n: 'Shade cloak', d: 'Wrap yourself in shadow and take less damage', c: 24, k: 'armor', cd: 10, dur: 3.5, red: .45, vis: 'shadow' },
     { n: 'Shadow step', d: 'Teleport behind the nearest enemy', c: 22, k: 'blink', cd: 5, dist: 10, behind: 18, dmg: 6, rad: 2.6, vis: 'shadow' },
     { n: 'Eclipse', d: 'Darkness swallows everyone near you and slows them', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9.5, kb: 8, fx: 'blind', vis: 'shadow' }]},
   light: { name: 'Light', type: 'light', css: '#fff2a8', col: 0xffe680, ab: [
-    { n: 'Light dart', d: 'Very fast bolt of light', c: 8, k: 'proj', cd: .45, dmg: 8, spd: 88, r: .4, kb: 3, shape: 'light', life: .6, anim: 'overhead' },
+    { n: 'Light dart', d: 'Very fast bolt of light', c: 8, k: 'proj', cd: .5, dmg: 7, spd: 88, r: .4, kb: 3, shape: 'light', life: .6, anim: 'overhead' },
     { n: 'Laser beam', d: 'A steady laser you can sweep across enemies', c: 30, k: 'stream', cd: 5, dur: 1.2, rate: 24, dmg: 2.1, spd: 70, r: .35, kb: .5, shape: 'light', life: .35, jitter: .01 },
     { n: 'Radiant shield', d: 'Shields you and nearby teammates for a few seconds', c: 28, k: 'aegis', cd: 11, dur: 3.5, red: .35, rad: 8, vis: 'light' },
     { n: 'Flash', d: 'Blink forward in a burst of light that blinds enemies where you land', c: 22, k: 'blink', cd: 4.5, dist: 11, dmg: 6, rad: 3.6, fx: 'blind', vis: 'light' },
     { n: 'Solar flare', d: 'A blinding explosion of light all around you', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 10, kb: 10, fx: 'blind', vis: 'light' }]},
   sand: { name: 'Sand', type: 'sand', css: '#e8c27a', col: 0xd8a85a, ab: [
-    { n: 'Sand blast', d: 'Burst of stinging sand', c: 7, k: 'proj', cd: .5, dmg: 8, spd: 50, r: .55, kb: 5, shape: 'sand', life: .75, anim: 'throw' },
+    { n: 'Sand blast', d: 'Burst of stinging sand', c: 7, k: 'proj', cd: .55, dmg: 7.5, spd: 50, r: .55, kb: 5, shape: 'sand', life: .75, anim: 'throw' },
     { n: 'Quicksand', d: 'Turn the ground where you aim into quicksand that slows and hurts enemies', c: 26, k: 'quicksand', cd: 6, range: 16, rad: 4, dur: 5, dps: 3 },
     { n: 'Sandstorm', d: 'Whip up a storm that hides you and slows enemies near you', c: 26, k: 'sandstorm', cd: 10, dur: 3.5, rad: 4.5 },
     { n: 'Dune surf', d: 'Ride a wave of sand forward', c: 20, k: 'dash', cd: 3.5, pow: 34, up: 2, trail: 'sand' },
@@ -345,7 +346,8 @@ Object.assign(ELS, {
 const BEATS = { water: 'fire', fire: 'air', air: 'earth', earth: 'water' };
 const LOSES = { fire: 'water', air: 'fire', earth: 'air', water: 'earth' };
 const tp = el => (ELS[el] && ELS[el].type) || el;
-const STRONG = { water: ['fire', 'sand'], fire: ['air', 'plant', 'metal'], air: ['earth'], earth: ['water', 'lightning'], lightning: ['water', 'air', 'metal'], metal: ['earth', 'light'], plant: ['water', 'sand'], sand: ['fire', 'lightning'], shadow: ['light', 'air'], light: ['shadow', 'plant'] };
+// Every type is strong against exactly 2 and weak against exactly 2 (balance pass).
+const STRONG = { water: ['fire', 'sand'], fire: ['air', 'metal'], air: ['earth', 'light'], earth: ['water', 'lightning'], lightning: ['water', 'metal'], metal: ['light', 'shadow'], plant: ['earth', 'sand'], sand: ['fire', 'lightning'], shadow: ['plant', 'air'], light: ['shadow', 'plant'] };
 const TNAME = { water: 'Water', fire: 'Fire', air: 'Air', earth: 'Earth', lightning: 'Lightning', metal: 'Metal', plant: 'Plant', sand: 'Sand', shadow: 'Shadow', light: 'Light' };
 const typeMult = (atk, def) => (STRONG[tp(atk)] || []).includes(tp(def)) ? 1.5 : (STRONG[tp(def)] || []).includes(tp(atk)) ? .7 : 1;
 const strongVs = el => (STRONG[tp(el)] || []).map(t => TNAME[t]).join(' & ');
@@ -3117,7 +3119,7 @@ function menuPad() {
 }
 function badge(i, c) { const k = inputKind(); const t = k === 'touch' ? SLOTNAME[i] : keyFor(i, k); return `<span class="keyb"${c ? ` style="--el:${c}"` : ''}>${t}</span>`; }
 addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards(); });
-function renderMatch() { const order = ['water', 'fire', 'air', 'earth', 'water']; const sp = (k, t) => `<span class="e" style="--el:${ELS[k].css}">${t || ELS[k].name}</span>`; $('match').innerHTML = 'Matchups: ' + order.map(k => sp(k)).join(' beats ') + ` · ${sp('zeus')} beats ${sp('water')} &amp; ${sp('air')} · ${sp('earth')} beats ${sp('zeus')}`; }
+function renderMatch() { const rep = { water: 'water', fire: 'fire', air: 'air', earth: 'earth', lightning: 'zeus', metal: 'metal', plant: 'plant', sand: 'sand', shadow: 'shadow', light: 'light' }; const sp = t => `<span class="e" style="--el:${ELS[rep[t]].css}">${TNAME[t]}</span>`; $('match').innerHTML = 'Strong hits do 50% more. ' + Object.keys(STRONG).map(t => `${sp(t)} beats ${STRONG[t].map(sp).join(' &amp; ')}`).join(' · '); }
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
 $('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
 function renderSkins() {
