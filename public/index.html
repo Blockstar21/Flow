@@ -179,16 +179,20 @@ body.touchplay #lockbtn{display:block}
 #toast.on{opacity:1}
 .titlerow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .titlerow img{width:64px;height:64px;border-radius:16px;box-shadow:0 6px 20px #0006}
-@media (max-width:560px){#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
+#tint{position:fixed;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:0;transition:opacity 1.5s,background 1.5s}
+#wx{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);background:#1d140c99;padding:5px 12px;border-radius:999px;font:600 13px Rubik;white-space:nowrap;backdrop-filter:blur(6px)}
+@media (max-width:560px){#wx{left:auto;right:12px;transform:none;font-size:11px}#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.card,.call{transition:none}}
 </style>
 </head>
 <body>
 <div id="views"></div>
+<div id="tint"></div>
 <div id="toast" role="status"></div>
 <div id="hud" class="hide">
   <div id="tut" class="hide"><div class="tstep" id="tstep"></div><h3 id="ttitle"></h3><p id="ttext"></p><div class="row" id="tbtnrow"></div></div>
   <div id="top"><span style="color:var(--blue)">Blue</span><div class="pips" id="pip0" style="--c:var(--blue)"></div><span>vs</span><div class="pips" id="pip1" style="--c:var(--red)"></div><span style="color:var(--red)">Red</span></div>
+  <div id="wx" class="hide"></div>
   <button id="quit">Leave</button>
   <button id="helpbtn">Controls</button><button id="lockbtn">Lock on</button>
   <div id="help" class="hide"><div class="box" id="helpbox"></div></div>
@@ -1420,6 +1424,7 @@ class F {
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
     this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.haste = 0; this.lastHit = null; this.comboCd = 0;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
@@ -1459,6 +1464,7 @@ class F {
     this.flash = .12; if (dmg >= 1) this.flinch = .25;
     if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
+    const tc = src && src.team !== this.team && dmg >= 1 && !this.blocking && !(a && a.tcombo) ? teamComboCheck(this, src) : null;
     if (!this.auth) return; // the owning device decides damage for puppets
     if (this.blocking && dmg > 0) {
       const hp = this.pos.clone().add(new V3(0, 1.3, 0));
@@ -1473,7 +1479,7 @@ class F {
     }
     if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
     const tm = src && src.el ? typeMult(src.el, this.el) : 1;
-    dmg *= tm;
+    dmg *= tm * wxMult(src);
     if (src && src.backstab > 0 && dmg > 0 && src.team !== this.team) { dmg *= 1.5; src.backstab = 0; popNum(this.pos.clone().add(new V3(0, 2.8, 0)), 'Backstab!', '#b89aff'); }
     if (a && a.fx === 'blind') { blindFx(this, 1.1); this.slow = Math.max(this.slow, 1); }
     if (src && src.kind === 'bot' && this.kind === 'local') dmg *= [.5, .75, 1][diff];
@@ -1488,6 +1494,7 @@ class F {
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
     if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff');
     if (this.hp <= 0) this.die(src);
+    if (tc && this.alive) this.hurt(tc.dmg, null, 0, src, tc.a);
   }
   die(src) {
     if ((src && src.kind === 'local') || this.kind === 'local') hitstop(.35, .3);
@@ -1589,7 +1596,7 @@ class F {
     if (this.auth) {
       if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
-      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
@@ -1652,6 +1659,7 @@ class F {
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
     gearTick(this, dt, speedNow);
+    if (this.haste > 0) { this.haste -= dt; if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, .2)).setY(.3), new V3(0, .6, 0), C(0x9dff7a), R(.1, .18), .4, 0, .7); }
     if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
     { const hid = this.vanish > 0 && this.alive && this.team !== myTeam() && !(mode === 'local' && $('vs').value === 'versus'); b.g.visible = !hid || Math.random() < .03; this.hiddenNow = hid; }
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
@@ -2110,10 +2118,13 @@ function updateZones(dt) {
     if (z.follow) { z.p.copy(z.follow.pos); z.m.position.set(z.p.x, .06, z.p.z); }
     z.m.material.opacity = .45 * Math.min(1, z.t / .5); z.m.rotation.y += dt * (z.kind === 'sand' ? 1.5 : .3);
     const n = z.kind === 'storm' ? 10 : 4;
+    if (z.kind === 'combo') { if (Math.random() < dt * 30) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, R(.1, z.swirl ? 3 : .6), z.p.z + Math.sin(a) * r); const cc = C(z.col); (z.burn ? glow : dust).emit(q, z.swirl ? new V3(-Math.sin(a) * 7, R(.5, 2), Math.cos(a) * 7) : new V3(0, R(.3, 1), 0), cc, R(.25, .55), R(.4, .8), z.burn ? -1 : 0, .75, 1); } }
+    else
     if (Math.random() < dt * n * 3) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, z.kind === 'storm' ? R(.2, 3) : .2, z.p.z + Math.sin(a) * r); z.kind === 'heal' ? glow.emit(q, new V3(0, R(.8, 1.6), 0), Math.random() < .5 ? COL.leaf : C(0xffb0d0), R(.12, .25), R(.5, .9), -.5, .9) : dust.emit(q, z.kind === 'storm' ? new V3(-Math.sin(a) * 6, R(-.5, .5), Math.cos(a) * 6) : rv(.6, .3), COL.sand, R(.3, .7), R(.4, .8), 0, .6, 1); }
     if (state === 'play') for (const f of fighters) {
       if (!f.auth || !f.alive || f.pos.distanceTo(z.p) > z.rad) continue;
       if (z.kind === 'heal' && f.team === z.team) f.hp = Math.min(100, f.hp + z.heal * dt);
+      else if (z.kind === 'combo' && f.team !== z.team && f.pos.y < 1.5) { if (z.slow) f.slow = Math.max(f.slow, z.mud ? .5 : .3); if (z.mud) f.hv.multiplyScalar(Math.max(0, 1 - dt * 4)); if (z.burn) f.burn = Math.max(f.burn, .6); if (z.dps) { f.hp -= z.dps * dt * typeMult(z.o.el, f.el); if (f.hp <= 0) f.die(z.o); } }
       else if ((z.kind === 'sand' || z.kind === 'storm') && f.team !== z.team && f.pos.y < 1) { f.slow = Math.max(f.slow, .3); if (z.dps) { f.hp -= z.dps * dt * typeMult(z.o.el, f.el); if (f.hp <= 0) f.die(z.o); } }
     }
     if (z.t <= 0) { scene.remove(z.m); z.m.material.dispose(); zones.splice(i, 1); }
@@ -2143,7 +2154,138 @@ function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh =
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
   impactFx(p.pos, sh, p.a.big || 1);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
+// ---------- Team combos, weather, day/night and power-up orbs ----------
+// Team combos: two teammates with different elements hit the same enemy within 1.6s.
+const TCOMBO = {
+  'air+fire': { n: 'Firestorm', col: 0xff7a2a, dmg: 8, shape: 'fire', z: { rad: 3.6, t: 3, dps: 6, burn: 1, swirl: 1 } },
+  'earth+water': { n: 'Mud pit', col: 0x7a5530, dmg: 6, shape: 'rock', z: { rad: 4.2, t: 4, slow: 1, mud: 1 } },
+  'lightning+water': { n: 'Electrocute', col: 0xfff3a0, dmg: 14, shape: 'bolt', fx: 'shock', thunder: 1 },
+  'fire+plant': { n: 'Wildfire', col: 0xff9a2a, dmg: 6, shape: 'fire', z: { rad: 3.6, t: 3, dps: 7, burn: 1 } },
+  'air+sand': { n: 'Dust devil', col: 0xd8b070, dmg: 7, shape: 'sand', z: { rad: 3.8, t: 3, dps: 3, slow: 1, swirl: 1 } },
+  'light+shadow': { n: 'Twilight', col: 0xb89aff, dmg: 12, shape: 'light', fx: 'blind' },
+  'lightning+metal': { n: 'Overcharge', col: 0xffe14a, dmg: 14, shape: 'bolt', fx: 'shock', thunder: 1 },
+  'earth+plant': { n: 'Thornfield', col: 0x5ed16a, dmg: 6, shape: 'rock', z: { rad: 4, t: 3.5, dps: 4, slow: 1 } },
+  'fire+metal': { n: 'Molten slag', col: 0xff6a2b, dmg: 10, shape: 'fire', fx: 'burn' },
+  'sand+water': { n: 'Quickmud', col: 0x9a7a4a, dmg: 6, shape: 'sand', z: { rad: 4, t: 4, slow: 1, mud: 1 } },
+  'air+water': { n: 'Hailstorm', col: 0xbfeaff, dmg: 10, shape: 'ice', fx: 'freeze' }
+};
+const TCOMBO_ANY = { n: 'Element combo', col: 0xffffff, dmg: 8 };
+function teamComboCheck(v, src) {
+  const now = GT.value, lh = v.lastHit;
+  v.lastHit = { o: src, t: now };
+  if (!lh || lh.o === src || lh.o.team !== src.team || now - lh.t > 1.6 || (v.comboCd || 0) > now || tp(lh.o.el) === tp(src.el) || tut) return null;
+  v.comboCd = now + 3;
+  const key = [tp(lh.o.el), tp(src.el)].sort().join('+'), c = TCOMBO[key] || TCOMBO_ANY;
+  const p = v.pos.clone().add(new V3(0, 1.2, 0));
+  popNum(p.clone().setY(p.y + 2), c.n + '!', '#' + new THREE.Color(c.col).getHexString());
+  feed(`${lh.o.name} + ${src.name}: ${c.n}`);
+  shock(v.pos.clone().setY(.08), c.col, 4.5, .5); burst(p, c.shape || srcShape(src), 22); burst(p, srcShape(lh.o), 12);
+  if (c.thunder) sfxThunder(v.pos, .6);
+  if (c.z) addZone({ kind: 'combo', p: v.pos.clone().setY(0), rad: c.z.rad, t: c.z.t, team: src.team, o: src, col: c.col, dps: c.z.dps || 0, burn: c.z.burn, slow: c.z.slow, mud: c.z.mud, swirl: c.z.swirl });
+  return { dmg: c.dmg, a: { fx: c.fx, tcombo: 1, root: c.fx === 'freeze' ? 1 : 0 } };
+}
+function srcShape(f) { const t = tp(f.el); return t === 'lightning' ? 'bolt' : t === 'water' ? 'ice' : t === 'earth' ? 'rock' : t === 'plant' ? 'thorn' : t === 'shadow' ? 'shade' : t; }
+
+// Weather: rolled per round. Each one powers up two element types by 20%.
+const WEATHER = {
+  storm: { n: 'Thunderstorm', b: ['lightning', 'water'], fog: .55, dark: .55, col: 0x55606e },
+  heat: { n: 'Heat wave', b: ['fire', 'sand'], fog: .8, dark: 1.12, col: 0xd08a4a },
+  fog: { n: 'Thick fog', b: ['shadow', 'plant'], fog: .28, dark: .8, col: 0x9aa0a8 },
+  gale: { n: 'Gale', b: ['air', 'earth'], fog: .85, dark: .9, col: 0xb8c4cc },
+  sun: { n: 'Blazing sun', b: ['light', 'metal'], fog: 1, dark: 1.18, col: 0xfff0c0 }
+};
+let WX = null, WXNET = null, PHASE = 0;
+function wxMult(src) { return WX && src && src.el && WEATHER[WX].b.includes(tp(src.el)) ? 1.2 : 1; }
+const ATMOS_BASE = {};
+function applyAtmos() {
+  const M = CUR, U = skyMesh.material.uniforms, S = M.sky, W = WX ? WEATHER[WX] : null;
+  const night = PHASE === 2 && !S.night, dusk = PHASE === 1;
+  const k = (W ? W.dark : 1) * (night ? .55 : dusk ? .85 : 1);
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  let zen = S.zen, hor = S.hor;
+  if (dusk) { zen = mix(zen, [.18, .12, .3], .5); hor = mix(hor, [1, .45, .25], .55); }
+  if (night) { zen = mix(zen, [.01, .02, .06], .8); hor = mix(hor, [.08, .1, .2], .75); }
+  if (W) { const wc = new THREE.Color(W.col); zen = mix(zen, [wc.r * .6, wc.g * .6, wc.b * .6], WX === 'sun' ? .1 : .45); hor = mix(hor, [wc.r, wc.g, wc.b], WX === 'sun' ? .15 : .5); }
+  U.zen.value.set(...zen); U.hor.value.set(...hor); U.night.value = night ? 1 : S.night;
+  U.cl.value = WX === 'storm' || WX === 'fog' ? .85 : WX === 'sun' ? .2 : S.cl;
+  sun.color.set(M.sun[0]); if (dusk) sun.color.lerp(new THREE.Color(0xff9a5a), .5); if (night) sun.color.lerp(new THREE.Color(0x9ab8ff), .7);
+  sun.intensity = M.sun[1] * (night ? .35 : dusk ? .75 : 1) * (W ? W.dark : 1);
+  hemi.intensity = M.hemi[2] * (night ? .6 : dusk ? .85 : 1);
+  scene.fog.color.set(M.fog[0]); if (W) scene.fog.color.lerp(new THREE.Color(W.col), .5); if (night) scene.fog.color.multiplyScalar(.45); else if (dusk) scene.fog.color.lerp(new THREE.Color(0xc07050), .25);
+  scene.fog.near = M.fog[1] * (W ? W.fog : 1); scene.fog.far = M.fog[2] * (W ? W.fog : 1);
+  renderer.toneMappingExposure = M.exp * Math.min(1.1, Math.max(.8, k));
+  const tint = $('tint'), tc = night ? ['#5a6aa8', .6] : dusk ? ['#ffb48a', .4] : WX === 'storm' ? ['#8a96b0', .45] : WX === 'heat' ? ['#ffd2a0', .3] : WX === 'gale' ? ['#d8dde2', .2] : ['#fff', 0];
+  if (tint) { tint.style.background = tc[0]; tint.style.opacity = tc[1]; }
+  const el = $('wx');
+  if (el) { el.textContent = W ? `${W.n}: ${W.b.map(t => TNAME[t]).join(' & ')} +20%` : ''; el.classList.toggle('hide', !W); }
+}
+function resetAtmos() { WX = null; PHASE = 0; applyAtmos(); }
+function rollRound() {
+  if (tut) { WX = null; PHASE = 0; }
+  else {
+    PHASE = (score[0] + score[1]) % 3;
+    if (NET.on && !NET.host) WX = WXNET && WEATHER[WXNET] ? WXNET : null;
+    else { const ks = Object.keys(WEATHER); WX = Math.random() < .45 ? null : ks[Math.floor(Math.random() * ks.length)]; if (NET.on && G) G.wx = WX; }
+  }
+  applyAtmos();
+  if (WX) setTimeout(() => feed(`${WEATHER[WX].n}! ${WEATHER[WX].b.map(t => TNAME[t]).join(' and ')} hit 20% harder`), 400);
+  if (PHASE && !tut) setTimeout(() => feed(PHASE === 1 ? 'The sun is setting' : 'Night falls on the arena'), 900);
+  orbSeed = NET.on ? hashStr(String(NET.mid) + ':' + NET.rid) : (Math.random() * 1e9) | 0; orbNext = 0; orbIdx = 0;
+}
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let wxT = 0;
+function weatherTick(dt) {
+  if (!WX || !locals.length) return;
+  const c = locals[0].f.pos;
+  if (WX === 'storm') {
+    for (let i = 0; i < 6; i++) if (Math.random() < dt * 60) dust.emit(new V3(c.x + R(-22, 22), R(10, 16), c.z + R(-22, 22)), new V3(-2, -28, -1), C(0xa8c0e0), R(.05, .09), .55, 0, .55);
+    if (Math.random() < dt * .2) { const a = R(0, 6.3), d = R(60, 140), top = new V3(c.x + Math.cos(a) * d, 70, c.z + Math.sin(a) * d); boltLine(top, top.clone().add(new V3(R(-8, 8), -R(45, 65), R(-8, 8))), .3, .5); flashAt(top.clone().setY(40), 0xdfe8ff, 3, .3, 200); sfxThunder(top, .35); }
+  } else if (WX === 'heat') { if (Math.random() < dt * 25) glow.emit(new V3(c.x + R(-20, 20), .3, c.z + R(-20, 20)), new V3(0, R(1, 2.5), 0), C(0xffb070), R(.08, .16), R(1.2, 2), -.3, .5); }
+  else if (WX === 'fog') { if (Math.random() < dt * 8) dust.emit(new V3(c.x + R(-18, 18), R(.3, 2.5), c.z + R(-18, 18)), new V3(R(-.4, .4), 0, R(-.4, .4)), C(0xc8ccd0), R(2.5, 4.5), R(2, 3.5), 0, .18, 1.5); }
+  else if (WX === 'gale') { if (Math.random() < dt * 30) dust.emit(new V3(c.x - 20, R(.3, 5), c.z + R(-20, 20)), new V3(R(14, 22), R(-.5, .5), R(-2, 2)), Math.random() < .4 ? COL.leaf || COL.dirt2 : COL.dirt2, R(.08, .2), R(1.2, 2), 0, .7); }
+  else if (WX === 'sun') { if (Math.random() < dt * 10) glow.emit(new V3(c.x + R(-18, 18), R(1, 6), c.z + R(-18, 18)), new V3(0, R(.2, .6), 0), C(0xfff2a8), R(.06, .12), R(1.5, 2.5), 0, .6); }
+}
+
+// Power-up orbs: same schedule on every device (seeded per round).
+const ORBS = [], ORB_T = {
+  aura: { n: '+40 Aura', col: 0xc98bff }, shield: { n: 'Shield', col: 0x7fd8ff }, speed: { n: 'Speed boost', col: 0x9dff7a }
+};
+let orbSeed = 1, orbNext = 0, orbIdx = 0;
+const orbGeo = new THREE.IcosahedronGeometry(.45, 1), orbRingGeo = new THREE.TorusGeometry(.75, .06, 8, 32);
+function spawnOrb(r) {
+  const ks = Object.keys(ORB_T), k = ks[Math.floor(r() * ks.length)], a = r() * Math.PI * 2, d = 4 + r() * 18;
+  const T = ORB_T[k], g = new THREE.Group();
+  const m = new THREE.Mesh(orbGeo, new THREE.MeshStandardMaterial({ color: T.col, emissive: T.col, emissiveIntensity: 1.6, roughness: .2, metalness: .1 }));
+  const ring = new THREE.Mesh(orbRingGeo, new THREE.MeshBasicMaterial({ color: T.col, transparent: true, opacity: .7 })); ring.rotation.x = Math.PI / 2;
+  g.add(m, ring); g.position.set(Math.cos(a) * d, 1, Math.sin(a) * d); scene.add(g);
+  ORBS.push({ k, g, m, ring, t: 16, id: orbIdx });
+  shock(g.position.clone().setY(.08), T.col, 2.5, .5);
+}
+function updateOrbs(dt) {
+  if (state === 'play' && !tut) {
+    while (roundClock >= orbNext) { const r = rng32(orbSeed + orbIdx * 7919); if (orbIdx > 0 && ORBS.length < 3) spawnOrb(r); orbIdx++; orbNext = 7 + (orbIdx - 1) * 11; }
+  }
+  for (let i = ORBS.length - 1; i >= 0; i--) {
+    const o = ORBS[i]; o.t -= dt;
+    o.g.position.y = 1 + Math.sin(GT.value * 3 + o.id) * .2; o.m.rotation.y += dt * 2; o.ring.rotation.z += dt; o.ring.scale.setScalar(1 + Math.sin(GT.value * 5) * .08);
+    if (Math.random() < dt * 6) glow.emit(o.g.position.clone().add(rv(.4, .4)), new V3(0, 1, 0), new THREE.Color(ORB_T[o.k].col), R(.1, .2), .7, 0, .8);
+    let taker = null;
+    if (state === 'play') for (const f of fighters) if (f.alive && f.pos.distanceTo(o.g.position.clone().setY(f.pos.y)) < 1.5 && Math.abs(f.pos.y - o.g.position.y) < 2.4) { taker = f; break; }
+    if (taker) {
+      if (taker.auth) {
+        if (o.k === 'aura') taker.aura = Math.min(100, taker.aura + 40);
+        else if (o.k === 'shield') { taker.armor = Math.max(taker.armor, 4); taker.armorA = { red: .45, vis: 'light' }; }
+        else taker.haste = 5;
+      }
+      popNum(taker.pos.clone().add(new V3(0, 2.6, 0)), ORB_T[o.k].n, '#' + new THREE.Color(ORB_T[o.k].col).getHexString());
+      burst(o.g.position.clone(), 'light', 16); shock(taker.pos.clone().setY(.08), ORB_T[o.k].col, 3, .4); sfxParry(taker.pos);
+    }
+    if (taker || o.t <= 0) { scene.remove(o.g); o.m.material.dispose(); o.ring.material.dispose(); ORBS.splice(i, 1); }
+  }
+}
+function clearOrbs() { ORBS.splice(0).forEach(o => { scene.remove(o.g); o.m.material.dispose(); o.ring.material.dispose(); }); }
+function clearArena() { clearOrbs(); zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -2529,7 +2671,7 @@ function startOffline() {
 }
 function startRound() {
   lastWin = -1;
-  clearArena(); roundClock = 0; spawnArena();
+  clearArena(); roundClock = 0; spawnArena(); rollRound();
   for (const f of fighters) f.reset(spawnFor(f), f.team ? Math.PI : 0);
   for (const L of locals) { L.yaw = L.f.team ? Math.PI : 0; L.pitch = .22; L.camPos.copy(L.f.pos).add(new V3(0, 4, L.f.team ? 8 : -8)); }
   state = 'count'; timer = 3;
@@ -2571,7 +2713,7 @@ function toMenu() {
   tut = null; $('tut').classList.add('hide'); $('top').classList.remove('hide');
   state = 'menu'; banner('');
   fighters.forEach(f => f.destroy()); fighters.length = 0; locals = []; $('views').innerHTML = '';
-  clearArena(); previewMap($('map').value);
+  clearArena(); previewMap($('map').value); resetAtmos();
   $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('help').classList.add('hide');
   if (document.pointerLockElement) document.exitPointerLock();
   showPanels();
@@ -3000,7 +3142,7 @@ function followG(g) {
     if (!g.ro.some(e => e && e.id === NET.me)) { if (state === 'menu') $('lobnote').textContent = 'A match is in progress. You will be in the next one.'; return; }
     NET.mid = g.mid; NET.rid = -1; NET.last = {}; setMap(typeof g.map === 'string' && MAPS[g.map] ? g.map : 'temple'); buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0, sk: typeof e.sk === 'string' ? e.sk.slice(0, 12) : 'team' })));
   }
-  if (g.rid !== NET.rid) { NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
+  if (g.rid !== NET.rid) { WXNET = typeof g.wx === 'string' ? g.wx : null; NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
   if ((g.ph === 'between' || g.ph === 'over') && (state === 'play' || state === 'count')) {
     score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : score; updatePips(); state = 'between'; lastWin = g.w === 0 || g.w === 1 ? g.w : -1;
     banner(roundText(g.w, g.ph === 'over'), `${score[0]} – ${score[1]}`);
@@ -3066,7 +3208,7 @@ function frame(now) {
       for (const f of fighters) f.step(dt);
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
@@ -3255,7 +3397,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { get WX() { return WX; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
