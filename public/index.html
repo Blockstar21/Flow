@@ -92,6 +92,7 @@ h2{font-size:20px;margin:18px 0 8px}
 .card:hover{transform:translateY(-3px)}
 .card[aria-pressed=true]{border-color:var(--el);box-shadow:0 0 0 2px var(--el),0 10px 30px #0006}
 .card h3{margin:0 0 6px;font-size:21px;color:var(--el);display:flex;align-items:center;gap:10px}
+.card.god{background:linear-gradient(160deg,#3a2f10cc,#141018ee);border-color:#e8c66a}
 .card h3 .hn{font-size:13px;color:#fffa;font-weight:500;margin-left:-4px}
 .card h3 span{width:24px;height:24px;border-radius:50%;background:var(--el);display:inline-block;box-shadow:0 0 14px var(--el)}
 .card ol{margin:0;padding-left:20px;font-size:14px;color:#f3e6d0}
@@ -293,12 +294,29 @@ const ELS = {
     { n: 'Water whip', d: 'Lash of water that grabs the first enemy in front of you and yanks them in', c: 22, k: 'whip', cd: 3.5, range: 17, dmg: 12, pull: 20 },
     { n: 'Ice wall', d: 'Wall of ice that blocks enemy attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.5, d2: 1, mat: 'ice' },
     { n: 'Wave slide', d: 'Surf forward on a wave that bowls over anyone in your way', c: 20, k: 'dash', cd: 3.5, pow: 36, up: 0, ram: { dmg: 9, kb: 14 } },
-    { n: 'Glacier', d: 'Freezing blast that locks every nearby enemy in ice', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', root: 2, vis: 'ice' }]}
+    { n: 'Glacier', d: 'Freezing blast that locks every nearby enemy in ice', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', root: 2, vis: 'ice' }]},
+  zeus: { name: 'Lightning', god: 1, type: 'lightning', css: '#ffe14a', col: 0xffd21a, ab: [
+    { n: 'Lightning bolt', d: 'Lightning-fast bolt that stuns for a split second', c: 9, k: 'proj', cd: .55, dmg: 9, spd: 90, r: .55, kb: 4, shape: 'bolt', fx: 'shock', life: .7, anim: 'overhead' },
+    { n: 'Chain lightning', d: 'Zaps the enemy you aim at, then jumps to two more nearby', c: 25, k: 'chain', cd: 3.5, range: 26, dmg: 11, jumps: 2, jr: 11, fx: 'shock' },
+    { n: 'Storm shield', d: 'Crackling shell: take less damage and shock anyone close', c: 25, k: 'armor', cd: 10, dur: 4, red: .4, vis: 'storm', aura: 10, rad: 3.4 },
+    { n: 'Thunder step', d: 'Teleport forward in a flash and shock enemies where you land', c: 22, k: 'blink', cd: 4, dist: 12, dmg: 9, rad: 3.6, fx: 'shock' },
+    { n: 'Wrath of Zeus', d: 'Lightning rains down on every enemy for three seconds', ult: 1, k: 'storm', cd: 1, dmg: 12, rad: 3.2, strikes: 9, dur: 3, fx: 'shock' }]},
+  poseidon: { name: 'Sea', god: 1, type: 'water', css: '#22d3b0', col: 0x15b89a, ab: [
+    { n: 'Trident', d: 'Thrown trident that pierces through every enemy in a line', c: 10, k: 'proj', cd: .75, dmg: 10, spd: 50, r: .6, kb: 7, shape: 'trident', pierce: true, tick: 99, life: 1.1, anim: 'throw' },
+    { n: 'Dolphin strike', d: 'Three dolphins leap out of the ground and crash into enemies', c: 28, k: 'dolphins', cd: 5, count: 3, dmg: 10, kb: 12 },
+    { n: 'Tidal wall', d: 'Wall of seawater that blocks enemy attacks', c: 25, k: 'wall', cd: 7, life: 6, w: 7, h: 3.6, d2: 1, mat: 'sea' },
+    { n: 'Riptide', d: 'Ride a rushing current that bowls over anyone in your way', c: 20, k: 'dash', cd: 3.5, pow: 40, up: 0, ram: { dmg: 10, kb: 18 } },
+    { n: 'Tsunami', d: 'A giant wave rolls forward and washes everyone away', ult: 1, k: 'proj', cd: 1, shape: 'tsunami', dmg: 24, spd: 20, r: 6, kb: 24, pierce: true, tick: 99, life: 2.6, ground: 1 }]}
 };
 // Type chart: each element is strong against the next one in this loop.
 const BEATS = { water: 'fire', fire: 'air', air: 'earth', earth: 'water' };
 const LOSES = { fire: 'water', air: 'fire', earth: 'air', water: 'earth' };
-const typeMult = (atk, def) => BEATS[atk] === def ? 1.5 : BEATS[def] === atk ? .7 : 1;
+const tp = el => (ELS[el] && ELS[el].type) || el;
+const STRONG = { water: ['fire'], fire: ['air'], air: ['earth'], earth: ['water', 'lightning'], lightning: ['water', 'air'] };
+const TNAME = { water: 'Water', fire: 'Fire', air: 'Air', earth: 'Earth', lightning: 'Lightning' };
+const typeMult = (atk, def) => (STRONG[tp(atk)] || []).includes(tp(def)) ? 1.5 : (STRONG[tp(def)] || []).includes(tp(atk)) ? .7 : 1;
+const strongVs = el => (STRONG[tp(el)] || []).map(t => TNAME[t]).join(' & ');
+const weakVs = el => Object.keys(STRONG).filter(t => STRONG[t].includes(tp(el))).map(t => TNAME[t]).join(' & ');
 const ELK = Object.keys(ELS);
 const DODGE_COST = 8; // under half of the cheapest movement ability (20)
 const COMBO = {
@@ -309,7 +327,11 @@ const COMBO = {
   air:   [{ n: 'Cloud tower', d: 'Lifts you up on a spinning cloud pillar', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'air' },
           { n: 'Sky blade', d: 'A huge slicing wave that passes through enemies', k: 'proj', ac: 25, cd: 1, shape: 'air', big: 3, dmg: 16, spd: 40, r: 1.8, kb: 18, pierce: 1, tick: 99, life: 1.4 }],
   water: [{ n: 'Ice tower', d: 'Freezes a crystal pillar under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'water' },
-          { n: 'Glacier lance', d: 'A giant ice spear that freezes enemies in place', k: 'proj', ac: 25, cd: 1, shape: 'ice', big: 3, dmg: 20, spd: 44, r: 1.1, kb: 10, fx: 'freeze', root: 1.5, life: 1.6 }]
+          { n: 'Glacier lance', d: 'A giant ice spear that freezes enemies in place', k: 'proj', ac: 25, cd: 1, shape: 'ice', big: 3, dmg: 20, spd: 44, r: 1.1, kb: 10, fx: 'freeze', root: 1.5, life: 1.6 }],
+  zeus: [{ n: 'Storm tower', d: 'Raises a thundercloud pillar under you', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'zeus' },
+         { n: 'Thunderbolt', d: 'A massive bolt that explodes and stuns everyone near it', k: 'proj', ac: 25, cd: 1, shape: 'bolt', big: 2.5, dmg: 22, spd: 80, r: 1.2, kb: 12, splash: 4.5, fx: 'shock', life: 1 }],
+  poseidon: [{ n: 'Coral tower', d: 'Raises a coral pillar of the deep under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'poseidon' },
+         { n: 'Leviathan', d: 'A giant sea beast that leaps out and crushes enemies', k: 'proj', ac: 25, cd: 1, shape: 'dolphin', big: 2.6, dmg: 22, spd: 30, r: 1.6, kb: 20, splash: 4.5, grav: 6, life: 2.2 }]
 };
 const SKINS = [
   { id: 'team', n: 'Team colors', need: 0 },
@@ -338,12 +360,14 @@ const ESC = {
   fire: { n: 'Flame rocket', d: 'Rocket up and forward, leaving a burning trail', k: 'escape', c: 10, cd: 6, mode: 'fire' },
   water: { n: 'Puddle dive', d: 'Dive into a puddle, slide fast underwater, then pop up and splash enemies', k: 'escape', c: 10, cd: 6, mode: 'water', dmg: 6, rad: 3 }
 };
+ESC.zeus = { n: 'Sky flash', d: 'Flash through the air in a bolt of lightning, then glide down', k: 'escape', c: 10, cd: 6, mode: 'zeus' };
+ESC.poseidon = { n: 'Geyser dive', d: 'Dive into the sea floor, race underwater, then erupt in a geyser that launches you and splashes enemies', k: 'escape', c: 10, cd: 6, mode: 'water', dmg: 8, rad: 3.5, geyser: 1 };
 const escOf = el => ESC[el] || ESC[ELS[el].type === 'lightning' ? 'air' : ELS[el].type] || ESC.air;
 const POUND = { n: 'Ground pound', d: 'Slam down from the air and knock nearby enemies away', k: 'pound', c: 10, cd: 1.2, dmg: 7, rad: 3.8, kb: 12 };
 function abil(el, i) { return i < 5 ? ELS[el].ab[i] : i < 7 ? COMBO[el][i - 5] : i < 9 ? heavyOf(el, i === 8) : i === 10 ? POUND : i === 11 ? TAUNT : escOf(el); }
-const ICON = { fire: '🔥', water: '💧', air: '🌪️', earth: '🪨' };
-const HERO = { earth: 'Terra', fire: 'Blaze', air: 'Zephyr', water: 'Marina' };
-const ENAMES = { fire: ['Ember', 'Cinder', 'Scorch', 'Ash', 'Pyra', 'Flare', 'Sol'], water: ['Brook', 'Tide', 'Rain', 'Coral', 'Frost', 'Misty', 'Delta'], air: ['Gale', 'Skye', 'Breeze', 'Aero', 'Wren', 'Nimbus', 'Gust'], earth: ['Flint', 'Boulder', 'Moss', 'Clay', 'Rocky', 'Granite', 'Basalt'] };
+const ICON = { fire: '🔥', water: '💧', air: '🌪️', earth: '🪨', zeus: '⚡', poseidon: '🔱' };
+const HERO = { earth: 'Terra', fire: 'Blaze', air: 'Zephyr', water: 'Marina', zeus: 'Zeus', poseidon: 'Poseidon' };
+const ENAMES = { fire: ['Ember', 'Cinder', 'Scorch', 'Ash', 'Pyra', 'Flare', 'Sol'], water: ['Brook', 'Tide', 'Rain', 'Coral', 'Frost', 'Misty', 'Delta'], air: ['Gale', 'Skye', 'Breeze', 'Aero', 'Wren', 'Nimbus', 'Gust'], earth: ['Flint', 'Boulder', 'Moss', 'Clay', 'Rocky', 'Granite', 'Basalt'], zeus: ['Zeus', 'Volt', 'Bolt', 'Storm', 'Thunder'], poseidon: ['Poseidon', 'Triton', 'Nereus', 'Kraken', 'Abyss'] };
 function botNamer() { const used = new Set(); return el => { const pool = ENAMES[el].filter(n => !used.has(n)); const n = pool.length ? pool[Math.floor(Math.random() * pool.length)] : HERO[el]; used.add(n); return n; }; }
 const DESC = { proj: 'Ranged shot', spread: 'Wide burst, close range', wall: 'Wall that blocks enemy attacks', armor: 'Take less damage for a few seconds', dash: 'Quick dash in the way you aim', leap: 'Huge jump forward', burrow: 'Hide underground, then burst out', quake: 'Shockwave all around you' };
 const SLOTNAME = ['Attack', 'Special', 'Defense', 'Move', 'Aura'];
@@ -935,7 +959,7 @@ function updateFx(dt, camPos) {
   ambientFx(dt, camPos || V0);
   if (!LIGHTS.length) return;
   const cands = [];
-  for (const p of projs) if (p.a.shape === 'fire' || p.a.shape === 'ice') cands.push({ p: p.pos, col: p.a.shape === 'fire' ? FIRELIGHT : ICELIGHT, I: p.a.shape === 'fire' ? 2.2 : 1.2, dist: 9 });
+  for (const p of projs) if (p.a.shape === 'bolt') cands.push({ p: p.pos, col: COL.bolt, I: 2, dist: 9 }); else if (p.a.shape === 'fire' || p.a.shape === 'ice') cands.push({ p: p.pos, col: p.a.shape === 'fire' ? FIRELIGHT : ICELIGHT, I: p.a.shape === 'fire' ? 2.2 : 1.2, dist: 9 });
   for (const f of fighters) if (f.streamT > 0) cands.push({ p: f.pos.clone().add(new V3(0, 1.4, 0)).addScaledVector(f.aim, 3), col: FIRELIGHT, I: 2.5, dist: 12 });
   for (const h of hazards) cands.push({ p: h.p.clone().setY(.6), col: FIRELIGHT, I: 1.2, dist: 5 });
   for (const f of flashes) cands.push({ p: f.p, col: f.col, I: f.I * (f.t / f.max), dist: f.dist });
@@ -987,12 +1011,14 @@ class PS {
 let FXK = MOBILE ? .65 : 1;
 const glow = new PS(2500, true), dust = new PS(2500, false);
 const C = h => new THREE.Color(h);
-const COL = { fire: C(0xff8a2a), fire2: C(0xffd27a), smoke: C(0x5a4a40), dirt: C(0x9c7a52), dirt2: C(0xc8a26a), air: C(0xffffff), ice: C(0xbfeaff), ice2: C(0x5cc8ff), stone: C(0x7a6656) };
+const COL = { bolt: C(0xfff3a0), bolt2: C(0xffd21a), sea: C(0x6fe8d0), foam: C(0xeafffa), fire: C(0xff8a2a), fire2: C(0xffd27a), smoke: C(0x5a4a40), dirt: C(0x9c7a52), dirt2: C(0xc8a26a), air: C(0xffffff), ice: C(0xbfeaff), ice2: C(0x5cc8ff), stone: C(0x7a6656) };
 const rv = (s, up = 0) => new V3(R(-s, s), R(-s, s) + up, R(-s, s));
 function burst(p, shape, n = 14) {
   for (let i = 0; i < n; i++) {
     if (shape === 'fire') { glow.emit(p, rv(6, 2), Math.random() < .5 ? COL.fire : COL.fire2, R(.4, .9), R(.3, .6), -2); if (i % 3 === 0) dust.emit(p, rv(2, 2), COL.smoke, R(.8, 1.4), R(.6, 1), -1, .5, 2); }
     else if (shape === 'rock' || shape === 'stone') { dust.emit(p, rv(7, 5), i % 2 ? COL.dirt : COL.stone, R(.25, .5), R(.5, 1), 22); dust.emit(p, rv(2, 1), COL.dirt2, R(1, 2), R(.6, 1.1), 0, .6, 2.5); }
+    else if (shape === 'bolt') { glow.emit(p, rv(9, 2), i % 2 ? COL.bolt : COL.bolt2, R(.15, .35), R(.15, .35), 6); }
+    else if (shape === 'sea' || shape === 'dolphin' || shape === 'trident' || shape === 'tsunami') { dust.emit(p, rv(5, 5), i % 2 ? COL.sea : COL.foam, R(.25, .5), R(.4, .8), 16); if (i % 2) dust.emit(p, rv(2, 1), COL.foam, R(.4, .7), R(.3, .5), 0, .4, 1); }
     else if (shape === 'ice') { glow.emit(p, rv(7, 2), COL.ice, R(.2, .4), R(.3, .6), 10); dust.emit(p, rv(4, 2), COL.ice2, R(.2, .35), R(.4, .8), 14); }
     else { dust.emit(p, rv(6, 1), COL.air, R(.4, 1), R(.3, .6), 0, .6, 3); }
   }
@@ -1154,11 +1180,12 @@ function pointBone(bone, child, dir) {
 }
 let BONE_W = 1;
 const shellMats = {
+  storm: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, .4), wireframe: true, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   stone: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, flatShading: true, transparent: true, opacity: .75, roughness: .9 }),
   fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
   ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .6, roughness: .05, metalness: .1, emissive: 0x1a4a66, flatShading: true })
 };
-const shellGeo = { stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 20, 14), ice: new THREE.IcosahedronGeometry(1.1, 0) };
+const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 2), stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 20, 14), ice: new THREE.IcosahedronGeometry(1.1, 0) };
 
 const shieldGeo = new THREE.CircleGeometry(.85, 28);
 const fighters = [];
@@ -1169,7 +1196,12 @@ class F {
     Object.assign(this, { id, team, el, name, kind, sk, E: ELS[el] });
     this.auth = kind !== 'puppet';
     this.wallN = new V3(); this.hv = new V3(); this.coyote = 0; this.jumpCut = false; this.pos = new V3(); this.prev = new V3(); this.v = new V3(); this.kb = new V3(); this.mv = new V3(); this.net = null; this.aim = new V3(0, 0, 1);
-    this.body = makeBody(TEAMCOL[team], this.E.col, sk); scene.add(this.body.g); gearUp(this);
+    this.body = makeBody(TEAMCOL[team], this.E.col, sk); scene.add(this.body.g);
+    if (this.E.god) {
+      this.body.g.scale.setScalar(1.14);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(.32, .035, 8, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(this.E.col).multiplyScalar(2.2), toneMapped: false }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 2.15; this.body.g.add(halo); this.halo = halo;
+    } gearUp(this);
     this.shells = {};
     for (const k in shellGeo) { const s = new THREE.Mesh(shellGeo[k], shellMats[k]); s.visible = false; scene.add(s); this.shells[k] = s; }
     this.shield = new THREE.Mesh(shieldGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(this.E.col).multiplyScalar(1.4), transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -1241,6 +1273,7 @@ class F {
     sfxHit(this.pos, dmg, tm);
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
     if (a && a.fx === 'burn') this.burn = 2.5;
+    if (a && a.fx === 'shock') { this.root = Math.max(this.root, .3); this.slow = Math.max(this.slow, .8); }
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
     if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff');
     if (this.hp <= 0) this.die(src);
@@ -1273,6 +1306,10 @@ class F {
       case 'spread': { const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
       case 'quake': quake(this, a); break;
       case 'tower': spawnTower(this, a); break;
+      case 'chain': chainZap(this, a, o, aim); break;
+      case 'blink': blink(this, a, flat, replay); break;
+      case 'storm': for (let j = 0; j < a.strikes; j++) strikes.push({ t: .15 + j * a.dur / a.strikes, o: this, a }); break;
+      case 'dolphins': { const side = new V3(flat.z, 0, -flat.x); for (let j = 0; j < a.count; j++) { const off = (j - (a.count - 1) / 2) * 2.2; const st = this.pos.clone().addScaledVector(flat, 2.5).addScaledVector(side, off).setY(.4); burst(st, 'sea', 10); spawnProj(this, { ...a, shape: 'dolphin', spd: 1, r: .9, grav: 22, life: 2 }, st, flat.clone().multiplyScalar(17).add(new V3(0, 11, 0)).addScaledVector(side, -off * .4), true); } break; }
       case 'lash': lash(this, a, flat); break;
       case 'escape': escape(this, a, flat, replay); break;
       case 'wall': spawnWall(this, a, flat, o); break;
@@ -1327,6 +1364,8 @@ class F {
     if (this.burn > 0) { this.burn -= dt; if (this.auth && state === 'play') { this.hp -= 5 * dt; if (this.hp <= 0) this.die(null); } if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, 1.2)), new V3(0, 2, 0), COL.fire, .4, .4); }
     if (this.diving && this.grounded && this.alive) { const da = this.diving; this.diving = false; this.burrow = .9; this.burrowA = { dur: .9, dmg: da.dmg || 6, rad: da.rad || 3, water: 1, geyser: da.geyser }; for (let k = 0; k < 24; k++) dust.emit(this.pos.clone().setY(.2), rv(5, 4), COL.ice, R(.3, .6), .6, 14); }
     if (this.grounded) this.glide = false;
+    if (this.E.god && this.alive && Math.random() < dt * 8) { const hp = this.pos.clone().add(new V3(R(-.5, .5), R(.8, 1.8), R(-.5, .5))); this.el === 'zeus' ? glow.emit(hp, rv(1.5), COL.bolt, R(.12, .25), .2) : dust.emit(hp, new V3(0, -1, 0), COL.sea, R(.1, .2), .5, 6, .8); }
+    if (this.halo) { this.halo.rotation.z += dt * 2; this.halo.position.y = 2.15 + Math.sin(GT.value * 2) * .04; }
     if (!this.alive) return;
     if (this.burrow > 0) {
       this.burrow -= dt;
@@ -1384,7 +1423,7 @@ class F {
       speedNow = Math.hypot(this.v.x, this.v.z);
     }
     if (this.dashT > 0) {
-      for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : COL.ice, R(.4, .8), .4, 0, .8);
+      for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : this.el === 'poseidon' ? COL.sea : COL.ice, R(.4, .8), .4, 0, .8);
       const da = this.dashA || {};
       if (da.trail === 'fire') { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = .05; hazards.push({ p: this.pos.clone().setY(0), team: this.team, o: this, life: 3, tick: 0 }); } }
       if (da.ram) { for (let i = 0; i < 6; i++) dust.emit(this.pos.clone().add(rv(1, .4)).setY(R(.2, 1.4)), rv(3, 3), i % 2 ? COL.ice : COL.ice2, R(.4, .8), .5, 6); for (const f of fighters) if (f.team !== this.team && f.alive && !this.rammed.has(f) && f.pos.distanceTo(this.pos) < 2) { this.rammed.add(f); const side = f.pos.clone().sub(this.pos).setY(0).normalize(); f.hurt(da.ram.dmg, side, da.ram.kb, this, da); } }
@@ -1404,11 +1443,13 @@ class F {
     for (const k in this.shells) {
       const s = this.shells[k], on = k === 'ice' ? this.root > 0 && this.burrow <= 0 : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       s.visible = on;
-      if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : .3); s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
+      if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : k === 'storm' ? 6 : .3); if (k === 'storm') s.rotation.x += dt * 4; s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
     }
     if (this.armor > 0 && this.armorA && this.armorA.aura) {
-      if (Math.random() < dt * 40) glow.emit(this.pos.clone().add(rv(1.4, 1)), new V3(0, 2.5, 0), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), .5);
-      for (const f of fighters) if (f.team !== this.team && f.alive && f.auth && state === 'play' && f.pos.distanceTo(this.pos) < this.armorA.rad) { f.hp -= this.armorA.aura * dt * typeMult(this.el, f.el); f.burn = Math.max(f.burn, .5); if (f.hp <= 0) f.die(this); }
+      const stm = this.armorA.vis === 'storm';
+      if (Math.random() < dt * 40) glow.emit(this.pos.clone().add(rv(1.4, 1)), stm ? rv(3) : new V3(0, 2.5, 0), stm ? COL.bolt : Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), stm ? .2 : .5);
+      if (stm && Math.random() < dt * 6) boltLine(this.pos.clone().add(new V3(0, 1, 0)), this.pos.clone().add(rv(2, 1)), .12);
+      for (const f of fighters) if (f.team !== this.team && f.alive && f.auth && state === 'play' && f.pos.distanceTo(this.pos) < this.armorA.rad) { f.hp -= this.armorA.aura * dt * typeMult(this.el, f.el); if (this.armorA.vis === 'storm') f.slow = Math.max(f.slow, .3); else f.burn = Math.max(f.burn, .5); if (f.hp <= 0) f.die(this); }
     }
   }
   animate(dt, speed) {
@@ -1478,7 +1519,15 @@ const pGeo = {
   spike: new THREE.ConeGeometry(.38, 1.7, 6).translate(0, .85, 0),
   gust: new THREE.TorusGeometry(1.6, .1, 6, 28, Math.PI * .8)
 };
+pGeo.bolt = new THREE.CylinderGeometry(.07, .07, 1.8, 6).rotateX(Math.PI / 2);
+pGeo.trident = (() => { const sh = new THREE.CylinderGeometry(.04, .04, 1.8, 6).rotateX(Math.PI / 2); const ps = [-1, 0, 1].map(i => new THREE.ConeGeometry(.05, .45, 5).rotateX(Math.PI / 2).translate(i * .14, 0, 1.05 + (i ? 0 : .08))); const bar = new THREE.BoxGeometry(.34, .05, .05).translate(0, 0, .85); return mergeGeos([sh, ...ps, bar]); })();
+pGeo.dolphin = (() => { const body = new THREE.SphereGeometry(.5, 14, 10).scale(.55, .5, 1.5); const snout = new THREE.ConeGeometry(.12, .45, 8).rotateX(Math.PI / 2).translate(0, -.05, .85); const dors = new THREE.ConeGeometry(.15, .45, 4).scale(.3, 1, 1).translate(0, .42, -.1).rotateX(-.4); const tail = new THREE.BoxGeometry(.75, .05, .25).translate(0, 0, -.82); const fl = new THREE.BoxGeometry(.9, .04, .2).translate(0, -.15, .2); return mergeGeos([body, snout, dors, tail, fl]); })();
+pGeo.tsunami = (() => { const g = new THREE.PlaneGeometry(14, 5, 28, 10); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i) + 2.5, t = y / 5; q.setXYZ(i, x, y, Math.sin(t * Math.PI * .9) * 1.6 + t * t * 1.4 - Math.pow(x / 7, 2) * 1.5); } g.computeVertexNormals(); return g; })();
 const pMat = {
+  bolt: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.2, 1.1), toneMapped: false }),
+  trident: new THREE.MeshStandardMaterial({ color: 0xe8c66a, metalness: .9, roughness: .25, emissive: 0x15b89a, emissiveIntensity: .3 }),
+  dolphin: new THREE.MeshStandardMaterial({ color: 0x35546e, roughness: .3, metalness: .05, envMapIntensity: .7 }),
+  tsunami: new THREE.MeshStandardMaterial({ color: 0x1a7f95, roughness: .08, metalness: .1, transparent: true, opacity: .82, side: THREE.DoubleSide, envMapIntensity: 1.8, emissive: 0x0a3a44, emissiveIntensity: .5 }),
   rock: new THREE.MeshStandardMaterial({ color: 0x8b6a4a, flatShading: true, roughness: .95 }),
   fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.7, .8), toneMapped: false }),
   air: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.45, 1.5), transparent: true, opacity: .8, side: THREE.DoubleSide, toneMapped: false }),
@@ -1526,6 +1575,7 @@ function updateHazards(dt) {
 }
 function updateSpikes(dt) { for (let i = spikes.length - 1; i >= 0; i--) { const s = spikes[i]; s.t += dt; const k = Math.min(1, s.t / .15) * Math.min(1, Math.max(0, s.life - s.t) / .3); s.m.position.y = -1.2 + k * 1.2; if (s.t >= s.life) { scene.remove(s.m); spikes.splice(i, 1); } } }
 const haloMat = {
+  bolt: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.2, 1.1, .5), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: .7 }),
   fire: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.8, .35, .12), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }),
   ice: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.4, .9, 1.4), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: .6 }),
   air: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.8, .85, .9), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: .35 })
@@ -1547,27 +1597,72 @@ function escape(o, a, flat, replay) {
   if (a.mode === 'air') { if (!replay) { o.vy = 14; o.glide = true; } for (let k = 0; k < 30; k++) { const ang = k / 30 * 6.283; dust.emit(p.clone().setY(p.y + .2), new V3(Math.cos(ang) * 9, -1, Math.sin(ang) * 9), COL.air, R(.5, .9), .45, 0, .7, 2); } shock(p.clone().setY(Math.max(.08, p.y)), 0xffffff, 3, .35); sfxImpact(p, 'air'); }
   else if (a.mode === 'earth') { spawnTower(o, { h: 3.4, life: 3.5, vis: 'earth' }); if (!replay) o.vy = Math.max(o.vy, 9); }
   else if (a.mode === 'fire') { if (!replay) { o.vy = 12.5; o.kb.addScaledVector(flat, 20); } o.dashT = .45; o.dashA = { trail: 'fire' }; burst(p.clone().setY(p.y + .5), 'fire', 24); flashAt(p, 0xff7a2a, 3, .3, 10); sfxImpact(p, 'fire'); }
+  else if (a.mode === 'zeus') { const from = p.clone().setY(p.y + 1); if (!replay) { o.pos.addScaledVector(flat, 9); o.pos.y += 3; const dd = Math.hypot(o.pos.x, o.pos.z); if (dd > ARENA - 1) { o.pos.x *= (ARENA - 1) / dd; o.pos.z *= (ARENA - 1) / dd; } o.vy = 6; o.glide = true; o.kb.set(0, 0, 0); o.dodgeT = .2; } const to = replay ? from.clone().addScaledVector(flat, 9).add(new V3(0, 3, 0)) : o.pos.clone().setY(o.pos.y + 1); boltLine(from, to, .25, .4); burst(to, 'bolt', 16); sfxThunder(to, .5); }
   else if (a.mode === 'water') { if (!replay) o.vy = Math.min(o.vy, -22); o.diving = a; burst(p.clone().setY(p.y + 1), 'ice', 10); }
 }
-const towers = [];
+const towers = [], strikes = [], boltLines = [];
+const boltMat = new THREE.LineBasicMaterial({ color: new THREE.Color(2.5, 2.3, 1.2), toneMapped: false, transparent: true });
+function boltLine(a, b, life = .18, jag = .9) {
+  const n = Math.max(4, Math.round(a.distanceTo(b) / 1.2)), pts = [];
+  for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); if (i > 0 && i < n) p.add(rv(jag)); pts.push(p); if (i % 2 === 0) glow.emit(p, rv(.5), COL.bolt, R(.25, .45), life * 1.5); }
+  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), boltMat.clone()); ln.frustumCulled = false; scene.add(ln); boltLines.push({ ln, t: life, max: life });
+  flashAt(b, 0xfff0a0, 3, life * 1.5, 12);
+}
+function zap(o, f, a) { f.hurt(a.dmg, f.pos.clone().sub(o.pos).setY(0).normalize(), 4, o, a); burst(f.pos.clone().setY(1), 'bolt', 10); }
+function chainZap(o, a, origin, aim) {
+  const dir = aim.clone().normalize(); let best = null, bt = a.range;
+  for (const f of fighters) { if (f.team === o.team || !f.alive || f.burrow > 0) continue; const v = f.pos.clone().add(new V3(0, 1, 0)).sub(origin), t = v.dot(dir); if (t < 0 || t > bt) continue; if (v.clone().addScaledVector(dir, -t).length() < 2.2) { best = f; bt = t; } }
+  if (!best) { boltLine(origin, origin.clone().addScaledVector(dir, 14), .15); return; }
+  let from = origin, cur = best; const hit = new Set();
+  for (let j = 0; j <= a.jumps && cur; j++) {
+    const to = cur.pos.clone().setY(cur.pos.y + 1); boltLine(from, to, .22); zap(o, cur, a); hit.add(cur); from = to;
+    let nx = null, nd = a.jr; for (const f of fighters) if (f.team !== o.team && f.alive && !hit.has(f) && f.pos.distanceTo(cur.pos) < nd) { nd = f.pos.distanceTo(cur.pos); nx = f; }
+    cur = nx;
+  }
+  sfxThunder(best.pos, .7);
+}
+function blink(o, a, flat, replay) {
+  const from = o.pos.clone().setY(o.pos.y + 1);
+  if (!replay) { o.pos.addScaledVector(flat, a.dist); const d = Math.hypot(o.pos.x, o.pos.z); if (d > ARENA - 1) { o.pos.x *= (ARENA - 1) / d; o.pos.z *= (ARENA - 1) / d; } o.kb.set(0, 0, 0); o.dodgeT = .2; }
+  const dest = replay ? o.pos.clone().addScaledVector(flat, a.dist) : o.pos.clone();
+  boltLine(from, dest.clone().setY(dest.y + 1), .25, .5); burst(from, 'bolt', 16); burst(dest.clone().setY(1), 'bolt', 22); shock(dest.clone().setY(.08), 0xffe14a, a.rad, .4);
+  for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(dest) < a.rad) zap(o, f, a);
+}
+function updateStrikes(dt) {
+  for (let i = boltLines.length - 1; i >= 0; i--) { const b = boltLines[i]; b.t -= dt; b.ln.material.opacity = Math.max(0, b.t / b.max); if (b.t <= 0) { scene.remove(b.ln); b.ln.geometry.dispose(); b.ln.material.dispose(); boltLines.splice(i, 1); } }
+  for (let i = strikes.length - 1; i >= 0; i--) {
+    const s = strikes[i]; s.t -= dt; if (s.t > 0) continue; strikes.splice(i, 1);
+    if (state !== 'play' || !s.o.alive) continue;
+    const foes = fighters.filter(f => f.team !== s.o.team && f.alive);
+    const tgt = foes.length ? foes[Math.floor(Math.random() * foes.length)] : null;
+    const p = tgt ? tgt.pos.clone().add(new V3(R(-1.2, 1.2), 0, R(-1.2, 1.2))).setY(0) : s.o.pos.clone().add(rv(8)).setY(0);
+    boltLine(p.clone().add(new V3(R(-3, 3), 40, R(-3, 3))), p, .3, 1.6); boltLine(p.clone().add(new V3(R(-3, 3), 30, R(-3, 3))), p, .2, 1.2);
+    burst(p.clone().setY(.4), 'bolt', 20); burst(p.clone().setY(.2), 'rock', 6); shock(p.clone().setY(.08), 0xffe14a, s.a.rad * 1.2, .45); shakeAt(p, .6, 16); flashAt(p.clone().setY(3), 0xfff4c0, 7, .35, 30);
+    for (const f of fighters) if (f.team !== s.o.team && f.alive && Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < s.a.rad) zap(s.o, f, s.a);
+    sfxThunder(p, 1);
+  }
+}
 const towerMat = {
   earth: new THREE.MeshStandardMaterial({ color: 0x7d6248, flatShading: true, roughness: .95 }),
   fire: new THREE.MeshStandardMaterial({ color: 0x1c1412, emissive: 0xff3a08, emissiveIntensity: .12, flatShading: true, roughness: .55, metalness: .2 }),
   water: new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x2a6a90, emissiveIntensity: .6, roughness: .04, metalness: .1, transparent: true, opacity: .82, flatShading: true, envMapIntensity: 1.6 }),
-  air: new THREE.MeshStandardMaterial({ color: 0xf4f6ff, roughness: 1, transparent: true, opacity: .55, depthWrite: false })
+  air: new THREE.MeshStandardMaterial({ color: 0xf4f6ff, roughness: 1, transparent: true, opacity: .55, depthWrite: false }),
+  zeus: new THREE.MeshStandardMaterial({ color: 0x4a4e5e, roughness: 1, transparent: true, opacity: .8, emissive: 0x2a2a10, depthWrite: false }),
+  poseidon: new THREE.MeshStandardMaterial({ color: 0xe06a5a, roughness: .7, flatShading: true, emissive: 0x15b89a, emissiveIntensity: .15 })
 };
 function spawnTower(o, a) {
   const vis = a.vis, r = 1.7, h = a.h;
-  const g = vis === 'water' ? new THREE.CylinderGeometry(r * .8, r * 1.1, h, 6, 4) : vis === 'air' ? new THREE.CylinderGeometry(r, r * .6, h, 20, 6, true) : new THREE.CylinderGeometry(r * .9, r * 1.25, h, 9, 6);
-  if (vis !== 'air') { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { if (Math.abs(q.getY(i)) < h / 2 - .01) { q.setX(i, q.getX(i) * R(.88, 1.12)); q.setZ(i, q.getZ(i) * R(.88, 1.12)); } } g.computeVertexNormals(); }
+  const g = vis === 'zeus' ? new THREE.CylinderGeometry(r, r * .6, h, 20, 6, true) : vis === 'water' ? new THREE.CylinderGeometry(r * .8, r * 1.1, h, 6, 4) : vis === 'air' ? new THREE.CylinderGeometry(r, r * .6, h, 20, 6, true) : new THREE.CylinderGeometry(r * .9, r * 1.25, h, 9, 6);
+  if (vis !== 'air' && vis !== 'zeus') { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { if (Math.abs(q.getY(i)) < h / 2 - .01) { q.setX(i, q.getX(i) * R(.88, 1.12)); q.setZ(i, q.getZ(i) * R(.88, 1.12)); } } g.computeVertexNormals(); }
   g.translate(0, h / 2, 0);
-  const m = new THREE.Mesh(g, towerMat[vis]); m.castShadow = vis !== 'air'; m.receiveShadow = true;
-  if (vis === 'air') { const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.3, r * 1.1, .5, 20), towerMat.air); top.position.y = h - .25; m.add(top); }
+  const m = new THREE.Mesh(g, towerMat[vis]); m.castShadow = vis !== 'air' && vis !== 'zeus'; m.receiveShadow = true;
+  if (vis === 'air' || vis === 'zeus') { const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.3, r * 1.1, .5, 20), towerMat.air); top.position.y = h - .25; m.add(top); }
+  if (vis === 'zeus' || vis === 'poseidon') m.children.forEach(c => c.material = towerMat[vis]);
   const p = o.pos.clone().setY(0);
   m.position.copy(p).setY(-h); scene.add(m);
   towers.push({ m, p, r, h, t: 0, life: a.life, vis, team: o.team, top: 0 });
-  shock(p.clone().setY(.08), IMPACT[vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis === 'fire' ? 'fire' : 'air'], 4, .5); shakeAt(p, .6, 12);
-  for (let i = 0; i < 24; i++) burst(p.clone().add(new V3(R(-r, r), .3, R(-r, r))), vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis, 1);
+  shock(p.clone().setY(.08), IMPACT[vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis === 'fire' ? 'fire' : vis === 'zeus' ? 'bolt' : vis === 'poseidon' ? 'sea' : 'air'], 4, .5); shakeAt(p, .6, 12);
+  for (let i = 0; i < 24; i++) burst(p.clone().add(new V3(R(-r, r), .3, R(-r, r))), vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis === 'zeus' ? 'bolt' : vis === 'poseidon' ? 'sea' : vis, 1);
 }
 function wallFloor(f) { let fl = 0; for (const w of walls) { if (w.h <= 0 || w.mat === 'air' || f.pos.y < w.h - .6) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = f.pos.x - w.p.x, dz = f.pos.z - w.p.z; if (Math.abs(dx * c - dz * s) < w.w / 2 + .15 && Math.abs(dx * s + dz * c) < w.d / 2 + .15) fl = Math.max(fl, w.h); } return fl; }
 function towerFloor(f) { let fl = 0; for (const t of towers) if (Math.hypot(f.pos.x - t.p.x, f.pos.z - t.p.z) < t.r + .2 && f.pos.y >= t.top - 1.2) fl = Math.max(fl, t.top); return fl; }
@@ -1577,12 +1672,15 @@ function updateTowers(dt) {
     const t = towers[i]; t.t += dt; t.life -= dt;
     const k = Math.min(1, t.t / .45) * Math.min(1, Math.max(0, t.life) / .5);
     t.top = t.h * k; t.m.position.y = t.top - t.h;
-    if (t.vis === 'air') t.m.rotation.y += dt * 4;
+    if (t.vis === 'air' || t.vis === 'zeus') t.m.rotation.y += dt * 4;
+    if (t.vis === 'zeus' && Math.random() < dt * 3) boltLine(new V3(t.p.x + R(-1, 1), t.top, t.p.z + R(-1, 1)), new V3(t.p.x + R(-2, 2), R(0, t.top * .6), t.p.z + R(-2, 2)), .15);
     if (Math.random() < dt * 12) {
       const a = R(0, 6.28), q = new V3(t.p.x + Math.cos(a) * t.r, R(0, t.top), t.p.z + Math.sin(a) * t.r);
       if (t.vis === 'fire') glow.emit(q, new V3(0, R(1, 3), 0), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), R(.4, .7));
       else if (t.vis === 'air') dust.emit(q, new V3(-Math.sin(a) * 5, 1, Math.cos(a) * 5), COL.air, R(.4, .8), .6, 0, .6, 2);
       else if (t.vis === 'water') glow.emit(q, rv(.3), COL.ice, R(.15, .3), .6, 2);
+      else if (t.vis === 'zeus') glow.emit(q, rv(2), COL.bolt, R(.15, .3), .2);
+      else if (t.vis === 'poseidon') dust.emit(q, new V3(0, -1, 0), COL.sea, R(.15, .3), .6, 6);
       else dust.emit(q, rv(.4), COL.dirt, R(.2, .4), .6, 8);
     }
     if (t.life <= 0) { scene.remove(t.m); t.m.geometry.dispose(); towers.splice(i, 1); }
@@ -1622,14 +1720,14 @@ function handFx(f, hp) {
   else if (s === 'bolt') glow.emit(hp.clone().add(rv(.12)), rv(1.5), SPARK, R(.06, .12), .1, 0, 1);
   else dust.emit(hp.clone().add(rv(.1)), rv(.8), COL.air, R(.1, .2), .25, 0, .5, 1);
 }
-function spawnProj(o, a, pos, dir) {
+function spawnProj(o, a, pos, dir, rawVel) {
   const m = new THREE.Mesh(pGeo[a.shape], pMat[a.shape]);
   if (haloMat[a.shape] && a.k !== 'spread') { const h = new THREE.Sprite(haloMat[a.shape]); h.scale.setScalar(.01); h.userData.s = (a.shape === 'fire' ? 2.4 : 1.5) * (a.big ? 1.3 : 1) / (a.big || 1); m.add(h); }
   if (a.shape === 'tornado') { const t2 = new THREE.Mesh(pGeo.tornado, tornInner); t2.scale.set(.6, 1.05, .6); t2.rotation.y = 1.3; m.add(t2); }
-  m.castShadow = a.shape === 'rock' || a.shape === 'ice';
+  m.castShadow = a.shape === 'rock' || a.shape === 'ice' || a.shape === 'dolphin' || a.shape === 'trident';
   if (a.shape === 'spikeline') m.visible = false;
   if (a.big) { m.scale.setScalar(a.big); m.userData.big = a.big; }
-  const p = { o, a, pos: pos.clone(), vel: dir.clone().normalize().multiplyScalar(a.spd), life: a.life || 2.2, m, hit: new Map(), t: 0 };
+  const p = { o, a, pos: pos.clone(), vel: rawVel ? dir.clone() : dir.clone().normalize().multiplyScalar(a.spd), life: a.life || 2.2, m, hit: new Map(), t: 0 };
   if (a.shape === 'tornado' || a.ground) { p.pos.y = 0; p.vel.y = 0; p.vel.setLength(a.spd); }
   if (a.shape === 'tsunami') m.rotation.y = Math.atan2(p.vel.x, p.vel.z);
   if (a.shape === 'rock') p.vel.y += 2;
@@ -1637,6 +1735,7 @@ function spawnProj(o, a, pos, dir) {
   m.position.copy(p.pos); scene.add(m); projs.push(p);
 }
 const wallMat = {
+  sea: new THREE.MeshStandardMaterial({ color: 0x1a8fa0, transparent: true, opacity: .7, roughness: .05, metalness: .1, emissive: 0x0a4a50, emissiveIntensity: .6, envMapIntensity: 1.8 }),
   stone: new THREE.MeshStandardMaterial({ color: 0x7a5a3e, flatShading: true, roughness: .95 }),
   ice: new THREE.MeshStandardMaterial({ color: 0xa8e4ff, transparent: true, opacity: .7, roughness: .05, metalness: .1, emissive: 0x1a4a66 }),
   air: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })
@@ -1652,6 +1751,7 @@ function spawnWall(o, a, flat, origin) {
   m.position.copy(p).setY(-a.h); m.rotation.y = yaw; scene.add(m);
   walls.push({ m, p, yaw, w: a.w, h: a.h, d: a.d2, team: o.team, o, life: a.life, t: 0, mat: a.mat, reflect: !!a.reflect });
   for (let i = 0; i < 16; i++) burst(p.clone().add(new V3(Math.cos(yaw) * R(-a.w / 2, a.w / 2), .3, -Math.sin(yaw) * R(-a.w / 2, a.w / 2))), a.mat === 'stone' ? 'rock' : a.mat, 2);
+  if (a.mat === 'sea') { const q = m.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) > a.h - .01) q.setY(i, q.getY(i) + Math.sin(q.getX(i) * 2) * .25); q.needsUpdate = true; }
 }
 // ---------- Arena obstacles: permanent ruins + walls that rise and sink on a timer (same schedule on every device) ----------
 const ARENA_PERM = [[-15, 0, 0, 6, 3.4], [15, 0, 0, 6, 3.4], [-31, 15, .6, 5, 3], [31, -15, .6, 5, 3]];
@@ -1686,7 +1786,7 @@ function inWall(w, p, r) {
   const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = p.x - w.p.x, dz = p.z - w.p.z;
   return Math.abs(dx * c - dz * s) < w.w / 2 + r && Math.abs(dx * s + dz * c) < w.d / 2 + r;
 }
-const IMPACT = { spikeline: 0xc8a26a, gust: 0xffffff, fire: 0xff7a2a, ice: 0x7ad0ff, rock: 0xc8a26a, air: 0xffffff, tornado: 0xe8dcc8 };
+const IMPACT = { bolt: 0xffe14a, trident: 0x6fe8d0, dolphin: 0x6fe8d0, tsunami: 0x9ff0ff, sea: 0x6fe8d0, spikeline: 0xc8a26a, gust: 0xffffff, fire: 0xff7a2a, ice: 0x7ad0ff, rock: 0xc8a26a, air: 0xffffff, tornado: 0xe8dcc8 };
 const TRAIL = { fire: C(0xffa040), ice: C(0x9fe0ff), rock: C(0xb08a60), air: C(0xffffff), gust: C(0xffffff) };
 // Physical debris chunks (pooled) and ground decals (scorch marks, puddles, frost)
 const DEBRIS = [], DECALS = [], debGeo = new THREE.DodecahedronGeometry(.16, 0), decGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
@@ -1717,12 +1817,13 @@ function updateDebris(dt) {
   for (let i = DECALS.length - 1; i >= 0; i--) { const e = DECALS[i]; e.t -= dt; e.m.material.opacity = e.op * Math.min(1, e.t / (e.max * .4)); if (e.t <= 0) { scene.remove(e.m); e.m.material.dispose(); DECALS.splice(i, 1); } }
 }
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
-  if (sh === 'fire' || sh === 'ice') flashAt(p.pos, IMPACT[sh], sh === 'fire' ? 4 : 2.5, .3, 10);
+  if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
+  if (sh === 'dolphin') shakeAt(p.pos, .3, 9);
   if (p.pos.y < 2.5 && sh !== 'air') shock(p.pos.clone().setY(.08), IMPACT[sh], sh === 'rock' ? 3.2 : 2.2, .35);
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
   impactFx(p.pos, sh, p.a.big || 1);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
+function clearArena() { DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -1740,6 +1841,10 @@ function updateProjs(dt) {
     else if (sh === 'gust') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); for (let k = 0; k < 2; k++) dust.emit(p.pos.clone().add(new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-1.6, 1.6))), rv(.5), COL.air, R(.4, .8), .3, 0, .4, 2); }
     else if (sh === 'air') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); dust.emit(p.pos, rv(.3), COL.air, .5, .25, 0, .35, 2); }
     else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .6) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
+    else if (sh === 'bolt') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); for (let k = 0; k < 2; k++) glow.emit(p.pos.clone().add(rv(.15)), rv(1.5), k ? COL.bolt : COL.bolt2, R(.2, .4) * (a.big || 1), R(.08, .18)); }
+    else if (sh === 'trident') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .5) dust.emit(p.pos, rv(.3), COL.sea, .25, .3, 4); }
+    else if (sh === 'dolphin') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .7) dust.emit(p.pos, rv(.4), Math.random() < .5 ? COL.sea : COL.foam, R(.2, .4), .4, 10); }
+    else if (sh === 'tsunami') { p.pos.y = 0; p.m.position.y = 0; const k = Math.min(1, p.t * 3) * Math.min(1, p.life * 2); p.m.scale.set(1, k, 1); for (let j = 0; j < 4; j++) { const side = new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-6, 6)); dust.emit(p.pos.clone().add(side).setY(R(3, 4.5) * k), rv(2, 2), Math.random() < .6 ? COL.foam : COL.sea, R(.4, .9), .6, 8, .8); } }
     else if (sh === 'tornado') {
       p.pos.y = 0; p.m.position.y = 0; p.m.rotation.y += dt * 12;
       p.m.scale.setScalar(Math.min(1, p.t * 3) * Math.min(1, p.life * 2 + .2));
@@ -1788,6 +1893,7 @@ function updateProjs(dt) {
     w.t += dt; w.life -= dt;
     const rise = Math.min(1, w.t / .25), sink = Math.min(1, Math.max(0, w.life) / .4);
     w.m.position.y = -w.h * (1 - Math.min(rise, sink));
+    if (w.mat === 'sea' && Math.random() < .6) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), w.h * Math.min(1, w.t / .25), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), rv(1, 2), COL.foam, R(.2, .4), .5, 8);
     if (w.mat === 'air') { w.m.material.opacity = .12 + Math.sin(w.t * 12) * .05; if (Math.random() < .5) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
     if (w.life <= 0) { scene.remove(w.m); w.m.geometry.dispose(); walls.splice(i, 1); }
   }
@@ -1851,8 +1957,20 @@ function gravel(out, t, dur, peak = .5) { nz(out, t, dur, { type: 'lowpass', f0:
 function whoosh(out, t, dur, f0, f1, peak = .5, q = 1.2) { nz(out, t, dur, { type: 'bandpass', f0, f1, q, a: dur * .35, peak }); }
 function sfx(a, f) {
   if (!AU) return;
-  const t = AU.c.currentTime + .005, el = f && f.el, pos = f && f.pos ? f.pos.clone().setY(1.2) : null;
+  let el = f && f.el; const t = AU.c.currentTime + .005, pos = f && f.pos ? f.pos.clone().setY(1.2) : null;
   const big = !!a.ult, o = bus(pos, big ? 1.1 : .75, big ? .45 : .22);
+  if (el === 'zeus') {
+    if (a.k === 'armor') { crackle(o, t, .8, 30, .5); nz(o, t, .8, { type: 'bandpass', f0: 3000, f1: 2000, q: 3, a: .05, peak: .3 }); return; }
+    if (a.k === 'storm') { nz(o, t, 3, { type: 'lowpass', f0: 300, f1: 120, a: .4, peak: .9, brown: true }); return; }
+    if (a.k === 'chain') return;
+    nz(o, t, .12, { type: 'highpass', f0: 2500, f1: 5000, a: .001, peak: .9 }); crackle(o, t, .2, 10, .5); if (a.k === 'blink' || a.big) sfxThunder(pos, .6); return;
+  }
+  if (el === 'poseidon') {
+    if (a.k === 'dolphins') { for (let j = 0; j < 3; j++) { nz(o, t + j * .08, .5, { type: 'lowpass', f0: 3000, f1: 500, q: .4, peak: .8 }); } tone(o, t + .1, .25, { type: 'sine', f0: 2200, f1: 3200, peak: .1 }); tone(o, t + .25, .2, { type: 'sine', f0: 2600, f1: 3600, peak: .08 }); return; }
+    if (a.shape === 'tsunami') { nz(o, t, 2.6, { type: 'lowpass', f0: 400, f1: 1200, a: .6, peak: 1.2, brown: true }); nz(o, t, 2.6, { type: 'bandpass', f0: 1500, f1: 3000, q: .5, a: .8, peak: .5 }); return; }
+    if (a.shape === 'trident') { whoosh(o, t, .35, 400, 1800, .5, 1.4); chimes(o, t, 2, .1, 1200); return; }
+    el = 'water';
+  }
   switch (el) {
     case 'fire':
       if (a.k === 'stream') { nz(o, t, a.dur || 1.5, { type: 'bandpass', f0: 700, f1: 500, q: .5, a: .08, peak: .9 }); nz(o, t, a.dur || 1.5, { type: 'lowpass', f0: 300, f1: 200, a: .1, peak: .8, brown: true }); crackle(o, t, a.dur || 1.5, 40, .35); break; }
@@ -1881,9 +1999,16 @@ function sfx(a, f) {
     default: whoosh(o, t, .3, 600, 2000, .4);
   }
 }
+function sfxThunder(p, big = 1) {
+  if (!AU) return; const t = AU.c.currentTime + .005, o = bus(p, .9 * big, .5);
+  nz(o, t, .09, { type: 'highpass', f0: 1800, f1: 4000, a: .001, peak: 1.2 }); crackle(o, t, .15, 12, .7);
+  nz(o, t + .02, 1.6 * big, { type: 'lowpass', f0: 500, f1: 60, a: .03, peak: 1.2 * big, brown: true }); thud(o, t, .8 * big, 45, 1);
+}
 function sfxImpact(p, sh) {
   if (!AU) return;
   const t = AU.c.currentTime + .005, o = bus(p, .8, .3);
+  if (sh === 'bolt') { sfxThunder(p, .5); return; }
+  if (sh === 'dolphin' || sh === 'trident' || sh === 'tsunami') { nz(o, t, .5, { type: 'lowpass', f0: 3500, f1: 400, q: .4, peak: .9 }); for (let i = 0; i < 8; i++) tone(o, t + R(0, .3), .05, { f0: R(300, 800), f1: R(900, 1600), peak: .12 }); if (sh === 'trident') chimes(o, t, 3, .15, 1500); return; }
   if (sh === 'fire') { thud(o, t, .7, 60, .4); nz(o, t, .5, { type: 'lowpass', f0: 2500, f1: 200, peak: .7 }); crackle(o, t, .4, 10, .35); }
   else if (sh === 'rock') { thud(o, t, 1, 55, .4); gravel(o, t, .45, .6); }
   else if (sh === 'ice') { chimes(o, t, 7, .2, 2400); nz(o, t, .25, { type: 'highpass', f0: 3000, f1: 1500, peak: .5 }); }
@@ -1927,7 +2052,7 @@ class Local {
     const E = f.E, pad = src !== 'kbm' && !src.kbm;
     const el = document.createElement('div'); el.className = 'phud';
     el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div>`;
-    el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + E.name;
+    el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + HERO[f.el];
     $('views').append(el);
     this.el = el; this.call = el.querySelector('.call'); this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
   }
@@ -1966,7 +2091,7 @@ function buildViews(specs) {
       if (f === L.f) continue;
       const t = document.createElement('div'); t.innerHTML = '<em class="eb"></em><span></span><i><b></b></i>'; t.style.setProperty('--c', TEAMCSS[f.team]); t.children[1].textContent = f.name;
       const eb = t.firstChild, foe = f.team !== L.f.team; eb.textContent = ICON[f.el]; eb.style.setProperty('--el', ELS[f.el].css);
-      if (foe && BEATS[L.f.el] === f.el) { eb.classList.add('strong'); eb.dataset.h = 'Strong'; } else if (foe && LOSES[L.f.el] === f.el) { eb.classList.add('weak'); eb.dataset.h = 'Weak'; }
+      if (foe && typeMult(L.f.el, f.el) > 1) { eb.classList.add('strong'); eb.dataset.h = 'Strong'; } else if (foe && typeMult(L.f.el, f.el) < 1) { eb.classList.add('weak'); eb.dataset.h = 'Weak'; }
       eb.title = ELS[f.el].name;
       L.el.querySelector('.tagz').append(t); f.tags[i] = t;
     }
@@ -2065,7 +2190,7 @@ function tutTick(dt) {
 function startTutorial() {
   setMap('temple');
   score = [0, 0];
-  const dummyEl = Object.keys(BEATS).find(k => BEATS[sel[0]] === k);
+  const dummyEl = ['water', 'fire', 'air', 'earth'].find(k => typeMult(sel[0], k) > 1) || 'earth';
   buildFromRoster([{ id: 'p1', n: 'You', el: sel[0], t: 0 }, { id: 'dummy', n: 'Training dummy', el: dummyEl, t: 1, b: 1 }]);
   const d = fighters[1]; d.dummy = true;
   startRound();
@@ -2320,7 +2445,7 @@ function brain(f, dt) {
   if (f.think <= 0) {
     f.think = diff === 0 ? R(.7, 1.3) : R(.35, .9);
     let best = null, bd = 1e9;
-    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' && diff === 2 ? -3 : 0) - (BEATS[f.el] === o.el ? 5 : 0); if (d < bd) { bd = d; best = o; } }
+    for (const o of fighters) if (o.team !== f.team && o.alive) { const d = o.pos.distanceTo(f.pos) + (o.kind !== 'bot' && diff === 2 ? -3 : 0) - (typeMult(f.el, o.el) > 1 ? 5 : 0); if (d < bd) { bd = d; best = o; } }
     f.target = best;
     if (Math.random() < .35) f.strafe *= -1;
     f.want = f.el === 'fire' ? R(7, 13) : R(11, 19);
@@ -2616,7 +2741,7 @@ function frame(now) {
       for (const f of fighters) f.step(dt);
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateDebris(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
@@ -2669,7 +2794,7 @@ function menuPad() {
 }
 function badge(i, c) { const k = inputKind(); const t = k === 'touch' ? SLOTNAME[i] : keyFor(i, k); return `<span class="keyb"${c ? ` style="--el:${c}"` : ''}>${t}</span>`; }
 addEventListener('gamepadconnected', () => { if (state === 'menu') renderCards(); });
-function renderMatch() { const order = ['water', 'fire', 'air', 'earth', 'water']; $('match').innerHTML = 'Matchups: ' + order.map(k => `<span class="e" style="--el:${ELS[k].css}">${ELS[k].name}</span>`).join(' beats '); }
+function renderMatch() { const order = ['water', 'fire', 'air', 'earth', 'water']; const sp = (k, t) => `<span class="e" style="--el:${ELS[k].css}">${t || ELS[k].name}</span>`; $('match').innerHTML = 'Matchups: ' + order.map(k => sp(k)).join(' beats ') + ` · ${sp('zeus')} beats ${sp('water')} &amp; ${sp('air')} · ${sp('earth')} beats ${sp('zeus')}`; }
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
 $('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
 function renderSkins() {
@@ -2696,7 +2821,7 @@ $('lbClose').onclick = () => $('lb').classList.add('hide');
 function renderCards() {
   renderMatch();
   ['cards1', 'cards2'].forEach((id, w) => {
-    $(id).innerHTML = ELK.map(k => { const e = ELS[k]; return `<button class="card" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${ELS[BEATS[k]].name} · Weak vs ${ELS[LOSES[k]].name}</p></button>`; }).join('');
+    $(id).innerHTML = ['zeus', 'poseidon', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
   });
 }
 ['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (NET.on) lobbyPresence(); }));
@@ -2759,7 +2884,7 @@ function helpHTML(el) {
   const wallR = [jump[0] + ' at a wall', 'Wall jump', 'Jump again while touching a wall, pillar or the arena edge to kick off it (twice in the air)'];
   const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, dodge].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
-  return `<h3 style="color:${E.css}">${E.name} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${E.name} hits ${ELS[BEATS[el]].name} 50% harder and does less to ${ELS[LOSES[el]].name}.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
+  return `<h3 style="color:${E.css}">${HERO[el]} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${HERO[el]} hits ${strongVs(el)} 50% harder and is weak to ${weakVs(el)}.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
 function showHelp(on) {
   const L = locals[0]; if (!L) return;
