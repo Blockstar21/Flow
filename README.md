@@ -1,4 +1,4 @@
-# Flow
+# Aura Flow
 
 A 2v2 elemental arena game in the browser. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends using a room code.
 

@@ -1,6 +1,6 @@
 {
-  "name": "Flow",
-  "short_name": "Flow",
+  "name": "Aura Flow",
+  "short_name": "Aura Flow",
   "description": "2v2 elemental arena. Play with friends.",
   "start_url": "/",
   "scope": "/",
