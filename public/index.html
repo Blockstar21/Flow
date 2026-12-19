@@ -27,6 +27,14 @@ canvas{display:block;position:fixed;inset:0}
 .hpbox{position:absolute;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:min(240px,36%);font-weight:700}
 .hpbox .bar{height:14px;background:#0008;border-radius:7px;overflow:hidden;margin-top:4px;border:1px solid #fff3}
 .hpfill{height:100%;background:linear-gradient(90deg,#7ee081,#c8f08a);transition:width .15s}
+.hpbox .lbl{font-size:11px;font-weight:500;margin-top:5px;color:#f3e6d0}
+.hpbox .bar.sm{height:9px;margin-top:2px}
+.aurafill{height:100%;width:0;background:linear-gradient(90deg,#b46bff,#ff7ad9)}
+.bar.aura.full{box-shadow:0 0 10px #d97bff;border-color:#e7b3ff}
+.flowfill{height:100%;background:linear-gradient(90deg,#3fd0ff,#9ef0ff)}
+.bar.flow.warn{border-color:#ff6a5a;box-shadow:0 0 8px #ff6a5a}
+.slot.low{opacity:.55}
+.slot.ult{--el:#d97bff}
 .abil{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
 .slot{width:70px;height:70px;border-radius:14px;background:var(--panel);border:2px solid var(--el);position:relative;overflow:hidden;display:grid;place-items:center;text-align:center;font-size:11px;font-weight:500;padding:6px;line-height:1.15}
 .slot::after{content:"";position:absolute;inset:0;background:conic-gradient(#000b calc(var(--p,0)*1turn),transparent 0)}
@@ -35,6 +43,7 @@ canvas{display:block;position:fixed;inset:0}
 .call{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);font-weight:800;font-size:22px;text-transform:uppercase;text-shadow:0 2px 6px #000c;opacity:0;transition:opacity .2s;white-space:nowrap}
 .split .slot{width:54px;height:54px;font-size:0}
 .split .hpbox{bottom:84px;left:12px}
+.touchy .hpbox{width:min(200px,34%)}
 #top{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:#1d140c99;padding:8px 16px;border-radius:999px;font-weight:700;backdrop-filter:blur(6px);white-space:nowrap}
 .pips{display:flex;gap:5px}.pips span{width:12px;height:12px;border-radius:50%;border:2px solid var(--c)}
 .pips span.on{background:var(--c)}
@@ -59,6 +68,7 @@ h2{font-size:20px;margin:18px 0 8px}
 .card h3{margin:0 0 6px;font-size:21px;color:var(--el);display:flex;align-items:center;gap:10px}
 .card h3 span{width:24px;height:24px;border-radius:50%;background:var(--el);display:inline-block;box-shadow:0 0 14px var(--el)}
 .card ol{margin:0;padding-left:20px;font-size:14px;color:#f3e6d0}
+.ultn{margin:6px 0 0;font-size:13px;color:#e7b3ff}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
 button.go{font:800 20px Rubik;padding:14px 34px;border-radius:999px;border:0;background:var(--sun);color:#2a1606;cursor:pointer;min-height:44px;box-shadow:0 6px 20px #ff9a3c66}
 button.go:disabled,button.alt:disabled{opacity:.5;cursor:default}
@@ -142,7 +152,7 @@ input{width:11em}
         <p class="note" id="lobnote"></p>
       </div>
     </div>
-    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · Space jump.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · A jump.</p>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump.<br><b>Controller:</b> left stick move · right stick aim · RT primary · LT special · RB defense · LB movement · Y Aura special · A jump.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
   </div>
 </div>
@@ -160,28 +170,32 @@ const r2 = x => Math.round(x * 100) / 100;
 // ---------- Elements and abilities ----------
 const ELS = {
   earth: { name: 'Earth', css: '#e0a050', col: 0xc98a45, ab: [
-    { n: 'Earth block', k: 'proj', cd: 1.1, dmg: 15, spd: 32, r: .8, kb: 11, shape: 'rock', grav: 5 },
-    { n: 'Stone wall', k: 'wall', cd: 7, life: 6, w: 6, h: 3.2, d: 1.2, mat: 'stone' },
-    { n: 'Stone armor', k: 'armor', cd: 11, dur: 4.5, red: .65, vis: 'stone' },
-    { n: 'Burrow', k: 'burrow', cd: 8, dur: 1.5, dmg: 14, rad: 4.5 }]},
+    { n: 'Earth block', c: 12, k: 'proj', cd: 1.1, dmg: 15, spd: 32, r: .8, kb: 11, shape: 'rock', grav: 5 },
+    { n: 'Stone wall', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.2, d: 1.2, mat: 'stone' },
+    { n: 'Stone armor', c: 25, k: 'armor', cd: 11, dur: 4.5, red: .65, vis: 'stone' },
+    { n: 'Burrow', c: 25, k: 'burrow', cd: 8, dur: 1.5, dmg: 14, rad: 4.5 },
+    { n: 'Earthquake', ult: 1, k: 'quake', cd: 1, dmg: 30, rad: 10, kb: 14, vis: 'rock' }]},
   fire: { name: 'Fire', css: '#ff6a2b', col: 0xff5a1f, ab: [
-    { n: 'Fire blast', k: 'proj', cd: .45, dmg: 7, spd: 46, r: .45, kb: 3, shape: 'fire', fx: 'burn' },
-    { n: 'Flame wave', k: 'spread', cd: 4, count: 7, arc: .6, dmg: 6, spd: 34, r: .5, kb: 4, shape: 'fire', fx: 'burn', life: .6 },
-    { n: 'Heat shield', k: 'armor', cd: 10, dur: 4, red: .4, vis: 'fire', aura: 14, rad: 3.4 },
-    { n: 'Fire jet', k: 'dash', cd: 3.5, pow: 32, up: 7 }]},
+    { n: 'Fire blast', c: 6, k: 'proj', cd: .45, dmg: 7, spd: 46, r: .45, kb: 3, shape: 'fire', fx: 'burn' },
+    { n: 'Flame wave', c: 25, k: 'spread', cd: 4, count: 7, arc: .6, dmg: 6, spd: 34, r: .5, kb: 4, shape: 'fire', fx: 'burn', life: .6 },
+    { n: 'Heat shield', c: 25, k: 'armor', cd: 10, dur: 4, red: .4, vis: 'fire', aura: 14, rad: 3.4 },
+    { n: 'Fire jet', c: 20, k: 'dash', cd: 3.5, pow: 32, up: 7 },
+    { n: 'Inferno', ult: 1, k: 'spread', cd: 1, count: 16, arc: Math.PI * 15 / 16, flat: 1, dmg: 10, spd: 30, r: .6, kb: 7, shape: 'fire', fx: 'burn', life: .9 }]},
   air: { name: 'Air', css: '#dfe9ff', col: 0xdfe9ff, ab: [
-    { n: 'Air slice', k: 'proj', cd: .7, dmg: 8, spd: 55, r: .65, kb: 17, shape: 'air' },
-    { n: 'Tornado', k: 'proj', cd: 6, dmg: 4, spd: 10, r: 1.7, kb: 2, shape: 'tornado', life: 4, pierce: true, tick: .35, lift: 7 },
-    { n: 'Wind barrier', k: 'wall', cd: 6, life: 4, w: 7, h: 4, d: .6, mat: 'air' },
-    { n: 'Air leap', k: 'leap', cd: 4, up: 17, fwd: 14 }]},
+    { n: 'Air slice', c: 9, k: 'proj', cd: .7, dmg: 8, spd: 55, r: .65, kb: 17, shape: 'air' },
+    { n: 'Tornado', c: 30, k: 'proj', cd: 6, dmg: 4, spd: 10, r: 1.7, kb: 2, shape: 'tornado', life: 4, pierce: true, tick: .35, lift: 7 },
+    { n: 'Wind barrier', c: 22, k: 'wall', cd: 6, life: 4, w: 7, h: 4, d: .6, mat: 'air' },
+    { n: 'Air leap', c: 20, k: 'leap', cd: 4, up: 17, fwd: 14 },
+    { n: 'Cyclone', ult: 1, k: 'spread', cd: 1, count: 3, arc: .35, dmg: 5, spd: 12, r: 2, kb: 3, shape: 'tornado', life: 4.5, pierce: true, tick: .3, lift: 9 }]},
   water: { name: 'Water', css: '#5cc8ff', col: 0x3fb2ff, ab: [
-    { n: 'Ice shard', k: 'proj', cd: .8, dmg: 10, spd: 48, r: .5, kb: 4, shape: 'ice', fx: 'freeze' },
-    { n: 'Frost spray', k: 'spread', cd: 5, count: 5, arc: .4, dmg: 6, spd: 40, r: .45, kb: 3, shape: 'ice', fx: 'freeze', life: .8 },
-    { n: 'Ice wall', k: 'wall', cd: 7, life: 6, w: 6, h: 3.5, d: 1, mat: 'ice' },
-    { n: 'Wave slide', k: 'dash', cd: 3.5, pow: 36, up: 0 }]}
+    { n: 'Ice shard', c: 10, k: 'proj', cd: .8, dmg: 10, spd: 48, r: .5, kb: 4, shape: 'ice', fx: 'freeze' },
+    { n: 'Frost spray', c: 25, k: 'spread', cd: 5, count: 5, arc: .4, dmg: 6, spd: 40, r: .45, kb: 3, shape: 'ice', fx: 'freeze', life: .8 },
+    { n: 'Ice wall', c: 25, k: 'wall', cd: 7, life: 6, w: 6, h: 3.5, d: 1, mat: 'ice' },
+    { n: 'Wave slide', c: 20, k: 'dash', cd: 3.5, pow: 36, up: 0 },
+    { n: 'Glacier', ult: 1, k: 'quake', cd: 1, dmg: 22, rad: 9, kb: 6, fx: 'freeze', vis: 'ice' }]}
 };
 const ELK = Object.keys(ELS);
-const KEYS = ['1', 'Q', 'E', 'Shift'], PADKEYS = ['RT', 'LT', 'RB', 'LB'];
+const KEYS = ['1', 'Q', 'E', 'Shift', 'R'], PADKEYS = ['RT', 'LT', 'RB', 'LB', 'Y'];
 const NAMES = ['Kestrel', 'Ash', 'Moss', 'Juniper', 'Flint', 'Sable', 'Wren', 'Cinder', 'Brook', 'Vale'];
 const TEAMCOL = [0x5b86d6, 0xd65b50], TEAMCSS = ['#7fb0ff', '#ff8a80'];
 
@@ -396,12 +410,12 @@ class F {
     this.body = makeBody(TEAMCOL[team], this.E.col); scene.add(this.body.g);
     this.shells = {};
     for (const k in shellGeo) { const s = new THREE.Mesh(shellGeo[k], shellMats[k]); s.visible = false; scene.add(s); this.shells[k] = s; }
-    this.tags = [];
+    this.tags = []; this.aura = 0;
     this.reset(new V3(), 0);
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.cd = [0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.flow = 100; this.flowT = 0; this.cd = [0, 0, 0, 0, 0]; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
@@ -411,7 +425,9 @@ class F {
   hurt(dmg, dir, kb, src, a) {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
     this.flash = .12;
+    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4));
     if (!this.auth) return; // the owning device decides damage for puppets
+    if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
     if (this.armor > 0) dmg *= 1 - this.armorA.red;
     this.hp -= dmg;
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
@@ -428,13 +444,17 @@ class F {
   cast(i, aim, origin) {
     const a = this.E.ab[i], replay = !!origin;
     if (!replay && (this.cd[i] > 0 || !this.alive || state !== 'play' || (this.burrow > 0 && a.k !== 'burrow'))) return false;
-    this.cd[i] = a.cd; this.castT = .3;
+    if (!replay && a.ult && this.aura < 100) return false;
+    if (!replay && !a.ult && this.flow < a.c) { if (this.kind === 'local') this.lowFlow = .4; return false; }
+    if (!replay) { if (a.ult) this.aura = 0; else { this.flow -= a.c; this.flowT = .7; } }
+    this.cd[i] = a.cd; this.castT = a.ult ? .6 : .3;
     const flat = new V3(aim.x, 0, aim.z); if (flat.lengthSq() < 1e-6) flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); flat.normalize();
     this.yaw = Math.atan2(flat.x, flat.z); this.aim.copy(aim).normalize();
     const o = origin || this.pos.clone().add(new V3(0, 1.4, 0)).addScaledVector(flat, .9);
     switch (a.k) {
       case 'proj': spawnProj(this, a, o, aim); break;
-      case 'spread': for (let j = 0; j < a.count; j++) spawnProj(this, a, o, aim.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break;
+      case 'spread': { const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
+      case 'quake': quake(this, a); break;
       case 'wall': spawnWall(this, a, flat, o); break;
       case 'armor': this.armor = a.dur; this.armorA = a; break;
       case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; break;
@@ -442,6 +462,7 @@ class F {
       case 'burrow': this.burrow = a.dur; this.burrowA = a; burst(this.pos.clone().setY(.3), 'rock', 20); break;
     }
     if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, a.n); }
+    if (a.ult) feed(`${this.name} unleashed ${a.n}`);
     if (!replay) netCast(this, i, o, aim);
     sfx(a);
     return true;
@@ -455,7 +476,8 @@ class F {
   step(dt) {
     const b = this.body;
     this.v.subVectors(this.pos, this.prev).divideScalar(Math.max(dt, 1e-4)); this.prev.copy(this.pos);
-    for (let i = 0; i < 4; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
+    for (let i = 0; i < 5; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
+    this.flowT -= dt; if (this.flowT <= 0) this.flow = Math.min(100, this.flow + 24 * dt);
     b.hand.visible = false;
     if (!this.alive) {
       b.g.rotation.x = Math.max(b.g.rotation.x - dt * 5, -Math.PI / 2); b.g.position.y = Math.max(.15, b.g.position.y - dt);
@@ -564,6 +586,19 @@ const pMat = {
   ice: new THREE.MeshStandardMaterial({ color: 0xcff0ff, emissive: 0x2a6080, roughness: .1, metalness: .2 }),
   tornado: new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false })
 };
+function quake(o, a) {
+  const ice = a.vis === 'ice';
+  for (let k = 0; k < 90; k++) {
+    const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5);
+    const v = new V3(Math.cos(ang) * a.rad * 2.2, R(2, 6), Math.sin(ang) * a.rad * 2.2);
+    if (ice) { glow.emit(p, v, COL.ice, R(.4, .8), .6, 4); dust.emit(p, v.clone().multiplyScalar(.8), COL.ice2, R(.3, .6), .7, 8); }
+    else { dust.emit(p, v, k % 2 ? COL.dirt : COL.stone, R(.5, 1), .6, 18); dust.emit(p, v.clone().multiplyScalar(.6), COL.dirt2, R(1.5, 2.5), .9, 0, .6, 3); }
+  }
+  for (let k = 0; k < 12; k++) { const ang = R(0, 6.3), d = R(2, a.rad); const m = new THREE.Mesh(ice ? pGeo.ice : pGeo.rock, ice ? pMat.ice : pMat.rock); m.position.set(o.pos.x + Math.cos(ang) * d, 0, o.pos.z + Math.sin(ang) * d); if (ice) { m.rotation.set(-Math.PI / 2, 0, 0); m.scale.setScalar(R(1.5, 3)); } else m.scale.set(R(.6, 1), R(1.2, 2.2), R(.6, 1)); m.castShadow = true; scene.add(m); spikes.push({ m, t: 0, life: R(1, 1.6) }); }
+  for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth) f.vy = Math.max(f.vy, ice ? 4 : 12); }
+}
+const spikes = [];
+function updateSpikes(dt) { for (let i = spikes.length - 1; i >= 0; i--) { const s = spikes[i]; s.t += dt; const k = Math.min(1, s.t / .15) * Math.min(1, Math.max(0, s.life - s.t) / .3); s.m.position.y = -1.2 + k * 1.2; if (s.t >= s.life) { scene.remove(s.m); spikes.splice(i, 1); } } }
 function spawnProj(o, a, pos, dir) {
   const m = new THREE.Mesh(pGeo[a.shape], pMat[a.shape]);
   m.castShadow = a.shape === 'rock' || a.shape === 'ice';
@@ -595,7 +630,7 @@ function inWall(w, p, r) {
   return Math.abs(dx * c - dz * s) < w.w / 2 + r && Math.abs(dx * s + dz * c) < w.d / 2 + r;
 }
 function killProj(i) { const p = projs[i]; burst(p.pos, p.a.shape, p.a.shape === 'rock' ? 18 : 12); scene.remove(p.m); projs.splice(i, 1); }
-function clearArena() { projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
+function clearArena() { spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); w.m.geometry.dispose(); }); }
 const tmp = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -672,10 +707,10 @@ class Local {
     this.callT = 0; this.prevBtn = []; this.x = 0; this.w = innerWidth;
     const E = f.E, pad = src !== 'kbm' && !src.kbm;
     const el = document.createElement('div'); el.className = 'phud';
-    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot" style="--el:${E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div>`;
+    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div>`;
     el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + E.name;
     $('views').append(el);
-    this.el = el; this.call = el.querySelector('.call'); this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum');
+    this.el = el; this.call = el.querySelector('.call'); this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
   }
   layout(i, n) {
     this.w = innerWidth / n; this.x = this.w * i;
@@ -704,7 +739,7 @@ function buildViews(specs) {
   });
   const solo = locals.length === 1;
   $('touch').classList.toggle('on', solo);
-  if (solo) { const E = locals[0].f.E; $('tbtns').innerHTML = E.ab.map((a, i) => `<button data-i="${i}" style="--el:${E.css}">${a.n}</button>`).join('') + '<button data-i="j">Jump</button>'; }
+  if (solo) { const E = locals[0].f.E; $('tbtns').innerHTML = E.ab.map((a, i) => `<button data-i="${i}" style="--el:${a.ult ? '#d97bff' : E.css}">${a.n}</button>`).join('') + '<button data-i="j">Jump</button>'; }
   $('pip0').innerHTML = $('pip1').innerHTML = '<span></span><span></span><span></span>';
 }
 
@@ -787,7 +822,7 @@ function readPad(p, L) {
   L.prevBtn = now;
   const edge = i => now[i] && !prev[i];
   return { mx: dz(p.axes[0] || 0), mz: -dz(p.axes[1] || 0), lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
-    fire: [now[7] || now[2], edge(6) || edge(3), edge(5) || edge(1), edge(4) || edge(10)], jump: edge(0) };
+    fire: [now[7] || now[2], edge(6), edge(5) || edge(1), edge(4) || edge(10), edge(3) || edge(11)], jump: edge(0) };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
 function pCast(L, i) { if (L && L.f.alive && state === 'play') L.f.cast(i, L.aimDir()); }
@@ -796,7 +831,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
   const L = kbmLocal();
-  const m = { Digit1: 0, Digit2: 1, KeyQ: 1, Digit3: 2, KeyE: 2, Digit4: 3, ShiftLeft: 3, ShiftRight: 3, KeyF: 3 }[e.code];
+  const m = { Digit1: 0, Digit2: 1, KeyQ: 1, Digit3: 2, KeyE: 2, Digit4: 3, ShiftLeft: 3, ShiftRight: 3, KeyF: 3, KeyR: 4, Digit5: 4 }[e.code];
   if (m !== undefined) pCast(L, m);
   if (e.code === 'Space') { pJump(L); e.preventDefault(); }
 });
@@ -907,8 +942,9 @@ function brain(f, dt) {
   if (f.castT <= 0) f.yaw = Math.atan2(to.x, to.z);
   if (f.botCd > 0) return;
   const th = threat(f), E = f.E, rate = [.45, .8, 1.2][diff];
+  if (f.aura >= 100) { const u = E.ab[4]; const near = u.k === 'quake' ? d < u.rad * .8 : d < 22; if (near && f.cast(4, u.k === 'quake' ? to : to.clone().add(new V3(0, 0, 0)))) { f.botCd = R(.5, 1); return; } }
   for (const i of [3, 2, 1, 0]) {
-    const a = E.ab[i]; if (f.cd[i] > 0) continue;
+    const a = E.ab[i]; if (f.cd[i] > 0 || f.flow < a.c + 5) continue;
     let use = false, aim;
     const lead = t.pos.clone().addScaledVector(t.v, Math.min(1.2, d / (a.spd || 40))).add(new V3(0, 1, 0));
     const err = [.09, .05, .02][diff] * d;
@@ -1087,7 +1123,7 @@ function netTick(dt) {
         const of = fighters.find(x => x.id === c[1]);
         if (!of || of.auth || !of.alive) continue;
         if (!(c[1] === p.peer || (fromHost && String(c[1]).startsWith('bot')))) continue;
-        const i = c[2] | 0; if (i < 0 || i > 3) continue;
+        const i = c[2] | 0; if (i < 0 || i > 4) continue;
         const aim = new V3(+c[6] || 0, +c[7] || 0, +c[8] || 0); if (aim.lengthSq() < 1e-6) continue;
         of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0));
       }
@@ -1149,14 +1185,16 @@ function frame(now) {
       for (const L of locals) controlLocal(L, dt);
       for (const f of fighters) if (f.kind === 'bot') brain(f, dt);
       for (const f of fighters) f.step(dt);
-      updateProjs(dt);
+      updateProjs(dt); updateSpikes(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
       locals.forEach((L, li) => {
         const f = L.f;
         L.hpfill.style.width = f.hp + '%'; L.hpnum.textContent = Math.ceil(f.hp);
-        f.E.ab.forEach((a, i) => { L.slots[i].style.setProperty('--p', (f.cd[i] / a.cd).toFixed(3)); L.slots[i].classList.toggle('ready', f.cd[i] <= 0); });
+        f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; L.slots[i].style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(3)); L.slots[i].classList.toggle('ready', f.cd[i] <= 0 && ok); L.slots[i].classList.toggle('low', !ok); });
+        L.flowfill.style.width = f.flow + '%'; L.aurafill.style.width = f.aura + '%'; L.aurabar.classList.toggle('full', f.aura >= 100);
+        f.lowFlow = (f.lowFlow || 0) - dt; L.flowbar.classList.toggle('warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
         for (const o of fighters) {
           const t = o.tags[li]; if (!t) continue;
@@ -1202,7 +1240,7 @@ function menuPad() {
 }
 function renderCards() {
   ['cards1', 'cards2'].forEach((id, w) => {
-    $(id).innerHTML = ELK.map(k => { const e = ELS[k]; return `<button class="card" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3><span></span>${e.name}</h3><ol>${e.ab.map(a => `<li>${a.n}</li>`).join('')}</ol></button>`; }).join('');
+    $(id).innerHTML = ELK.map(k => { const e = ELS[k]; return `<button class="card" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3><span></span>${e.name}</h3><ol>${e.ab.filter(a => !a.ult).map(a => `<li>${a.n}</li>`).join('')}</ol><p class="ultn">Aura special: ${e.ab[4].n}</p></button>`; }).join('');
   });
 }
 ['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (NET.on) lobbyPresence(); }));
