@@ -253,7 +253,7 @@ body.touchplay #lockbtn{display:block}
       <p class="note" id="mapnote"></p>
       <p class="note" id="padnote"></p>
     </div>
-    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack · hold right click or V to block (time it to parry) · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack · hold L3 to block · R3 lock on · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack · hold right click or V to block (time it to parry) · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · keep running to sprint (uses a little Flow) · dodge while sprinting to slide under shots · dodge in the air to air dash · block in the air to ground pound · jump at a low wall to climb onto it · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack · hold L3 to block · R3 lock on · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
     <div id="lb" class="hide"><div class="lbbox"><h3>Online leaderboard</h3><p class="note">Wins from online matches with friends.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
   </div>
@@ -364,7 +364,8 @@ const ESC = {
 ESC.zeus = { n: 'Sky flash', d: 'Flash through the air in a bolt of lightning, then glide down', k: 'escape', c: 10, cd: 6, mode: 'zeus' };
 ESC.poseidon = { n: 'Geyser dive', d: 'Dive into the sea floor, race underwater, then erupt in a geyser that launches you and splashes enemies', k: 'escape', c: 10, cd: 6, mode: 'water', dmg: 8, rad: 3.5, geyser: 1 };
 const escOf = el => ESC[el] || ESC[ELS[el].type === 'lightning' ? 'air' : ELS[el].type] || ESC.air;
-function abil(el, i) { return i < 5 ? ELS[el].ab[i] : i < 7 ? COMBO[el][i - 5] : i < 9 ? heavyOf(el, i === 8) : escOf(el); }
+const POUND = { n: 'Ground pound', d: 'Slam down from the air and knock nearby enemies away', k: 'pound', c: 10, cd: 1.2, dmg: 7, rad: 3.8, kb: 12 };
+function abil(el, i) { return i < 5 ? ELS[el].ab[i] : i < 7 ? COMBO[el][i - 5] : i < 9 ? heavyOf(el, i === 8) : i === 10 ? POUND : escOf(el); }
 const ICON = { fire: '🔥', water: '💧', air: '🌪️', earth: '🪨', zeus: '⚡', poseidon: '🔱' };
 const HERO = { earth: 'Terra', fire: 'Blaze', air: 'Zephyr', water: 'Marina', zeus: 'Zeus', poseidon: 'Poseidon' };
 const ENAMES = { fire: ['Ember', 'Cinder', 'Scorch', 'Ash', 'Pyra', 'Flare', 'Sol'], water: ['Brook', 'Tide', 'Rain', 'Coral', 'Frost', 'Misty', 'Delta'], air: ['Gale', 'Skye', 'Breeze', 'Aero', 'Wren', 'Nimbus', 'Gust'], earth: ['Flint', 'Boulder', 'Moss', 'Clay', 'Rocky', 'Granite', 'Basalt'], zeus: ['Zeus', 'Volt', 'Bolt', 'Storm', 'Thunder'], poseidon: ['Poseidon', 'Triton', 'Nereus', 'Kraken', 'Abyss'] };
@@ -1112,7 +1113,7 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
@@ -1122,8 +1123,23 @@ class F {
   dodge(dir) {
     if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < DODGE_COST) { if (this.kind === 'local' && this.flow < DODGE_COST) this.lowFlow = .4; return false; }
     const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
+    if (!this.grounded) {
+      if (this.airDash) return false;
+      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeDir = d;
+      this.kb.addScaledVector(d, 20); this.vy = Math.max(this.vy, 3); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
+      for (let k = 0; k < 16; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .12), rv(.4), COL.air, R(.4, .8), .35, 0, .6, 2);
+      if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Air dash'); }
+      sfxDodge(this); return true;
+    }
+    if (this.sprint) {
+      this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.slideT = .6; this.dodgeDir = d; this.streamT = 0;
+      this.kb.addScaledVector(d, 12); this.hv.copy(d).multiplyScalar(8.5 * 1.35);
+      for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .1)).setY(.15), rv(2, .6), COL.dirt2, R(.4, .9), .5, 0, .6, 2);
+      if (tut) tutEvent('dodge');
+      sfxDodge(this); return true;
+    }
     this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d;
-    this.kb.addScaledVector(d, 24); this.streamT = 0;
+    this.kb.addScaledVector(d, 24); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
     if (tut) tutEvent('dodge');
     sfxDodge(this);
@@ -1181,12 +1197,12 @@ class F {
     if (!replay && a.ult && this.aura < 100) return false;
     if (!replay && !a.ult && !a.ac && this.flow < a.c) { if (this.kind === 'local') this.lowFlow = .4; return false; }
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
-    this.cd[i] = a.cd; this.castT = a.k === 'escape' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
+    this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
     this.castAnim = castAnimOf(this.el, a); if (!a.anim && this.castAnim && a.k !== 'escape') { this.castT = this.castMax = this.castAnim === 'grab' ? .42 : .34; }
     const flat = new V3(aim.x, 0, aim.z); if (flat.lengthSq() < 1e-6) flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); flat.normalize();
     this.yaw = Math.atan2(flat.x, flat.z); this.aim.copy(aim).normalize();
     const o = origin || this.pos.clone().add(new V3(0, 1.4, 0)).addScaledVector(flat, .9);
-    if (a.k !== 'escape') sourceFx(this, a, o, flat);
+    if (a.k !== 'escape' && a.k !== 'pound') sourceFx(this, a, o, flat);
     switch (a.k) {
       case 'proj': spawnProj(this, a, o, aim); break;
       case 'spread': { const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
@@ -1203,6 +1219,7 @@ class F {
       case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); break;
       case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
       case 'whip': whip(this, a, o, aim); break;
+      case 'pound': if (!replay) { this.vy = -34; this.kb.set(0, 0, 0); this.hv.multiplyScalar(.2); } this.pound = a; this.castT = 0; break;
       case 'leap': if (!replay) { this.vy = a.up; this.kb.addScaledVector(flat, a.fwd); this.hover = 1.1; } this.slam = a.slam; this.airT = 0; burst(this.pos.clone(), 'air', 18); break;
       case 'burrow': this.burrow = a.dur; this.burrowA = a; burst(this.pos.clone().setY(.3), 'rock', 20); break;
     }
@@ -1260,29 +1277,38 @@ class F {
     if (this.auth) {
       if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
-      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
-      if (spd === 0 || this.burrow > 0 || this.dodgeT > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
-      else { const g = this.grounded, acc = g ? (this.mv.lengthSq() > .01 ? 16 : 22) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
+      if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
+      else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
       this.pos.x += (this.hv.x + this.kb.x) * dt;
       this.pos.z += (this.hv.z + this.kb.z) * dt;
       this.kb.multiplyScalar(Math.exp(-(this.grounded ? 5 : 1.6) * dt));
       this.coyote = this.grounded ? .12 : this.coyote - dt;
       this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += this.vy * dt;
-      this.floor = towerFloor(this);
+      this.floor = Math.max(towerFloor(this), wallFloor(this));
+      this.slideT -= dt; this.climbT -= dt;
+      if (this.grounded) this.airDash = false;
+      if (this.pound && this.pos.y <= this.floor + .001) { const pa = this.pound; this.pound = false; gust(this, pa); shock(this.pos.clone().setY(.08), ELS[this.el] ? ELS[this.el].col : 0xffffff, pa.rad, .4); burst(this.pos.clone().setY(.2), 'rock', 16); shakeAt(this.pos, .6, 12); sfxImpact(this.pos, 'rock'); }
       if (this.pos.y < this.floor) { if (this.vy < -14) burst(this.pos.clone(), 'rock', 6); this.pos.y = this.floor; this.vy = Math.max(0, this.vy); }
       const preX = this.pos.x, preZ = this.pos.z;
       const d = Math.hypot(this.pos.x, this.pos.z);
       if (d > ARENA) { this.pos.x *= ARENA / d; this.pos.z *= ARENA / d; }
       towerPush(this);
       for (const w of walls) {
-        if (this.pos.y > w.h) continue;
+        if (this.pos.y >= w.h - .05) continue;
         const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = this.pos.x - w.p.x, dz = this.pos.z - w.p.z;
         let lx = dx * c - dz * s, lz = dx * s + dz * c;
         const hw = w.w / 2 + .5, hd = w.d / 2 + .5;
         if (Math.abs(lx) < hw && Math.abs(lz) < hd) {
           if (hw - Math.abs(lx) < hd - Math.abs(lz)) lx = Math.sign(lx || 1) * hw; else lz = Math.sign(lz || 1) * hd;
           this.pos.x = w.p.x + lx * c + lz * s; this.pos.z = w.p.z - lx * s + lz * c;
+          const dh = w.h - this.pos.y;
+          if (!this.grounded && this.kind !== 'puppet' && w.mat !== 'air' && dh > 0 && dh < 2.4 && this.climbT <= 0 && w.h < 7 && this.mv.lengthSq() > .1) {
+            this.climbT = .6; this.vy = Math.sqrt(2 * 32 * (dh + .4)); this.kb.set(w.p.x - this.pos.x, 0, w.p.z - this.pos.z).setLength(5);
+            for (let k = 0; k < 8; k++) dust.emit(this.pos.clone().setY(w.h).add(rv(.4, 0)), rv(1, 1), COL.dirt2, R(.3, .5), .4, 0, .6, 1);
+            if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Ledge climb'); }
+          }
         }
       }
       { const px = this.pos.x - preX, pz = this.pos.z - preZ, pl = Math.hypot(px, pz); if (pl > 1e-4 || d > ARENA - .05) { this.wallN.set(pl > 1e-4 ? px / pl : -this.pos.x / d, 0, pl > 1e-4 ? pz / pl : -this.pos.z / d); this.wallT = .3; } }
@@ -1308,7 +1334,9 @@ class F {
     b.g.rotation.y += dy * Math.min(1, dt * 22);
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); this.shield.material.opacity = .28 + Math.sin(GT.value * 10) * .05; } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
-    b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : 0;
+    b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
+    if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
+    if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
@@ -1527,6 +1555,7 @@ function spawnTower(o, a) {
   shock(p.clone().setY(.08), IMPACT[vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis === 'fire' ? 'fire' : vis === 'zeus' ? 'bolt' : vis === 'poseidon' ? 'sea' : 'air'], 4, .5); shakeAt(p, .6, 12);
   for (let i = 0; i < 24; i++) burst(p.clone().add(new V3(R(-r, r), .3, R(-r, r))), vis === 'earth' ? 'rock' : vis === 'water' ? 'ice' : vis === 'zeus' ? 'bolt' : vis === 'poseidon' ? 'sea' : vis, 1);
 }
+function wallFloor(f) { let fl = 0; for (const w of walls) { if (w.h <= 0 || w.mat === 'air' || f.pos.y < w.h - .6) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = f.pos.x - w.p.x, dz = f.pos.z - w.p.z; if (Math.abs(dx * c - dz * s) < w.w / 2 + .15 && Math.abs(dx * s + dz * c) < w.d / 2 + .15) fl = Math.max(fl, w.h); } return fl; }
 function towerFloor(f) { let fl = 0; for (const t of towers) if (Math.hypot(f.pos.x - t.p.x, f.pos.z - t.p.z) < t.r + .2 && f.pos.y >= t.top - 1.2) fl = Math.max(fl, t.top); return fl; }
 function towerPush(f) { for (const t of towers) { const dx = f.pos.x - t.p.x, dz = f.pos.z - t.p.z, d = Math.hypot(dx, dz), rr = t.r + .55; if (d < rr && f.pos.y < t.top - 1.2) { const k = rr / (d || 1); f.pos.x = t.p.x + dx * k; f.pos.z = t.p.z + dz * k; } } }
 function updateTowers(dt) {
@@ -1720,7 +1749,7 @@ function updateProjs(dt) {
     if (!dead) for (const w of walls) if (w.team !== p.o.team && inWall(w, p.pos, a.r * .5)) { if (w.reflect) { p.vel.negate(); if (gnd) p.vel.y = 0; if (sh === 'tsunami') p.m.rotation.y += Math.PI; p.o = w.o; p.hit.clear(); p.life = Math.max(p.life, 1); p.pos.addScaledVector(p.vel, dt * 3); burst(p.pos, 'air', 8); } else dead = true; break; }
     if (!dead) for (const f of fighters) {
       if (f.team === p.o.team || !f.alive || f.burrow > 0) continue;
-      tmp.copy(f.pos); tmp.y += 1;
+      tmp.copy(f.pos); tmp.y += f.slideT > 0 ? .3 : 1;
       const dist = gnd ? Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z) : tmp.distanceTo(p.pos);
       if (dist > a.r + .6) continue;
       if (sh === 'spikeline' && f.pos.y > 2.5) continue;
@@ -2154,7 +2183,7 @@ function pickLock(L, exclude) {
 }
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
@@ -2253,7 +2282,9 @@ function controlLocal(L, dt) {
       } }
     if (f.glide && !f.grounded && held && f.vy < -2.2) { f.vy = -2.2; if (Math.random() < dt * 25) dust.emit(f.pos.clone().add(rv(.6, .2)), new V3(0, -2, 0), COL.air, R(.3, .6), .4, 0, .5, 2); } }
   { const kb = L.src === 'kbm' || L.src.kbm; const want = padBlock || (kb && (rmbHeld || keys.KeyV)) || (L === locals[0] && blockTouch !== null);
-    if (want && !f.blocking && f.alive && state === 'play' && f.burrow <= 0 && f.flow > 5 && f.dodgeT <= 0) { f.blocking = true; f.blockStart = GT.value; f.streamT = 0; }
+    if (want && !L.wantB && !f.grounded && f.alive && state === 'play' && f.pos.y - (f.floor || 0) > 1.2 && !f.pound) f.cast(10, new V3(Math.sin(f.yaw), 0, Math.cos(f.yaw)));
+    L.wantB = want;
+    if (want && !f.blocking && f.grounded && f.alive && state === 'play' && f.burrow <= 0 && f.flow > 5 && f.dodgeT <= 0) { f.blocking = true; f.blockStart = GT.value; f.streamT = 0; }
     else if (!want) f.blocking = false; }
   if (L.lock) {
     if (!L.lock.alive || L.lock.burrow > 0 || !fighters.includes(L.lock)) L.lock = pickLock(L, L.lock);
@@ -2261,6 +2292,11 @@ function controlLocal(L, dt) {
   }
   f.mv.copy(fwd).multiplyScalar(iz).addScaledVector(right, ix);
   if (f.mv.lengthSq() > 1) f.mv.normalize();
+  { const full = f.mv.lengthSq() > .8 && !f.blocking && f.streamT <= 0 && f.alive && state === 'play';
+    if (!full) f.runT = 0; else if (f.grounded) f.runT += dt;
+    const was = f.sprint; f.sprint = full && f.runT > .8 && f.flow > 2;
+    if (f.sprint && f.grounded) { f.flow = Math.max(0, f.flow - 5 * dt); f.flowT = Math.max(f.flowT, .2); }
+    if (f.sprint && !was) callout(L, 'Sprint'); }
   if (f.streamT > 0) { f.aim.copy(L.aimDir()); f.yaw = Math.atan2(f.aim.x, f.aim.z); }
   else if (f.castT <= 0 && f.mv.lengthSq() > .01) f.yaw = Math.atan2(f.mv.x, f.mv.z);
 }
@@ -2271,7 +2307,10 @@ function updateCam(L, dt) {
   const dist = 6.4, cp = Math.cos(L.pitch);
   const want = tgt.clone().addScaledVector(fwd, -dist * cp).addScaledVector(right, 1.1); want.y += Math.sin(L.pitch) * dist;
   want.y = Math.max(.6, want.y);
-  L.camPos.lerp(want, 1 - Math.exp(-14 * dt));
+  let hitT = 1; for (let k = 1; k <= 12 && hitT === 1; k++) { const t = k / 12; tmp.lerpVectors(tgt, want, t); for (const w of walls) { if (w.h <= 0 || tmp.y > w.h || w.mat === 'air') continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = tmp.x - w.p.x, dz = tmp.z - w.p.z; if (Math.abs(dx * c - dz * s) < w.w / 2 + .3 && Math.abs(dx * s + dz * c) < w.d / 2 + .3) { hitT = Math.max(.22, t - .1); break; } } }
+  if (hitT < 1) want.lerpVectors(tgt, want, hitT);
+  L.camPos.lerp(want, 1 - Math.exp(-(hitT < 1 ? 26 : 12) * dt));
+  { const fv = 62 + (L.f.sprint ? 5 : 0) + (L.f.slideT > 0 ? 3 : 0); if (Math.abs(L.cam.fov - fv) > .05) { L.cam.fov += (fv - L.cam.fov) * Math.min(1, dt * 6); L.cam.updateProjectionMatrix(); } }
   const sk = (L.shake || 0); L.shake = sk * Math.exp(-7 * dt);
   L.cam.position.copy(L.camPos); if (sk > .01) L.cam.position.add(rv(sk * .28));
   L.cam.rotation.set(-L.pitch + .08 + (sk > .01 ? R(-1, 1) * sk * .012 : 0), L.yaw + Math.PI, 0);
@@ -2456,7 +2495,7 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0)]; }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
   if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
@@ -2470,6 +2509,7 @@ function applyState(f, s) {
   if (s[6] & 2) f.burn = Math.max(f.burn, .2);
   f.root = s[6] & 4 ? Math.max(f.root, .2) : Math.min(f.root, 0);
   const bl = !!(s[6] & 8); if (bl && !f.blocking) f.blockStart = GT.value; f.blocking = bl;
+  if (s[6] & 16) f.slideT = Math.max(f.slideT, .15);
 }
 function netTick(dt) {
   if (!NET.on || !NET.r) return;
@@ -2499,7 +2539,7 @@ function netTick(dt) {
         const of = fighters.find(x => x.id === c[1]);
         if (!of || of.auth || !of.alive) continue;
         if (!(c[1] === p.peer || (fromHost && String(c[1]).startsWith('bot')))) continue;
-        const i = c[2] | 0; if (i < 0 || i > 9) continue;
+        const i = c[2] | 0; if (i < 0 || i > 10) continue;
         const aim = new V3(+c[6] || 0, +c[7] || 0, +c[8] || 0); if (aim.lengthSq() < 1e-6) continue;
         of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0));
       }
