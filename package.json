@@ -1,5 +1,5 @@
 {
-  "name": "tempest-field",
+  "name": "flow",
   "version": "1.0.0",
   "private": true,
   "description": "2v2 elemental arena game with online rooms",

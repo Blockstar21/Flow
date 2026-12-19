@@ -1,4 +1,4 @@
-// Tempest Field: serves the game and relays online rooms over WebSocket.
+// Flow: serves the game and relays online rooms over WebSocket.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -77,4 +77,4 @@ setInterval(() => {
 }, 30000);
 
 const PORT = process.env.PORT || 3000;
-srv.listen(PORT, () => console.log('Tempest Field on port ' + PORT));
+srv.listen(PORT, () => console.log('Flow on port ' + PORT));

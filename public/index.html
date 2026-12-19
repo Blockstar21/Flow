@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tempest Field</title>
-<meta name="description" content="Tempest Field: a 2v2 elemental arena. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends.">
-<meta name="claude:search" content="Tempest Field is a 3D third-person elemental arena battler played in the browser. Pick earth, fire, air or water and fight 2v2 rounds on a golden-hour grassland with animated characters, throwing rock blocks, fire blasts, tornadoes and ice shards. Play solo with bots, split-screen with a second controller, or online with friends in a room. Supports gamepads, mouse and keyboard, and touch.">
+<title>Flow</title>
+<meta name="description" content="Flow: a 2v2 elemental arena. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends.">
+<meta name="claude:search" content="Flow is a 3D third-person elemental arena battler played in the browser. Pick earth, fire, air or water and fight 2v2 rounds on a golden-hour grassland with animated characters, throwing rock blocks, fire blasts, tornadoes and ice shards. Play solo with bots, split-screen with a second controller, or online with friends in a room. Supports gamepads, mouse and keyboard, and touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ canvas{display:block;position:fixed;inset:0}
 #quit{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
 #menu{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(180deg,#1d140c55,#1d140cdd 70%);pointer-events:auto;user-select:text}
 #menu .wrap{max-width:980px;width:100%}
-h1{font-size:clamp(40px,7vw,64px);line-height:1.02;margin:0;font-weight:800;color:#fff;text-shadow:0 4px 24px #0006}
+h1{letter-spacing:.02em;font-size:clamp(56px,10vw,96px);line-height:1.02;margin:0;font-weight:800;color:#fff;text-shadow:0 4px 24px #0006}
 h2{font-size:20px;margin:18px 0 8px}
 .sub{font-size:17px;max-width:62ch;margin:10px 0 18px;color:#fff1dc}
 .tabs{display:flex;gap:6px;background:#1d140cb0;padding:5px;border-radius:999px;width:max-content;max-width:100%;flex-wrap:wrap;margin-bottom:16px}
@@ -98,7 +98,7 @@ input{width:11em}
 </div>
 <div id="menu">
   <div class="wrap">
-    <h1>Tempest Field</h1>
+    <h1>Flow</h1>
     <p class="sub">A 2v2 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
@@ -1012,7 +1012,7 @@ async function joinRoom(code) {
     if (state === 'menu' && !lobbyQ) lobbyQ = setTimeout(() => { lobbyQ = 0; if (state === 'menu') renderLobby(); }, 200);
     if (state !== 'menu') for (const p of ch.left) { const f = fighters.find(x => x.id === p.peer); if (f && f.alive) { f.alive = false; feed(f.name + ' left'); checkRound(); } }
   });
-  try { localStorage.setItem('tf-nick', $('nick').value); } catch (e) {}
+  try { localStorage.setItem('flow-nick', $('nick').value); } catch (e) {}
   lobbyPresence();
   showPanels();
 }
@@ -1228,7 +1228,7 @@ $('team1').addEventListener('click', () => { myTeamPick = 1; lobbyPresence(); })
 $('start').addEventListener('click', () => { unlockAudio(); if (NET.host) { hostStart(); lockMouse(); } });
 $('leave').addEventListener('click', leaveRoom);
 $('quit').addEventListener('click', () => { if (NET.on) { if (NET.host) { G = { mid: NET.mid, ph: 'lobby', rid: NET.rid, sc: score, ro: [] }; NET.r.presence({ g: G }).catch(() => {}); } leaveRoom(); } else toMenu(); });
-try { $('nick').value = localStorage.getItem('tf-nick') || ''; } catch (e) {}
+try { $('nick').value = localStorage.getItem('flow-nick') || ''; } catch (e) {}
 (async () => {
   const room = await ensureRoom();
   $('onnote').textContent = room ? 'Create a room and send your friends the code, or join a friend\u2019s room. Up to 8 players.' : 'Online play needs the game\u2019s website. Open it from the shared link to play with friends.';
