@@ -2461,7 +2461,7 @@ const shellMats = {
   fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
   ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .6, roughness: .05, metalness: .1, emissive: 0x1a4a66, flatShading: true })
 };
-const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 2), stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 20, 14), ice: new THREE.IcosahedronGeometry(1.1, 0) };
+const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 4), stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: new THREE.IcosahedronGeometry(1.1, 0) };
 
 const shieldGeo = new THREE.CircleGeometry(.85, 28);
 const fighters = [];
@@ -2790,7 +2790,7 @@ class F {
     for (const k in this.shells) {
       const s = this.shells[k], on = (k === 'ice' || k === 'vine' || k === 'sandr') ? this.root > 0 && this.burrow <= 0 && (this.rootK || 'ice') === k : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       s.visible = on;
-      if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : k === 'storm' ? 6 : .3); if (k === 'storm') s.rotation.x += dt * 4; s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
+      if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : k === 'storm' ? 1.2 : .3); s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
     }
     if (this.armor > 0 && this.armorA && this.armorA.aura) {
       const stm = this.armorA.vis === 'storm';
@@ -3274,7 +3274,32 @@ Object.assign(shellMats, {
   vine: new THREE.MeshStandardMaterial({ color: 0x2f8a3a, roughness: .8, wireframe: true }),
   sandr: new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 1, transparent: true, opacity: .8, flatShading: true })
 });
-Object.assign(shellGeo, { metal: new THREE.IcosahedronGeometry(1.1, 1), shadow: new THREE.SphereGeometry(1.3, 16, 12), light: new THREE.IcosahedronGeometry(1.4, 1), vine: new THREE.CylinderGeometry(.7, .8, 1.6, 8, 4, true), sandr: new THREE.CylinderGeometry(.9, 1.1, 1.2, 9, 2) });
+Object.assign(shellGeo, { metal: new THREE.IcosahedronGeometry(1.1, 1), shadow: new THREE.SphereGeometry(1.3, 24, 16), light: new THREE.IcosahedronGeometry(1.4, 4), vine: new THREE.CylinderGeometry(.7, .8, 1.6, 8, 4, true), sandr: new THREE.CylinderGeometry(.9, 1.1, 1.2, 9, 2) });
+
+// Energy shields: soft fresnel glow with moving bands and crackle, instead of wireframe cages
+function energyMat(col, o = {}) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: o.dark ? THREE.NormalBlending : THREE.AdditiveBlending,
+    uniforms: { t: GT, c: { value: new THREE.Color(col) }, c2: { value: new THREE.Color(o.c2 || col) } },
+    vertexShader: 'varying vec3 vN;varying vec3 vV;varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=position;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float t;uniform vec3 c;uniform vec3 c2;varying vec3 vN;varying vec3 vV;varying vec3 vP;
+      float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+      float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      void main(){float f=1.-abs(dot(normalize(vN),normalize(vV)));float rim=pow(f,${(o.pow || 2.2).toFixed(2)});
+        float band=.5+.5*sin(vP.y*${(o.bands || 7).toFixed(1)}-t*${(o.speed || 3).toFixed(1)});
+        float n=vn(vP*${(o.ns || 3).toFixed(1)}+vec3(0.,t*${(o.flow || .8).toFixed(2)},t*.3));
+        float crk=${o.crackle ? 'smoothstep(.47,.5,n)*smoothstep(.53,.5,n)*2.5' : '0.'};
+        vec3 col=mix(c2,c,rim)*(rim*1.4+band*.18+n*.15)+c*crk;
+        float a=clamp(rim*${(o.a || .85).toFixed(2)}+band*.06+crk*.8+${(o.core || .04).toFixed(2)},0.,1.);
+        gl_FragColor=vec4(col,a);
+        #include <encodings_fragment>
+      }`
+  });
+}
+shellMats.storm = energyMat(new THREE.Color(1.1, .98, .4), { c2: 0x4a5aff, a: .6, crackle: 1, bands: 9, speed: 6, ns: 4, flow: 2 });
+shellMats.fire = energyMat(new THREE.Color(1.8, .7, .15), { c2: 0xff2a00, bands: 6, speed: 4, ns: 2.5, flow: 1.6, pow: 1.8 });
+shellMats.light = energyMat(new THREE.Color(1.6, 1.45, .9), { c2: 0xffd060, bands: 12, speed: 2, ns: 3, pow: 2.6, core: .08 });
+shellMats.shadow = energyMat(new THREE.Color(.42, .22, .9), { dark: 1, c2: 0x0a0414, bands: 5, speed: 1.5, ns: 2.2, flow: .5, pow: 1.4, a: .9, core: .35 });
 Object.assign(ICON, { metal: '⚙️', plant: '🌿', shadow: '🌑', light: '☀️', sand: '🏜️' });
 Object.assign(HERO, { metal: 'Ferro', plant: 'Flora', shadow: 'Umbra', light: 'Lumen', sand: 'Dune' });
 Object.assign(ENAMES, { metal: ['Steel', 'Rivet', 'Cobalt', 'Anvil', 'Chrome', 'Forge'], plant: ['Ivy', 'Fern', 'Thorn', 'Willow', 'Moss', 'Sage'], shadow: ['Shade', 'Raven', 'Dusk', 'Wraith', 'Nyx', 'Gloom'], light: ['Ray', 'Halo', 'Prism', 'Dawn', 'Gleam', 'Aurora'], sand: ['Mirage', 'Dusty', 'Sirocco', 'Oasis', 'Grit', 'Sahara'] });
