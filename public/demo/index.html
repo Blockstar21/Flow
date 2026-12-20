@@ -39,6 +39,12 @@ canvas{display:block;position:fixed;inset:0}
 #views{position:fixed;inset:0;pointer-events:none}
 .phud{position:absolute;top:0;bottom:0;overflow:hidden}
 .phud+.phud{border-left:3px solid #1d140c}
+.phud .ultr{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border-radius:12px;background:linear-gradient(90deg,#2a0f3acc,#4a1a66e6,#2a0f3acc);border:2px solid #d97bff;box-shadow:0 0 24px #d97bff88,0 6px 16px #0008;pointer-events:none;opacity:0;white-space:nowrap}
+.phud .ultr.on{animation:ultr 2.6s ease-out forwards}
+.phud .ultr .gl{border:0;padding:0;max-width:none;--el:#d97bff}
+.phud .ultr b{display:block;font:900 italic 15px/1 Rubik;color:#fff;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 10px #d97bff}
+.phud .ultr small{display:block;font:600 11px Rubik;color:#e8c8ff;margin-top:3px}
+@keyframes ultr{0%{opacity:0;transform:translateX(-50%) scale(1.5)}10%{opacity:1;transform:translateX(-50%) scale(1)}16%{transform:translateX(-50%) scale(1.06)}22%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
 .phud .hm{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%) rotate(45deg);opacity:0;pointer-events:none}
 .phud .hm i{position:absolute;background:#fff;box-shadow:0 0 3px #000,0 0 8px #fff8;border-radius:2px}
 .phud .hm i:nth-child(1){left:calc(50% - 1.5px);top:0;width:3px;height:32%}.phud .hm i:nth-child(2){left:calc(50% - 1.5px);bottom:0;width:3px;height:32%}
@@ -4858,6 +4864,20 @@ function sfxImpact(p, sh) {
   else nz(o, t, .3, { type: 'bandpass', f0: 1500, f1: 500, q: .8, peak: .35 });
 }
 // danger feedback: a red edge flash when you're hit, an arc pointing at whoever hit you, and a pulsing red edge and heartbeat when your health is low
+// when your Aura fills, a prompt pops up with the button to press and your ultimate's name, with a chime and a purple pulse around you
+function ultReadyTick(L) {
+  const f = L.f, full = f.alive && f.aura >= 100 && state === 'play' && !REPLAY;
+  if (full && !L.ultWas) {
+    let m = L.ultr; if (!m) { m = L.ultr = document.createElement('div'); m.className = 'ultr'; L.el.append(m); }
+    const kind = L.src && L.src.pad != null && !L.src.kbm ? 'pad' : inputKind();
+    const key = kind === 'pad' ? 'LT' : kind === 'touch' ? 'Aura' : KEYS[4];
+    m.innerHTML = `<span class="gl">${glyph(key, kind)}</span><span><b>Ultimate ready</b><small></small></span>`; m.querySelector('small').textContent = f.E.ab[4].n;
+    m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
+    shock(f.pos.clone().setY(.1), 0xd97bff, 2.2, .5); for (let k = 0; k < 20; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(.2, 1.8), R(-.5, .5))), new V3(R(-1, 1), R(1.5, 3.5), R(-1, 1)), new THREE.Color(1.3, .6, 1.6), R(.06, .12), R(.5, .9), -.5);
+    if (AU && L === locals[0]) { const t = AU.c.currentTime + .005, o = bus(null, .3, .3); [1, 1.26, 1.5, 2].forEach((m2, i) => tone(o, t + i * .06, .5, { type: 'triangle', f0: 523 * m2, peak: .3 })); }
+  }
+  L.ultWas = full;
+}
 function dmgDir(L, p, dmg) {
   if (!L.el || !L.cam) return; const z = L.el.querySelectorAll('.dmgd'); if (z.length > 3) z[0].remove();
   const dx = p.x - L.f.pos.x, dz = p.z - L.f.pos.z; if (dx * dx + dz * dz < .5) return;
@@ -6340,7 +6360,7 @@ function frame(now) {
         cssPct(L.hpfill, f.hp); if (f.hp < L.chipV) { L.chipT += dt; if (L.chipT > .45) L.chipV = Math.max(f.hp, L.chipV - dt * 60); } else { L.chipV = f.hp; L.chipT = 0; } cssPct(L.hpchip, L.chipV); tog(L.hpbar, 'low', f.hp > 0 && f.hp < 30); { const hn = String(Math.ceil(f.hp)); if (L.hpnum.textContent !== hn) L.hpnum.textContent = hn; }
         f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(L.slots[i], '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(2)); tog(L.slots[i], 'ready', f.cd[i] <= 0 && ok); tog(L.slots[i], 'low', !ok); });
         if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { cssV(btn, '--p', (f.cd[9] / 6).toFixed(2)); return; } if (i === 'h') { tog(btn, 'low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { tog(btn, 'low', f.flow < DODGE_COST); cssV(btn, '--p', Math.max(0, f.dodgeCd / .7).toFixed(2)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(btn, '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(2)); tog(btn, 'ready', f.cd[+i] <= 0 && ok); tog(btn, 'low', !ok); });
-        cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100); dangerHud(L, dt);
+        cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100); dangerHud(L, dt); ultReadyTick(L);
         f.lowFlow = (f.lowFlow || 0) - dt; tog(L.flowbar, 'warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
         for (const o of fighters) {
