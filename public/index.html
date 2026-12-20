@@ -20,7 +20,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="/soldier.gltf.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="/soldier.glb" as="fetch" crossorigin="anonymous">
 <meta name="theme-color" content="#1d140c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1414,7 +1414,10 @@ if (HI && THREE.EffectComposer) {
     }));
   } catch (e) { console.warn('post off', e); composer = null; }
 }
+let SHF = 0;
 function drawViews(views) {
+  // when the frame rate is struggling, refresh the sun's shadows every other frame instead of every frame
+  SHF++; if (AQ.lvl >= 2) { renderer.shadowMap.autoUpdate = false; if (SHF % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;
   if (!composer) { renderer.setRenderTarget(null); renderer.setScissorTest(views.length > 1); for (const v of views) { renderer.setViewport(v.x, 0, v.w, innerHeight); renderer.setScissor(v.x, 0, v.w, innerHeight); renderer.render(scene, v.cam); } return; }
   viewsPass.views = views; composer.render();
 }
@@ -1609,7 +1612,7 @@ const STYLE = {
   zeus: { sp: [1.1, 1.03, 1.06], arm: 1.1, leg: 1.04, hd: .96, lean: -.05, spread: .1, knee: .04, bob: [.01, 1.5], sway: 0, guard: 'stiff', rs: 1 },
   poseidon: { sp: [1.12, 1.03, 1.08], arm: 1.12, leg: 1.06, hd: .95, lean: 0, spread: .12, knee: .06, bob: [.012, 1.3], sway: .05, guard: 'low', rs: .95 }
 };
-const _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sv = new V3(), _sf = new V3(), _ss = new V3();
+const _mkP = [0, 1, 2, 3].map(() => new V3()), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sv = new V3(), _sf = new V3(), _ss = new V3();
 // rotate a bone about a world axis, keeping the animation underneath
 function rotW(bone, axis, ang) {
   if (!bone || !ang) return;
@@ -1647,9 +1650,9 @@ function styleTick(f, dt, speed, busy) {
   const aw = w * Math.max(0, 1 - speed / 9) * (f.grounded ? 1 : .4);
   if (busy || aw < .05 || !b.bones.rArm) return;
   const bb = b.bones; BONE_W = aw * .7;
-  const dn = _sv.set(0, -1, 0), d1 = new V3(), d2 = new V3();
+  let mi = 0;
   const arms = (l1, l2, r1, r2) => { pointBone(bb.lArm, bb.lFore, l1); pointBone(bb.lFore, bb.lHand, l2); pointBone(bb.rArm, bb.rFore, r1); pointBone(bb.rFore, bb.rHand, r2); };
-  const mk = (fw, sd, up) => new V3().addScaledVector(_sf, fw).addScaledVector(_ss, sd).add(new V3(0, up, 0)).normalize();
+  const mk = (fw, sd, up) => { const v = _mkP[mi++]; return v.set(0, up, 0).addScaledVector(_sf, fw).addScaledVector(_ss, sd).normalize(); };
   if (S.guard === 'fists') { const p = Math.sin(t * 7) * .1; arms(mk(.35, .35, -1), mk(1, .15, .9 + p), mk(.35, -.35, -1), mk(1, -.15, .9 - p)); }
   else if (S.guard === 'low') arms(mk(.2, .55, -1), mk(.9, .2, -.2), mk(.2, -.55, -1), mk(.9, -.2, -.2));
   else if (S.guard === 'claw') arms(mk(.6, .4, -.8), mk(1, .3, -.1), mk(.6, -.4, -.8), mk(1, -.3, -.1));
@@ -3543,12 +3546,25 @@ function startOffline() {
   buildFromRoster(offlineRoster());
   startRound();
 }
+// Compile every effect shader once per realm before the fight, so the first fireball or wall doesn't stutter (phones especially)
+const WARMED = new Set();
+function warmShaders() {
+  const key = MAPK + ':' + (HI ? 1 : 0) + ':' + WX + ':' + PHASE; if (WARMED.has(key)) return; WARMED.add(key);
+  const grp = new THREE.Group(), geo = new THREE.BoxGeometry(.01, .01, .01), seen = new Set();
+  const addM = m => { if (!m || seen.has(m)) return; seen.add(m); if (m.isSpriteMaterial) grp.add(new THREE.Sprite(m)); else if (m.isLineBasicMaterial) grp.add(new THREE.Line(geo, m)); else if (m.isMaterial) grp.add(new THREE.Mesh(geo, m)); };
+  for (const reg of [pMat, shellMats, haloMat, towerMat, wallMat, debMat, PM, GEARM, travMat]) for (const k in reg) addM(reg[k]);
+  for (const m of [boltMat, ruinMat, runeMat]) addM(m);
+  grp.position.set(0, -50, 0); scene.add(grp);
+  const L = locals[0];
+  try { renderer.compile(scene, L ? L.cam : menuCam); } catch (e) {}
+  scene.remove(grp); geo.dispose();
+}
 function startRound() {
   lastWin = -1;
   clearArena(); recReset(); slowT = 0; roundClock = 0; spawnArena(); rollRound();
   for (const f of fighters) f.reset(spawnFor(f), f.team ? Math.PI : 0);
   for (const L of locals) { L.yaw = L.f.team ? Math.PI : 0; L.pitch = .22; L.camPos.copy(L.f.pos).add(new V3(0, 4, L.f.team ? 8 : -8)); }
-  state = 'count'; timer = 3;
+  state = 'count'; timer = 3; warmShaders();
   updatePips();
 }
 function updatePips() { [0, 1].forEach(t => [...$('pip' + t).children].forEach((s, i) => s.classList.toggle('on', i < score[t]))); }
@@ -3888,7 +3904,7 @@ function wsRoom() {
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (typeof m.t === 'string' && m.t.startsWith('qm')) { if (api.onQM) api.onQM(m); } else if (cur) cur._msg(m); };
   });
 }
-const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0 };
+const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], castAt: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0 };
 let G = null; // host's match state, shared in presence
 let myTeamPick = 0, lobbyQ = 0;
 async function ensureRoom() {
@@ -3907,7 +3923,7 @@ function onNetClosed() {
 function netCast(f, i, o, d, mods) {
   if (!NET.on || !f.auth) return;
   NET.casts.push([++NET.seq, f.id, i, r2(o.x), r2(o.y), r2(o.z), r2(d.x), r2(d.y), r2(d.z), mods | 0]);
-  if (NET.casts.length > 8) NET.casts.shift();
+  NET.castAt.push(performance.now()); if (NET.casts.length > 8) { NET.casts.shift(); NET.castAt.shift(); }
 }
 function netPeers() { return NET.r ? NET.r.peers().filter(p => p.presence && typeof p.presence.n === 'string') : []; }
 function hostPeer() { const ps = netPeers().slice().sort((a, b) => ((a.presence.j || 0) - (b.presence.j || 0)) || (a.peer < b.peer ? -1 : 1)); return ps[0] || null; }
@@ -3919,7 +3935,7 @@ async function joinRoom(code) {
   const room = await ensureRoom();
   if (!room) { $('onnote').textContent = 'Could not reach the game server. Check your connection and try again.'; return; }
   try { NET.r = await room.join('tf-' + code); } catch (e) { $('onnote').textContent = e && e.message === 'full' ? 'That room is full (8 players).' : 'Could not join that room right now. Try again in a moment.'; return; }
-  NET.code = code; NET.on = true; NET.joinedAt = Date.now(); NET.last = {}; NET.mid = ''; NET.rid = 0; NET.casts = []; G = null;
+  NET.code = code; NET.on = true; NET.joinedAt = Date.now(); NET.last = {}; NET.mid = ''; NET.rid = 0; NET.casts = []; NET.castAt = []; G = null;
   NET.r.onPeers(ch => {
     const me = ch.peers.find(p => p.isMe && p.sameTab); if (me) NET.me = me.peer;
     if (state === 'menu' && !lobbyQ) lobbyQ = setTimeout(() => { lobbyQ = 0; if (state === 'menu') renderLobby(); }, 200);
@@ -4016,6 +4032,8 @@ function netTick(dt) {
   if (NET.sendT <= 0) {
     NET.sendT = 1 / 15;
     const me = fighters.find(f => f.kind === 'local');
+    // casts are resent for 1.5s (covers lost or late updates), then dropped from the payload
+    { const tn = performance.now(); while (NET.castAt.length && tn - NET.castAt[0] > 1500) { NET.castAt.shift(); NET.casts.shift(); } }
     const pr = { m: NET.mid || null, c: NET.casts.slice(), s: me && state !== 'menu' ? fState(me) : null };
     if (NET.host && G) { pr.g = G; pr.b = fighters.filter(f => f.kind === 'bot').map(f => [f.id, ...fState(f)]); } else { pr.g = null; pr.b = null; }
     NET.r.presence(pr).catch(() => {});
@@ -4071,6 +4089,13 @@ function adaptQuality(dt) {
   { const want = lvl >= 3 ? 1024 : (HI && !MOBILE ? 4096 : 2048); if (sun.shadow.mapSize.x !== want) { sun.shadow.mapSize.set(want, want); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   resize();
 }
+// HUD writes only touch the page when a value actually changes (saves style work every frame on phones)
+const _dc = new WeakMap();
+const _dcOf = el => { let c = _dc.get(el); if (!c) _dc.set(el, c = {}); return c; };
+function css(el, k, v) { const c = _dcOf(el); if (c[k] !== v) { c[k] = v; el.style[k] = v; } }
+function cssV(el, k, v) { const c = _dcOf(el); if (c[k] !== v) { c[k] = v; el.style.setProperty(k, v); } }
+function cssPct(el, v) { css(el, 'width', Math.round(Math.max(0, v) * 2) / 2 + '%'); }
+function tog(el, k, on) { const c = _dcOf(el), key = 'c:' + k; on = !!on; if (c[key] !== on) { c[key] = on; el.classList.toggle(k, on); } }
 function frame(now) {
   requestAnimationFrame(frame);
   const realDt = Math.min(.05, (now - last) / 1000); last = now;
@@ -4102,19 +4127,19 @@ function frame(now) {
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
       locals.forEach((L, li) => {
         const f = L.f;
-        L.hpfill.style.width = f.hp + '%'; L.hpnum.textContent = Math.ceil(f.hp);
-        f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; L.slots[i].style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(3)); L.slots[i].classList.toggle('ready', f.cd[i] <= 0 && ok); L.slots[i].classList.toggle('low', !ok); });
-        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { btn.style.setProperty('--p', (f.cd[9] / 6).toFixed(3)); return; } if (i === 'h') { btn.classList.toggle('low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { btn.classList.toggle('low', f.flow < DODGE_COST); btn.style.setProperty('--p', Math.max(0, f.dodgeCd / .7).toFixed(3)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; btn.style.setProperty('--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(3)); btn.classList.toggle('ready', f.cd[+i] <= 0 && ok); btn.classList.toggle('low', !ok); });
-        L.flowfill.style.width = f.flow + '%'; L.aurafill.style.width = f.aura + '%'; L.aurabar.classList.toggle('full', f.aura >= 100);
-        f.lowFlow = (f.lowFlow || 0) - dt; L.flowbar.classList.toggle('warn', f.lowFlow > 0);
+        cssPct(L.hpfill, f.hp); { const hn = String(Math.ceil(f.hp)); if (L.hpnum.textContent !== hn) L.hpnum.textContent = hn; }
+        f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(L.slots[i], '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(2)); tog(L.slots[i], 'ready', f.cd[i] <= 0 && ok); tog(L.slots[i], 'low', !ok); });
+        if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { cssV(btn, '--p', (f.cd[9] / 6).toFixed(2)); return; } if (i === 'h') { tog(btn, 'low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { tog(btn, 'low', f.flow < DODGE_COST); cssV(btn, '--p', Math.max(0, f.dodgeCd / .7).toFixed(2)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(btn, '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(2)); tog(btn, 'ready', f.cd[+i] <= 0 && ok); tog(btn, 'low', !ok); });
+        cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100);
+        f.lowFlow = (f.lowFlow || 0) - dt; tog(L.flowbar, 'warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
         for (const o of fighters) {
           const t = o.tags[li]; if (!t) continue;
           const s = toView(L, o.pos.clone().add(new V3(0, 2.3, 0)));
-          t.style.display = s.on && o.burrow <= 0 && !o.hiddenNow ? '' : 'none';
-          t.style.left = s.x + 'px'; t.style.top = s.y + 'px';
-          t.className = (o.alive ? '' : 'dead') + (L.lock === o ? ' lockon' : '');
-          t.lastChild.firstChild.style.width = o.hp + '%';
+          const vis = s.on && o.burrow <= 0 && !o.hiddenNow; css(t, 'display', vis ? '' : 'none'); if (!vis) continue;
+          css(t, 'left', Math.round(s.x) + 'px'); css(t, 'top', Math.round(s.y) + 'px');
+          const cn = (o.alive ? '' : 'dead') + (L.lock === o ? ' lockon' : ''); if (t.className !== cn) t.className = cn;
+          cssPct(t.lastChild.firstChild, o.hp);
         }
       });
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; const s = toView(p.L, p.p); p.d.style.left = s.x + 'px'; p.d.style.top = s.y + 'px'; if (p.t <= 0) { p.d.remove(); pops.splice(i, 1); } }
@@ -4292,7 +4317,7 @@ function boot(d) {
   requestAnimationFrame(frame);
   const ready = () => { $('play').disabled = false; $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight'; };
   try {
-    new THREE.GLTFLoader().load('soldier.gltf.json', g => { MODEL = g; $('load').textContent = ''; ready(); },
+    new THREE.GLTFLoader().load('soldier.glb', g => { MODEL = g; $('load').textContent = ''; ready(); },
       x => { $('load').textContent = `Loading characters… ${(x.loaded / 1e6).toFixed(1)} MB`; },
       () => { $('load').textContent = 'Characters could not load, using simple ones.'; ready(); });
   } catch (e) { ready(); }

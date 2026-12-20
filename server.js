@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 // Compressed copies of static files, kept in memory (keyed by path + mtime) so each is compressed once
-const ZCACHE = new Map(), COMPRESS = new Set(['.html', '.js', '.json', '.css', '.webmanifest', '.svg']);
+const ZCACHE = new Map(), COMPRESS = new Set(['.html', '.js', '.json', '.glb', '.css', '.webmanifest', '.svg']);
 const { WebSocketServer } = require('ws');
 
 const PUB = path.join(__dirname, 'public');
