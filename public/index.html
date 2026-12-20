@@ -1760,6 +1760,7 @@ class F {
     if (!replay && this.trav) { this.trav = false; this.runT = .8; }
     if (!replay && a.ult && this.kind === 'local') { dailyEvent('ult'); say(this, (VOICE[this.el] || {}).ult); }
     if (!replay && a.ult && this.boss) say(this, (VOICE[this.el] || {}).ult);
+    if (!replay) specialCam(this, a);
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
     if (mods) { a = modAb(a, mods); if (this.kind === 'local' && !REPLAY) popNum(this.pos.clone().add(new V3(0, 2.9, 0)), MODNAME(mods), '#ffd27a'); }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
@@ -2568,6 +2569,65 @@ function travTick(f, dt) {
     }
   }
 }
+// ---------- Element shaders, precipitation, lightning light, special-move camera ----------
+const FX_U = { time: { value: 0 } };
+pMat.fire = new THREE.ShaderMaterial({
+  uniforms: { time: FX_U.time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `uniform float time; varying vec3 vN; varying vec3 vV; varying float vNz;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+    float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    void main(){ float nz = n3(position*7. + vec3(0., -time*9., time*3.)); vNz = nz; vec3 p = position + normal * (nz - .35) * .22;
+      vec4 mv = modelViewMatrix * vec4(p,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float time; varying vec3 vN; varying vec3 vV; varying float vNz;
+    void main(){ float fr = pow(1. - abs(dot(vN, vV)), 1.6); float core = 1. - fr;
+      vec3 c = mix(vec3(2.3,.42,.05), vec3(2.6,1.25,.32), core) + vec3(1.,.75,.4) * pow(core, 6.) * 1.2;
+      float flick = .8 + .2 * sin(time * 31. + vNz * 9.);
+      gl_FragColor = vec4(c * flick * (.55 + vNz * .7), clamp(core * 1.4 + .15, 0., 1.)); }`
+});
+if (HI) {
+  pMat.tsunami = new THREE.MeshPhysicalMaterial({ color: 0x3fb9d6, roughness: .05, metalness: 0, transmission: .85, thickness: 1.4, ior: 1.33, transparent: true, opacity: .9, side: THREE.DoubleSide, envMapIntensity: 1.8, emissive: 0x0a3a44, emissiveIntensity: .35 });
+  pMat.ice = new THREE.MeshPhysicalMaterial({ color: 0xd8f4ff, emissive: 0x3a98d0, emissiveIntensity: .9, roughness: .04, metalness: 0, transmission: .6, thickness: .6, ior: 1.31, envMapIntensity: 2 });
+}
+if (pMat.blade) { pMat.blade.roughness = .08; pMat.blade.envMapIntensity = 2.4; pMat.blade.color.set(0xf2f6fa); }
+// Precipitation: rain streaks and snow that follow the camera (cheap, shader-animated)
+const PRECIP = (() => {
+  const N = HI ? 2200 : 900, R0 = 26, H0 = 18;
+  const rp = new Float32Array(N * 6), rs = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { const x = (Math.random() * 2 - 1) * R0, z = (Math.random() * 2 - 1) * R0, y = Math.random() * H0, s = Math.random(); rp.set([x, y, z, x - .12, y + .9, z - .06], i * 6); rs[i * 2] = rs[i * 2 + 1] = s; }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('seed', new THREE.BufferAttribute(rs, 1));
+  const U = { time: FX_U.time, cam: { value: new V3() }, fall: { value: 34 }, col: { value: new THREE.Color(.7, .78, .9) }, op: { value: .45 } };
+  const vs = `uniform float time; uniform vec3 cam; uniform float fall; attribute float seed; varying float vA;
+    void main(){ vec3 p = position; float H = ${H0.toFixed(1)}; p.y = mod(p.y - time * fall * (.8 + seed * .4), H);
+      p.x += cam.x - mod(cam.x, 1.) ; p.z += cam.z - mod(cam.z, 1.); p.x += sin(time * .7 + seed * 6.) * (fall < 10. ? 1.2 : 0.); vA = smoothstep(0., 2., p.y) * smoothstep(H, H - 3., p.y);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); gl_PointSize = fall < 10. ? (3. + seed * 3.) * 300. / max(1., -(modelViewMatrix * vec4(p,1.)).z) * .045 : 1.; }`;
+  const fs = `uniform vec3 col; uniform float op; varying float vA; void main(){ gl_FragColor = vec4(col, op * vA); }`;
+  const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false }));
+  const sp = new Float32Array(N * 3); for (let i = 0; i < N; i++) sp.set([rp[i * 6], rp[i * 6 + 1], rp[i * 6 + 2]], i * 3);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('seed', new THREE.BufferAttribute(rs.filter((_, i) => i % 2 === 0), 1));
+  const SU = { time: FX_U.time, cam: U.cam, fall: { value: 2.2 }, col: { value: new THREE.Color(1, 1, 1) }, op: { value: .85 } };
+  const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: SU, vertexShader: vs, fragmentShader: `uniform vec3 col; uniform float op; varying float vA; void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .2, length(d)); gl_FragColor = vec4(col, op * vA * a); }`, transparent: true, depthWrite: false }));
+  rain.frustumCulled = snow.frustumCulled = false; rain.visible = snow.visible = false; scene.add(rain, snow);
+  return { rain, snow, U };
+})();
+let LFLASH = 0;
+function precipTick(dt, camPos) {
+  FX_U.time.value = GT.value;
+  if (camPos) PRECIP.U.cam.value.copy(camPos);
+  const inPlay = state !== 'menu';
+  PRECIP.rain.visible = WX === 'storm';
+  PRECIP.snow.visible = CUR === MAPS.water && (inPlay || true);
+  if (LFLASH > 0) { LFLASH -= dt; const k = Math.max(0, LFLASH) / .35; hemi.intensity = (CUR.hemi[2]) * (1 + k * 3); }
+}
+// Hook storm lightning to light the arena
+function stormFlash() { LFLASH = .35; }
+// Dramatic camera for specials and Aura moves (local caster or bosses)
+function specialCam(f, a) {
+  if (REPLAY || tut || PRACTICE || CINE) return;
+  if (!(a.ult || (a.ac && a.k !== 'tower'))) return;
+  if (f.kind !== 'local' && !f.boss) return;
+  CINE = { p: f.pos.clone(), start: performance.now(), dur: a.ult ? 900 : 600, sp: 1, follow: f };
+  hitstop(a.ult ? .55 : .35, .35);
+}
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
   if (sh === 'dolphin') shakeAt(p.pos, .3, 9);
@@ -2662,7 +2722,7 @@ function weatherTick(dt) {
   const c = locals[0].f.pos;
   if (WX === 'storm') {
     for (let i = 0; i < 6; i++) if (Math.random() < dt * 60) dust.emit(new V3(c.x + R(-22, 22), R(10, 16), c.z + R(-22, 22)), new V3(-2, -28, -1), C(0xa8c0e0), R(.05, .09), .55, 0, .55);
-    if (Math.random() < dt * .2) { const a = R(0, 6.3), d = R(60, 140), top = new V3(c.x + Math.cos(a) * d, 70, c.z + Math.sin(a) * d); boltLine(top, top.clone().add(new V3(R(-8, 8), -R(45, 65), R(-8, 8))), .3, .5); flashAt(top.clone().setY(40), 0xdfe8ff, 3, .3, 200); sfxThunder(top, .35); }
+    if (Math.random() < dt * .2) { const a = R(0, 6.3), d = R(60, 140), top = new V3(c.x + Math.cos(a) * d, 70, c.z + Math.sin(a) * d); boltLine(top, top.clone().add(new V3(R(-8, 8), -R(45, 65), R(-8, 8))), .3, .5); flashAt(top.clone().setY(40), 0xdfe8ff, 3, .3, 200); sfxThunder(top, .35); stormFlash(); }
   } else if (WX === 'heat') { if (Math.random() < dt * 25) glow.emit(new V3(c.x + R(-20, 20), .3, c.z + R(-20, 20)), new V3(0, R(1, 2.5), 0), C(0xffb070), R(.08, .16), R(1.2, 2), -.3, .5); }
   else if (WX === 'fog') { if (Math.random() < dt * 8) dust.emit(new V3(c.x + R(-18, 18), R(.3, 2.5), c.z + R(-18, 18)), new V3(R(-.4, .4), 0, R(-.4, .4)), C(0xc8ccd0), R(2.5, 4.5), R(2, 3.5), 0, .18, 1.5); }
   else if (WX === 'gale') { if (Math.random() < dt * 30) dust.emit(new V3(c.x - 20, R(.3, 5), c.z + R(-20, 20)), new V3(R(14, 22), R(-.5, .5), R(-2, 2)), Math.random() < .4 ? COL.leaf || COL.dirt2 : COL.dirt2, R(.08, .2), R(1.2, 2), 0, .7); }
@@ -2761,7 +2821,7 @@ function stopReplay() {
 }
 function cineCam(L, dt) {
   let p = null, r = 5.2, h = 2, spd = .7;
-  if (CINE) { if (performance.now() - CINE.start > CINE.dur) CINE = null; else p = CINE.p; }
+  if (CINE) { if (performance.now() - CINE.start > CINE.dur) CINE = null; else { p = CINE.follow ? CINE.follow.pos.clone() : CINE.p; if (CINE.follow) { r = 4.6; h = 1.4; spd = .9; } } }
   if (!p && REPLAY) {
     const v = REPLAY.focus, alive = fighters.filter(f => f.alive);
     if (v && v.alive) { let near = null, nd = 1e9; for (const f of alive) if (f.team !== v.team) { const d = f.pos.distanceTo(v.pos); if (d < nd) { nd = d; near = f; } } p = near && nd < 25 ? v.pos.clone().lerp(near.pos, .5) : v.pos.clone(); r = Math.max(7, Math.min(16, nd * .8 + 4)); }
@@ -3860,7 +3920,7 @@ function frame(now) {
     menuCam.position.set(Math.sin(menuAng) * 34, 7, Math.cos(menuAng) * 34); menuCam.lookAt(0, 2, 0);
     sun.position.copy(sunDir).multiplyScalar(100); sun.target.position.set(0, 0, 0);
     menuPad(); settingsPadTick(); mapTick(dt);
-    updateFx(dt, menuCam.position);
+    updateFx(dt, menuCam.position); precipTick(dt, menuCam.position);
     drawViews([{ cam: menuCam, x: 0, w: innerWidth }]);
   } else {
     if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
@@ -3896,7 +3956,7 @@ function frame(now) {
         }
       });
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; const s = toView(p.L, p.p); p.d.style.left = s.x + 'px'; p.d.style.top = s.y + 'px'; if (p.t <= 0) { p.d.remove(); pops.splice(i, 1); } }
-      updateFx(dt, locals[0] && locals[0].cam.position);
+      updateFx(dt, locals[0] && locals[0].cam.position); precipTick(dt, locals[0] && locals[0].cam.position);
       drawViews(locals.map(L => ({ cam: L.cam, x: L.x, w: L.w })));
     }
   }
