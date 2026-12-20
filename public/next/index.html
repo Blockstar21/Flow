@@ -2895,6 +2895,7 @@ function quake(o, a) {
   if (qc) { if (a.ult) ultFx(o, a); shock(o.pos.clone().setY(.1), QHEX[a.vis], a.rad, .7); flashAt(o.pos.clone().setY(2), QHEX[a.vis], a.vis === 'light' ? 9 : 4, .6, a.rad * 2); shakeAt(o.pos, 1, a.rad * 3); for (let k = 0; k < 90; k++) { const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5), v = new V3(Math.cos(ang) * a.rad * 2.2, R(1, 5), Math.sin(ang) * a.rad * 2.2); (a.vis === 'light' || a.vis === 'shadow' ? glow : dust).emit(p, v, COL[qc[k % 2]], R(.4, .9), .6, a.vis === 'light' || a.vis === 'shadow' ? 0 : 10, .9, 1); }
     for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth && !a.root) f.vy = Math.max(f.vy, 6); }
     return; }
+  if (a.ult) ultFx(o, a);
   shock(o.pos.clone().setY(.1), ice ? 0x9fe4ff : 0xd8a868, a.rad, .7); shock(o.pos.clone().setY(.1), ice ? 0xffffff : 0xffd8a0, a.rad * .6, .5); shakeAt(o.pos, 1, a.rad * 3); flashAt(o.pos.clone().setY(2), ice ? 0x9fe4ff : 0xffb060, 5, .6, a.rad * 2);
   for (let k = 0; k < 90; k++) {
     const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5);
@@ -2971,8 +2972,20 @@ function ultFx(o, a) {
       fun.scale.set(r, .25 + grow * .8 * (1 - out), r); fun.rotation.y += dt * 3.2; fm.opacity = 1 - out;
       for (let j = 0; j < 3; j++) { const ang = R(0, 6.283), rr = R(.3, 1) * r; dust.emit(new V3(o.pos.x + Math.cos(ang) * rr, .15, o.pos.z + Math.sin(ang) * rr), new V3(-Math.sin(ang) * 6 - Math.cos(ang) * 3, R(.5, 2), Math.cos(ang) * 6 - Math.sin(ang) * 3), Math.random() < .5 ? COL.sand : COL.sand2, R(.4, .9), .7, 10); }
     } });
+  } else if (a.vis === 'rock' || a.vis === 'ice') { // earthquake / glacier: waves of jagged stone or ice spires erupt outward ring by ring, then sink
+    const ice = a.vis === 'ice', sp = [];
+    for (let ring = 0; ring < 3; ring++) { const n = 7 + ring * 5, rr = a.rad * (.32 + ring * .3); for (let k = 0; k < n; k++) { const ang = k / n * 6.283 + ring * .37 + R(-.12, .12), m = new THREE.Mesh(SPIREGEO[k % 3], ice ? wallMat.ice : wallMat.stone);
+      const h = (ice ? 2.6 : 2.8) * R(.7, 1.25) * (1.15 - ring * .18), w = (ice ? .55 : 1.5) * R(.8, 1.2); m.position.set(Math.cos(ang) * rr * R(.9, 1.1), 0, Math.sin(ang) * rr * R(.9, 1.1)); m.rotation.set(Math.sin(ang) * R(.15, .35), R(0, 6.28), -Math.cos(ang) * R(.15, .35), 'YXZ');
+      m.castShadow = !ice; m.scale.set(w, .001, w); g.add(m); sp.push({ m, h, w, d: .05 + ring * .12 + R(0, .05) }); } }
+    decal(o.pos, ice ? 0xbfeaff : 0x2a2016, a.rad * .95, 7, ice ? .55 : .7, ice, ice ? 'frost' : 'crack');
+    ULTFX.push({ g, t: 0, life: ice ? (a.root || 2) + .7 : 1.6, up(u, k) {
+      const T = u.t, hold = u.life - .45;
+      for (const q of sp) { const gk = Math.min(1, Math.max(0, (T - q.d) / .14)), e = gk < 1 ? gk * (2 - gk) * 1.15 : 1, sink = T > hold ? Math.min(1, (T - hold) / .4) : 0; q.m.scale.set(q.w, Math.max(.001, q.h * Math.min(e, 1.15 - (e > 1 ? 0 : 0)) * (1 - sink)), q.w);
+        if (gk > 0 && !q.fx) { q.fx = 1; const p = q.m.getWorldPosition(new V3()); if (ice) { glow.emit(p.clone().setY(.4), rv(2, 3), COL.ice, R(.5, .9), .5); dust.emit(p.clone().setY(.3), rv(2, 2), COL.ice2, R(.4, .8), .6, 6); } else { debris(p.clone().setY(.2), 'rock', 2, 5); dust.emit(p.clone().setY(.3), rv(3, 3), COL.dirt, R(.8, 1.4), .8, 12); } } }
+    } });
   } else { scene.remove(g); }
 }
+const SPIREGEO = [0, 1, 2].map(v => { const g = new THREE.ConeGeometry(.5, 1, 5 + v, 3); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y < .49) { q.setX(i, q.getX(i) * R(.75, 1.25)); q.setZ(i, q.getZ(i) * R(.75, 1.25)); q.setY(i, y + R(-.06, .06)); } } g.translate(0, .45, 0); g.computeVertexNormals(); return g; });
 const HEDGE_SAND = [new THREE.Color(0xd8b070).convertSRGBToLinear(), new THREE.Color(0x9a7440).convertSRGBToLinear()];
 function ultFxTick(dt) { for (let i = ULTFX.length - 1; i >= 0; i--) { const u = ULTFX[i]; u.t += dt; const k = u.t / u.life; if (k >= 1) { scene.remove(u.g); if (u.dispose) u.dispose(); ULTFX.splice(i, 1); continue; } u.up(u, k, dt); } }
 function ultFxClear() { ULTFX.splice(0).forEach(u => { scene.remove(u.g); if (u.dispose) u.dispose(); }); }
