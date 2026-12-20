@@ -2637,6 +2637,25 @@ function styleBones(b) {
   const f = n => findBone(b.root, n);
   return b.sb = { hips: f('Hips'), spine: f('Spine'), sp1: f('Spine1'), sp2: f('Spine2'), neck: f('Neck'), lUp: f('LeftUpLeg'), rUp: f('RightUpLeg'), lLeg: f('LeftLeg'), rLeg: f('RightLeg'), lArm: f('LeftArm'), rArm: f('RightArm'), lFoot: f('LeftFoot'), rFoot: f('RightFoot') };
 }
+// victory celebration: blends in from whatever the fighter was doing, a fist pump with a dip and spring, then both arms up in a swaying V with real hops
+function cheerPose(f, b, fwd, side) {
+  const B = b.bones, t = f.cheerT, k = f.cheerK, e = k * k * (3 - 2 * k), sb = styleBones(b), sm = x => x * x * (3 - 2 * x);
+  const back = x => { const c = 1.7, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
+  const tuck = _cp1.set(0, -1, 0).addScaledVector(side, .35).addScaledVector(fwd, .3).normalize(), tuckF = _cp2.copy(fwd).addScaledVector(side, -.7).add(_cp3.set(0, .45, 0)).normalize();
+  const pumpUp = _cp4.copy(UP).addScaledVector(side, -.14).addScaledVector(fwd, .16).normalize(), low = _cp5.copy(fwd).multiplyScalar(.3).add(_cp3.set(0, -1, 0)).addScaledVector(side, -.25).normalize();
+  const sw = Math.sin(t * 2.6) * .16, lV = _cp6.copy(UP).addScaledVector(side, .5 + sw).addScaledVector(fwd, .12).normalize(), rV = _cp7.copy(UP).addScaledVector(side, -(.5 - sw)).addScaledVector(fwd, .12).normalize();
+  const u = Math.min(1, t / .75), hb = sm(Math.min(1, Math.max(0, t - .75) / .35));
+  const rA = low.clone().lerp(pumpUp, back(Math.min(1, u * 1.6))).normalize().lerp(rV, hb).normalize(), lA = tuck.clone().lerp(lV, hb).normalize();
+  const rF = rA.clone().lerp(UP, .45).addScaledVector(side, .08 * hb).normalize(), lF = tuckF.clone().lerp(lA.clone().lerp(UP, .4).addScaledVector(side, -.08), hb).normalize();
+  if (sb.sp1) rotW(sb.sp1, UP, Math.sin(t * 1.3) * .12 * e * hb);
+  if (sb.neck) rotW(sb.neck, side, -.12 * e);
+  BONE_W = e; pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, rF); pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, lF); BONE_W = 1;
+  // dip before the pump, spring back up, then hop: a real arc in the air and a soft knee bend on each landing
+  let y = u < .25 ? -Math.sin(u / .25 * Math.PI * .5) * .14 : -.14 + sm((u - .25) / .75) * .14;
+  if (t > .75) { const c = ((t - .75) * 1.5) % 1, air = .55; y = c < air ? 4 * .26 * (c / air) * (1 - c / air) : -Math.sin((c - air) / (1 - air) * Math.PI) * .07; y *= hb; }
+  b.g.position.y += y * e;
+}
+const _cp1 = new V3(), _cp2 = new V3(), _cp3 = new V3(), _cp4 = new V3(), _cp5 = new V3(), _cp6 = new V3(), _cp7 = new V3();
 function styleTick(f, dt, speed, busy) {
   const b = f.body, S = STYLE[f.el]; if (!b.model || !S) return;
   const B = styleBones(b);
@@ -3082,14 +3101,16 @@ class F {
           const ox = this.hv.x / hs, oz = this.hv.z / hs; this.hv.set(this.mv.x / ml, 0, this.mv.z / ml).multiplyScalar(hs * .72); this.pivotT = .24; this.pivotCd = .45; this.pivotS = Math.sign(ox * this.mv.z - oz * this.mv.x) || 1;
           for (let k = 0; k < 12; k++) dust.emit(this.pos.clone().setY(.12).add(rv(.3, 0)), new V3(ox, 0, oz).multiplyScalar(R(2, 4)).add(new V3(0, R(.5, 1.4), 0)), COL.dirt2, R(.3, .55), R(.35, .55), 0, .6, 1);
           if (typeof sfxLand === 'function') sfxLand(this); } }
-      if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
-      else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
-      if (this.hangT > 0) { this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); } else if (this.mantleT > .05) this.hv.set(0, 0, 0);
-      this.pos.x += (this.hv.x + this.kb.x) * dt;
-      this.pos.z += (this.hv.z + this.kb.z) * dt;
-      this.kb.multiplyScalar(Math.exp(-(this.grounded ? 5 : 1.6) * dt));
+      // moved by the exact distance covered over the frame (not the end-of-frame speed), so a slow phone and a fast screen run, stop and get knocked back the same distance
+      let dxh, dzh;
+      if (spd === 0 || this.burrow > 0) { this.hv.set(this.mv.x * spd, 0, this.mv.z * spd); dxh = this.hv.x * dt; dzh = this.hv.z * dt; }
+      else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6, E = Math.exp(-acc * dt), tx = this.mv.x * spd, tz = this.mv.z * spd, hx0 = this.hv.x, hz0 = this.hv.z, q = (1 - E) / acc;
+        this.hv.lerp(tmpMv.set(tx, 0, tz), 1 - E); dxh = tx * dt + (hx0 - tx) * q; dzh = tz * dt + (hz0 - tz) * q; }
+      if (this.hangT > 0) { this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); dxh = dzh = 0; } else if (this.mantleT > .05) { this.hv.set(0, 0, 0); dxh = dzh = 0; }
+      { const kd = this.grounded ? 5 : 1.6, Ek = Math.exp(-kd * dt), qk = (1 - Ek) / kd;
+        this.pos.x += dxh + this.kb.x * qk; this.pos.z += dzh + this.kb.z * qk; this.kb.multiplyScalar(Ek); }
       this.coyote = this.grounded ? .12 : this.coyote - dt;
-      this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += this.vy * dt;
+      { const vy0 = this.vy; this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += (vy0 + this.vy) * .5 * dt; }
       if (this.hangT > 0) { this.pos.y = this.hangY; this.vy = 0; this.hangT -= dt; if (this.hangT <= 0 || !this.alive || this.root > 0 || this.launched > 0) ledgeMantle(this); }
       this.floor = Math.max(towerFloor(this), wallFloor(this));
       this.slideT -= dt; this.climbT -= dt;
@@ -3228,11 +3249,12 @@ class F {
       styleTick(this, dt, speed, posing || guarding || cheer0 || this.tauntT > 0);
       if (b.root && !(casting && this.castA && this.castA.anim === 'spin')) b.root.rotation.y = Math.PI;
       const cheer = (state === 'between' || state === 'over') && this.alive && this.team === lastWin;
+      this.cheerT = cheer ? (this.cheerT || 0) + dt : 0; this.cheerK = cheer ? Math.min(1, (this.cheerK || 0) + dt / .4) : 0;
       if ((cheer || this.tauntT > 0) && !posing && b.bones.rArm) {
         b.g.updateMatrixWorld(true); this.tauntT -= dt;
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = new V3(fwd.z, 0, -fwd.x), B = b.bones;
         const up1 = UP.clone().addScaledVector(side, .45).normalize(), up2 = UP.clone().addScaledVector(side, -.45).normalize();
-        if (cheer) { pointBone(B.rArm, B.rFore, up2); pointBone(B.rFore, B.rHand, up2); pointBone(B.lArm, B.lFore, up1); pointBone(B.lFore, B.lHand, up1); b.g.position.y += Math.abs(Math.sin(GT.value * 6)) * .25; }
+        if (cheer) cheerPose(this, b, fwd, side);
         else { const k = Math.sin(Math.min(1, (1.2 - this.tauntT) / .25) * Math.PI * .5); const fist = fwd.clone().multiplyScalar(.4).add(UP).normalize(); pointBone(B.rArm, B.rFore, fwd.clone().lerp(fist, k).normalize()); pointBone(B.rFore, B.rHand, UP.clone()); b.g.position.y += Math.abs(Math.sin(GT.value * 9)) * .12 * k; }
       } else if (this.tauntT > 0) this.tauntT -= dt;
       if (posing || guarding) {
