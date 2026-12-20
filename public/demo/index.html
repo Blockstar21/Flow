@@ -1655,12 +1655,12 @@ class F {
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
     this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
-    this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0;
+    this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0; this.trav = false; this.travNet = false;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
   }
-  destroy() { scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); this.tags.forEach(t => t.remove()); }
+  destroy() { if (this.travM) scene.remove(this.travM); scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); this.tags.forEach(t => t.remove()); }
   get grounded() { return this.pos.y <= (this.floor || 0) + .001; }
   dodge(dir) {
     if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < DODGE_COST) { if (this.kind === 'local' && this.flow < DODGE_COST) this.lowFlow = .4; return false; }
@@ -1758,6 +1758,7 @@ class F {
     if (!replay && (this.cd[i] > 0 || !this.alive || state !== 'play' || (this.burrow > 0 && a.k !== 'burrow'))) return false;
     if (!replay && a.ult && this.aura < 100) return false;
     if (!replay && !a.ult && !a.ac && this.flow < a.c) { if (this.kind === 'local') this.lowFlow = .4; return false; }
+    if (!replay && this.trav) { this.trav = false; this.runT = .8; }
     if (!replay && a.ult && this.kind === 'local') { dailyEvent('ult'); say(this, (VOICE[this.el] || {}).ult); }
     if (!replay && a.ult && this.boss) say(this, (VOICE[this.el] || {}).ult);
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
@@ -1847,7 +1848,7 @@ class F {
     if (this.auth) {
       if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
-      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1) * (this.charging > 0 ? .55 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? (this.trav ? 1.55 : 1.35) : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1) * (this.charging > 0 ? .55 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
@@ -1906,6 +1907,7 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.flinch > 0) { this.flinch -= dt; b.g.rotation.x -= Math.sin(Math.max(0, this.flinch) / .25 * Math.PI) * .32; }
+    travTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
@@ -2525,6 +2527,47 @@ function chargeTick(L, dt) {
   const was = L.chg; L.chg = Math.min(1.4, L.chg + dt); f.charging = L.chg;
   if ((was <= .45 && L.chg > .45) || (was <= 1.05 && L.chg > 1.05)) { popNum(f.pos.clone().add(new V3(0, 2.8, 0)), L.chg > 1.05 ? 'Max charge!' : 'Charged', '#ffd27a'); rumble(L, .3, .5, 90); shock(f.pos.clone().setY(.08), f.E.col, L.chg > 1.05 ? 3 : 2, .3); }
   if (Math.random() < dt * 30) { const hp = f.pos.clone().add(new V3(R(-.6, .6), R(.6, 1.8), R(-.6, .6))); glow.emit(hp, f.pos.clone().add(new V3(0, 1.3, 0)).sub(hp).multiplyScalar(2.5), C2(f), R(.1, .2) * (1 + L.chg), .4, 0, .9); }
+}
+// ---------- Element traversal: keep sprinting to switch to your element's travel form ----------
+const TRAV = {
+  earth: { n: 'Rock surf', board: 'slab', col: 0x8a6a4a }, sand: { n: 'Dune surf', board: 'slab', col: 0xd8b070 }, metal: { n: 'Magnet skate', board: 'plate', col: 0xcfd8e2 },
+  water: { n: 'Wave ride', board: 'wave', col: 0x3fb2ff }, poseidon: { n: 'Tide ride', board: 'wave', col: 0x15b89a },
+  fire: { n: 'Flame dash', fx: 'fire' }, air: { n: 'Wind glide', fx: 'air', hover: .35 }, zeus: { n: 'Lightning streak', fx: 'bolt' },
+  plant: { n: 'Vine skate', board: 'vine', col: 0x3f9f4a }, shadow: { n: 'Shade drift', fx: 'shade', hover: .2 }, light: { n: 'Light run', fx: 'light' }
+};
+const travGeo = { slab: new THREE.DodecahedronGeometry(.7, 0), plate: new THREE.BoxGeometry(.9, .08, 1.7), wave: new THREE.TorusGeometry(.95, .32, 8, 18, Math.PI), vine: new THREE.TorusKnotGeometry(.45, .08, 40, 6, 2, 3) };
+const travMat = {};
+function travMesh(f) {
+  const T = TRAV[f.el]; if (!T || !T.board) return null;
+  if (f.travM) return f.travM;
+  const k = f.el, mat = travMat[k] || (travMat[k] = T.board === 'wave' ? new THREE.MeshStandardMaterial({ color: T.col, emissive: T.col, emissiveIntensity: .35, transparent: true, opacity: .8, roughness: .1, metalness: .1 }) : new THREE.MeshStandardMaterial({ color: T.col, roughness: T.board === 'plate' ? .15 : .9, metalness: T.board === 'plate' ? 1 : 0, flatShading: T.board === 'slab' }));
+  const m = new THREE.Mesh(travGeo[T.board], mat); m.castShadow = true;
+  if (T.board === 'slab') m.scale.set(1.3, .28, 1.8);
+  if (T.board === 'wave') { m.rotation.order = 'YXZ'; }
+  if (T.board === 'vine') m.scale.set(1.2, .5, 1.6);
+  scene.add(m); m.visible = false; f.travM = m; return m;
+}
+function travTick(f, dt) {
+  const on = f.alive && (f.trav || f.travNet) && f.grounded, T = TRAV[f.el];
+  const m = T && T.board ? travMesh(f) : null;
+  f.travK = Math.max(0, Math.min(1, (f.travK || 0) + (on ? dt * 5 : -dt * 6)));
+  if (m) { m.visible = f.travK > .05; if (m.visible) { const s = .4 + .6 * f.travK; m.position.set(f.pos.x, (f.floor || 0) + .14, f.pos.z); m.rotation.y = f.yaw + (T.board === 'wave' ? Math.PI / 2 : 0); if (T.board === 'wave') { m.rotation.x = -Math.PI / 2 + .25; m.position.y += .05; m.scale.setScalar(s); } else if (T.board === 'slab') m.scale.set(1.3 * s, .28 * s, 1.8 * s); else m.scale.setScalar(s * (T.board === 'vine' ? 1.2 : 1)); } }
+  if (f.travK > .05) {
+    f.body.g.position.y += (m ? .26 : (T && T.hover) || 0) * f.travK; f.body.g.rotation.x += .18 * f.travK;
+    const back = new V3(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), feet = f.pos.clone().addScaledVector(back, .6).setY((f.floor || 0) + .15);
+    if (Math.random() < dt * 40) {
+      const fx = T && (T.fx || (T.board === 'wave' ? 'wave' : T.board));
+      if (fx === 'fire') glow.emit(feet.clone().add(rv(.3, .1)), back.clone().multiplyScalar(3).add(new V3(0, 2, 0)), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), .35, -2);
+      else if (fx === 'air') dust.emit(feet.clone().add(rv(.5, .1)), back.clone().multiplyScalar(4).add(rv(1, .3)), COL.air, R(.3, .6), .4, 0, .4, 2);
+      else if (fx === 'bolt') { glow.emit(feet.clone().add(rv(.3, .5)), rv(3, 2), COL.bolt, R(.1, .2), .15); if (Math.random() < .15) boltLine(feet, feet.clone().addScaledVector(back, 2).add(rv(.4, .3)), .1, .4); }
+      else if (fx === 'shade') glow.emit(feet.clone().add(rv(.4, .5)), back.clone().multiplyScalar(1.5), COL.shade, R(.4, .8), .5, 0, .6);
+      else if (fx === 'light') glow.emit(feet.clone().add(rv(.3, .4)), new V3(0, .5, 0), COL.light2, R(.1, .2), .6);
+      else if (fx === 'wave') dust.emit(feet.clone().add(rv(.5, .1)), back.clone().multiplyScalar(3).add(new V3(R(-1.5, 1.5), R(1, 3), 0)), Math.random() < .5 ? COL.foam : COL.ice2, R(.15, .3), .5, 9);
+      else if (fx === 'vine') dust.emit(feet.clone().add(rv(.4, .05)), rv(.5, .5), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.1, .2), .7, 2);
+      else if (fx === 'plate') glow.emit(feet.clone().add(rv(.3, 0)), back.clone().multiplyScalar(2).add(rv(1.5, 1)), COL.fire2, R(.05, .1), .25, 10);
+      else dust.emit(feet.clone().add(rv(.5, .05)), back.clone().multiplyScalar(2.5).add(new V3(0, R(.5, 1.5), 0)), f.el === 'sand' ? COL.sand : COL.dirt2, R(.25, .5), .45, 4, .7, 2);
+    }
+  }
 }
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
@@ -3487,9 +3530,10 @@ function controlLocal(L, dt) {
   if (f.mv.lengthSq() > 1) f.mv.normalize();
   { const full = f.mv.lengthSq() > .8 && !f.blocking && f.streamT <= 0 && f.alive && state === 'play';
     if (!full) f.runT = 0; else if (f.grounded) f.runT += dt;
-    const was = f.sprint; f.sprint = full && f.runT > .8 && f.flow > 2;
-    if (f.sprint && f.grounded) { f.flow = Math.max(0, f.flow - 5 * dt); f.flowT = Math.max(f.flowT, .2); }
-    if (f.sprint && !was) callout(L, 'Sprint'); }
+    const was = f.sprint, wasT = f.trav; f.sprint = full && f.runT > .8 && f.flow > 2; f.trav = f.sprint && f.runT > 2 && f.flow > 8;
+    if (f.sprint && f.grounded) { f.flow = Math.max(0, f.flow - (f.trav ? 8 : 5) * dt); f.flowT = Math.max(f.flowT, .2); }
+    if (f.sprint && !was) callout(L, 'Sprint');
+    if (f.trav && !wasT) { callout(L, (TRAV[f.el] || {}).n || 'Travel'); rumble(L, .1, .3, 80); } }
   if (f.streamT > 0) { f.aim.copy(L.aimDir()); f.yaw = Math.atan2(f.aim.x, f.aim.z); }
   else if (f.castT <= 0 && f.mv.lengthSq() > .01) f.yaw = Math.atan2(f.mv.x, f.mv.z);
 }
@@ -3694,11 +3738,11 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0), Math.round(f.mash || 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0), Math.round(f.mash || 0)]; }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
   if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
-  f.mashNet = +s[7] || 0;
+  f.mashNet = +s[7] || 0; f.travNet = !!(s[6] & 64);
   f.net.p.set(+s[0] || 0, +s[1] || 0, +s[2] || 0); f.net.yaw = +s[3] || 0;
   if (state !== 'play') return;
   const wasAlive = f.alive;
