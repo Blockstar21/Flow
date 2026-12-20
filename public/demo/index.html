@@ -2048,7 +2048,7 @@ MAP_KEYS = Object.keys(MAPS);
 
 // ---------- Post-processing ----------
 let composer = null, viewsPass = null, bloomPass = null, motionPass = null, raysPass = null;
-const MB = { yaw: null, lin: new THREE.Vector2(), rad: 0, dof: 0, foc: new THREE.Vector2(.5, .5) };
+const MB = { yaw: null, lin: new THREE.Vector2(), rad: 0, dof: 0, spd: 0, spC: new THREE.Color(1, 1, 1), white: new THREE.Color(1, 1, 1), foc: new THREE.Vector2(.5, .5) };
 if (HI && THREE.EffectComposer) {
   try {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: MOBILE ? 0 : 4 });
@@ -2065,9 +2065,9 @@ if (HI && THREE.EffectComposer) {
     viewsPass = new ViewsPass(); composer.addPass(viewsPass);
     // motion blur (camera turns, dashes, traversal) and depth of field (special-move camera), one cheap 9-tap pass that switches off when idle
     motionPass = new THREE.ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 }, uImp: { value: 0 }, uCA: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 }, uImp: { value: 0 }, uCA: { value: 0 }, uSpd: { value: 0 }, uTm: { value: 0 }, uSpdC: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp,uImp,uCA;varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp,uImp,uCA,uSpd,uTm;uniform vec3 uSpdC;varying vec2 vUv;
         void main(){vec2 uv=vUv;vec2 fc=(uv-uFoc)*vec2(uAsp,1.);float df=uDof*smoothstep(.1,.55,length(fc));
           vec2 cc=uv-.5;vec2 dir=uLin+cc*uRad*smoothstep(.08,.5,length(cc*vec2(uAsp,1.)));
           vec3 acc=texture2D(tDiffuse,uv).rgb;float w=1.;
@@ -2075,6 +2075,7 @@ if (HI && THREE.EffectComposer) {
             vec2 o=dir*(t-.5)+disk;acc+=texture2D(tDiffuse,uv+o).rgb;w+=1.;}
           vec3 c=acc/w;
           if(uCA>0.){vec2 o=cc*uCA*.018;c.r=mix(c.r,texture2D(tDiffuse,uv+o).r,.85);c.b=mix(c.b,texture2D(tDiffuse,uv-o).b,.85);}
+          if(uSpd>0.){vec2 q=cc*vec2(uAsp,1.);float r=length(q);float a=atan(q.y,q.x)*(64./6.2832);float id=floor(a),sd=floor(uTm*16.);float n=fract(sin(id*12.9898+sd*78.233)*43758.5453),n2=fract(sin(id*39.346+sd*11.135)*24634.6345);float w=1.-abs(fract(a)-.5)*2.;float ln=step(.66,n)*smoothstep(.5+n2*.3,1.,w)*smoothstep(.34+n2*.22,.7+n2*.22,r);c=mix(c,uSpdC*(1.2+n2),ln*uSpd*.6);c*=1.-uSpd*.18*smoothstep(.35,.9,r);}
           if(uImp>0.){float l=dot(c,vec3(.2126,.7152,.0722));vec3 ink=mix(vec3(.02,.01,.03),vec3(4.,3.6,3.2),smoothstep(.22,.3,l));c=mix(c,ink,uImp);}
           gl_FragColor=vec4(c,1.);}`
     });
@@ -2107,22 +2108,25 @@ if (HI && THREE.EffectComposer) {
 function motionTick(views) {
   if (!motionPass) return;
   const L = locals.length === 1 && views.length === 1 && state !== 'menu' ? locals[0] : null, dt = Math.min(.05, MBDT);
-  let lin = 0, rad = 0, dof = 0;
-  if (L && SET.mblur !== false && AQ.lvl < 3) {
+  let lin = 0, rad = 0, dof = 0, spd = 0;
+  if (L && SET.mblur !== false && AQ.lvl < 3 && !REPLAY && state === 'play') {
     const cam = L.cam; if (MB.yaw === null) MB.yaw = cam.rotation.y;
     let dy = cam.rotation.y - MB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); MB.yaw = cam.rotation.y;
     const yr = dt > 0 ? dy / dt : 0; lin = Math.abs(yr) > 2.2 ? Math.sign(yr) * Math.min(.03, (Math.abs(yr) - 2.2) * .006) : 0;
     const f = L.f, sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 0;
     rad = Math.min(.05, Math.max(0, sp - 10.5) * .006) + (f.dashT > 0 ? .03 : 0) + (f.dodgeT > 0 ? .02 : 0) + (f.trav ? .012 : 0);
+    const kbs = f.kb ? Math.hypot(f.kb.x, f.kb.z) : 0;
+    spd = Math.min(1, Math.max(0, sp - 12) * .09 + (f.dashT > 0 ? .75 : 0) + (f.dodgeT > 0 ? .55 : 0) + (kbs > 12 ? Math.min(.9, (kbs - 12) * .08) : 0) + ((f.vy || 0) < -22 && !f.grounded ? .45 : 0) + (f.splatT > .6 ? .6 : 0));
+    if (f.E) MB.spC.set(f.E.col).lerp(MB.white, .72);
     if (CINE && CINE.follow) { dof = 1; const sv = CINE.follow.pos.clone().setY(CINE.follow.pos.y + 1.2).project(cam); MB.foc.set(sv.x * .5 + .5, sv.y * .5 + .5); }
   } else MB.yaw = null;
   const k = Math.min(1, dt * 12);
-  MB.lin.x += (-lin - MB.lin.x) * k; MB.rad += (rad - MB.rad) * k; MB.dof += (dof - MB.dof) * Math.min(1, dt * (dof ? 8 : 4));
-  const U = motionPass.uniforms; U.uLin.value.copy(MB.lin); U.uRad.value = MB.rad; U.uDof.value = MB.dof; U.uFoc.value.copy(MB.foc); U.uAsp.value = innerWidth / innerHeight;
+  MB.lin.x += (-lin - MB.lin.x) * k; MB.rad += (rad - MB.rad) * k; MB.dof += (dof - MB.dof) * Math.min(1, dt * (dof ? 8 : 4)); MB.spd += (spd - MB.spd) * Math.min(1, dt * (spd > MB.spd ? 14 : 5));
+  const U = motionPass.uniforms; U.uLin.value.copy(MB.lin); U.uRad.value = MB.rad; U.uDof.value = MB.dof; U.uFoc.value.copy(MB.foc); U.uAsp.value = innerWidth / innerHeight; U.uSpd.value = MB.spd > .02 ? MB.spd : 0; U.uTm.value = performance.now() / 1000; U.uSpdC.value.copy(MB.spC);
   IMPF = Math.max(0, IMPF - MBDT); U.uImp.value = IMPF > 0 ? (IMPF > .05 ? 1 : .6) : 0;
   CAF = Math.max(0, CAF - MBDT); U.uCA.value = CAF > 0 ? CAF / .22 : 0;
   raysTick(views);
-  motionPass.enabled = Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02 || IMPF > 0 || CAF > 0;
+  motionPass.enabled = MB.spd > .02 || Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02 || IMPF > 0 || CAF > 0;
 }
 let MBDT = .016, MBT = 0, IMPF = 0, IMPL = 0, CAF = 0;
 const _rs = new V3(), _rf = new V3();
