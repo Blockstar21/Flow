@@ -1665,11 +1665,40 @@ function crackWall(w, dmg) { if (REPLAY) return;
   const c = w.p.clone().setY(1); debris(c, 'rock', 12, 7); burst(c, 'rock', 24); shock(w.p.clone().setY(.08), 0xc8a26a, 4, .5); shakeAt(w.p, .6, 14); sfxWall(w.p); sfxImpact(w.p, 'rock');
   feed('Cover destroyed');
 }
+// a big inlaid mosaic at the heart of the plaza: a gold sunburst for the Light realm, a carved sun disk with a ring of glyphs for Sand
+function plazaMosaic(g, kind) {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), C = S / 2;
+  x.translate(C, C);
+  if (kind === 'light') {
+    for (let i = 0; i < 32; i++) { const a0 = i / 32 * Math.PI * 2, a1 = (i + 1) / 32 * Math.PI * 2; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, C * .97, a0, a1); x.closePath(); x.fillStyle = i % 2 ? 'rgba(255,214,120,.9)' : 'rgba(255,248,230,.85)'; x.fill(); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; x.save(); x.rotate(a); x.beginPath(); x.moveTo(0, -C * .2); x.lineTo(C * .05, -C * .62); x.lineTo(0, -C * .9); x.lineTo(-C * .05, -C * .62); x.closePath(); x.fillStyle = 'rgba(214,150,40,.95)'; x.fill(); x.restore(); }
+    for (const [r, w, col] of [[.97, 12, '#c8902a'], [.9, 4, '#e8b850'], [.62, 6, '#c8902a'], [.3, 10, '#c8902a']]) { x.beginPath(); x.arc(0, 0, C * r, 0, Math.PI * 2); x.lineWidth = w; x.strokeStyle = col; x.stroke(); }
+    const sg = x.createRadialGradient(0, 0, 0, 0, 0, C * .28); sg.addColorStop(0, '#fffaf0'); sg.addColorStop(1, '#f4d48a'); x.beginPath(); x.arc(0, 0, C * .28, 0, Math.PI * 2); x.fillStyle = sg; x.fill();
+  } else {
+    x.fillStyle = 'rgba(190,150,90,.75)'; x.beginPath(); x.arc(0, 0, C * .97, 0, Math.PI * 2); x.fill();
+    for (const [r, w] of [[.97, 14], [.82, 6], [.62, 10], [.34, 8]]) { x.beginPath(); x.arc(0, 0, C * r, 0, Math.PI * 2); x.lineWidth = w; x.strokeStyle = '#6a4a22'; x.stroke(); }
+    x.fillStyle = '#5a3e1c'; x.strokeStyle = '#5a3e1c'; x.lineWidth = 7;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; x.save(); x.rotate(a); x.translate(0, -C * .72); const t = i % 6;
+      if (t === 0) { x.beginPath(); x.ellipse(0, 0, 26, 16, 0, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.arc(0, 0, 7, 0, Math.PI * 2); x.fill(); }
+      else if (t === 1) { x.beginPath(); x.arc(0, -12, 12, 0, Math.PI * 2); x.stroke(); x.fillRect(-4, -2, 8, 34); x.fillRect(-16, 6, 32, 7); }
+      else if (t === 2) { x.beginPath(); x.moveTo(-22, 22); x.lineTo(0, -24); x.lineTo(22, 22); x.closePath(); x.stroke(); }
+      else if (t === 3) { for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(-24, -14 + k * 14); for (let j = 0; j < 6; j++) x.lineTo(-24 + (j + 1) * 8, -14 + k * 14 + (j % 2 ? -6 : 6)); x.stroke(); } }
+      else if (t === 4) { x.beginPath(); x.arc(0, 0, 18, Math.PI, 0); x.stroke(); x.fillRect(-20, 0, 40, 7); }
+      else { x.fillRect(-4, -26, 8, 52); x.beginPath(); x.arc(0, -26, 10, 0, Math.PI * 2); x.stroke(); }
+      x.restore(); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; x.save(); x.rotate(a); x.beginPath(); x.moveTo(-14, -C * .36); x.lineTo(0, -C * .58); x.lineTo(14, -C * .36); x.closePath(); x.fill(); x.restore(); }
+    const sg = x.createRadialGradient(0, 0, 0, 0, 0, C * .32); sg.addColorStop(0, '#e8b850'); sg.addColorStop(1, '#a8702a'); x.beginPath(); x.arc(0, 0, C * .32, 0, Math.PI * 2); x.fillStyle = sg; x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(ARENA * .42, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: kind === 'light' ? .2 : .9, metalness: kind === 'light' ? .35 : 0, envMapIntensity: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+  m.position.y = .02; m.receiveShadow = true; m.renderOrder = 1; g.add(m);
+}
 function genericRealm(spec) {
   return g => {
     realmTerrain(g, spec.h, spec.c);
     realmPlaza(g, 0xffffff, spec.inlay, { curb: spec.curb, glow: .5, floor: spec.floor });
     if (spec.deco) spec.deco(g, spec.h);
+    if (spec.mosaic) plazaMosaic(g, spec.mosaic);
   };
 }
 const hillsH = (amp, start = 70) => (x, z) => { const d = Math.hypot(x, z), n = noise(x, z); return ss(start, start + 40, d) * (amp + n * amp * .4) + ss(200, 360, d) * (amp * 2 + noise(x * .7, z * .7) * amp) + Math.max(0, d - ARENA - 4) * .02; };
@@ -1725,14 +1754,14 @@ Object.assign(MAPS, {
   light: { name: 'Light Realm: Crystal Temple', sky: { zen: [.16, .34, .74], hor: [1, .86, .66], gnd: [.8, .74, .66], sunC: [1, .92, .72], cl: .5, cc0: [.86, .76, .78], cc1: [1, .96, .88], night: 0 },
     sunDir: [-.35, .42, .7], sun: [0xffe2b0, 2.1], hemi: [0xdcd8ff, 0x7a6a50, .26], fog: [0xc8bcae, 120, 760], exp: .52, ruin: 0xf0e8d0, runeC: 0xd8c8a0, rune: 0xffe680,
     amb: { col: [1, .95, .7], rate: 40, y: [.5, 7], vy: [.05, .3], size: [.05, .1], life: [3, 5], grav: -.05 }, feature: 'Glowing crystal pillars as cover',
-    build: genericRealm({ h: hillsH(22, 75), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.6 + n * .08, .56 + n * .06, .62 + n * .05); c.lerp(new THREE.Color(.44, .4, .48), ss(.3, .6, sl)); }, inlay: 0xffe680, curb: 0xd8c8a0, floor: 'light',
+    build: genericRealm({ h: hillsH(22, 75), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.6 + n * .08, .56 + n * .06, .62 + n * .05); c.lerp(new THREE.Color(.44, .4, .48), ss(.3, .6, sl)); }, inlay: 0xffe680, curb: 0xd8c8a0, floor: 'light', mosaic: 'light',
       deco: (g, hF) => { const crs = [[0xfff0c8, 0xffc850], [0xffd8e8, 0xff8ab8], [0xd8ecff, 0x7ab8ff]].map(([c, e], i) => pmat('crys' + i, { color: c, emissive: e, emissiveIntensity: .8, roughness: .2, metalness: 0, flatShading: true, envMapIntensity: 1 })); const cr = crs[0];
         for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + R(-.2, .2), d = R(ARENA + 14, ARENA + 34), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(18, 34), sp = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crs[i % 3]); sp.scale.set(R(2.2, 3.4), h, R(2.2, 3.4)); sp.position.set(x, hF(x, z) + h * .35, z); sp.rotation.set(R(-.12, .12), R(0, 3), R(-.12, .12)); sp.castShadow = true; g.add(sp); for (let k = 0; k < 3; k++) { const sm = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crs[(i + k + 1) % 3]); const hh = R(4, 9); sm.scale.set(R(.8, 1.4), hh, R(.8, 1.4)); sm.position.set(x + R(-4, 4), hF(x, z) + hh * .3, z + R(-4, 4)); sm.rotation.set(R(-.5, .5), R(0, 3), R(-.5, .5)); g.add(sm); } }
         scatter(g, new THREE.OctahedronGeometry(1, 0), cr, 50, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 8, 160); const h = R(4, 22); o.position.set(x, hF(x, z) + h * .4, z); o.scale.set(R(1.2, 3), h, R(1.2, 3)); o.rotation.set(R(-.2, .2), R(0, 3), R(-.2, .2)); }); } }) },
   sand: { name: 'Sand Realm: Buried Pyramids', sky: { zen: [.2, .45, .8], hor: [1, .85, .6], gnd: [.8, .65, .45], sunC: [1, .9, .7], cl: .7, cc0: [.9, .8, .7], cc1: [1, .95, .85], night: 0 },
     sunDir: [.6, .36, .6], sun: [0xffd8a0, 2.6], hemi: [0xd8e4ff, 0x7a5430, .3], fog: [0xdcb486, 100, 700], exp: .68, ruin: 0xd8b070, runeC: 0xa88848, rune: 0xffc060,
     amb: { col: [.95, .8, .55], rate: 50, y: [.2, 3], vy: [-.05, .1], size: [.04, .08], life: [1.5, 3], grav: .2, wind: 4 }, feature: 'Pyramid tips, bones and cacti as cover',
-    build: genericRealm({ h: dunesH, c: (c, x, y, z) => { const n = noise(x * 3, z * 3) * .5 + .5; const rp = Math.sin(x * .9 + z * .35 + noise(x * .5, z * .5) * 3) * .03; c.setRGB(.82 + n * .06 + rp, .64 + n * .05 + rp, .4 + rp * .6); }, inlay: 0xffc060, curb: 0xc8a060, floor: 'sand',
+    build: genericRealm({ h: dunesH, c: (c, x, y, z) => { const n = noise(x * 3, z * 3) * .5 + .5; const rp = Math.sin(x * .9 + z * .35 + noise(x * .5, z * .5) * 3) * .03; c.setRGB(.82 + n * .06 + rp, .64 + n * .05 + rp, .4 + rp * .6); }, inlay: 0xffc060, curb: 0xc8a060, floor: 'sand', mosaic: 'sand',
       deco: (g, hF) => { const ss2 = pmat('sstone', { color: 0xd8b070, roughness: 1, flatShading: true }); const stp = [pmat('sstep0', { color: new THREE.Color(0xd0a868).convertSRGBToLinear(), roughness: 1, flatShading: true }), pmat('sstep1', { color: new THREE.Color(0xc29a5c).convertSRGBToLinear(), roughness: 1, flatShading: true })], cap = pmat('pcap', { color: 0xe8c060, roughness: .3, metalness: .8, emissive: 0x5a3a08, emissiveIntensity: .3 });
         for (const [a, d, s] of [[.6, 160, 60], [2.2, 220, 90], [3.9, 180, 70], [5.2, 260, 110]]) { const pg = new THREE.Group(), N = 9, H = s * .8; for (let k = 0; k < N; k++) { const w = s * 1.42 * (1 - k / N), b = new THREE.Mesh(new THREE.BoxGeometry(w, H / N * 1.02, w), stp[k % 2]); b.position.y = (k + .5) * H / N - s * .5; pg.add(b); } const tip = new THREE.Mesh(new THREE.ConeGeometry(s * 1.42 / N * .75, H / N * 1.4, 4).rotateY(Math.PI / 4), cap); tip.position.y = H - s * .5 + H / N * .6; pg.add(tip); pg.position.set(Math.cos(a) * d, hF(Math.cos(a) * d, Math.sin(a) * d) + s * .3, Math.sin(a) * d); pg.rotation.y = a; g.add(pg); }
         for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2, d = ARENA + R(12, 22), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(9, 15); const ob = new THREE.Mesh(new THREE.CylinderGeometry(.55, 1, h, 4, 1).rotateY(Math.PI / 4), stp[i % 2]); ob.position.set(x, hF(x, z) + h / 2 - .5, z); ob.rotation.z = R(-.06, .06); ob.castShadow = true; g.add(ob); const pt = new THREE.Mesh(new THREE.ConeGeometry(.6, 1.2, 4).rotateY(Math.PI / 4), cap); pt.position.set(x, hF(x, z) + h + .05, z); g.add(pt); }
