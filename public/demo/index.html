@@ -2462,7 +2462,7 @@ class F {
       const ls = locals.find(l => l.f === src); if (ls) { ls.shake = Math.min(1, (ls.shake || 0) + Math.min(.45, dmg / 60) * (big ? 1.6 : 1)); rumble(ls, big ? .6 : .2, Math.min(1, .3 + dmg / 30), big ? 160 : 70); }
       const lv = locals.find(l => l.f === this); if (lv) rumble(lv, Math.min(1, .35 + dmg / 25), .4, big ? 260 : 120);
     }
-    this.flash = .12; if (dmg >= 1) this.flinch = .25;
+    this.flash = .12; if (dmg >= 1) { const bigH = a && (a.fin || a.ult || a.heavy) || dmg >= 14; this.flinchMax = this.flinch = bigH ? .42 : .25; this.flinchK = bigH ? .5 : Math.min(.38, .2 + dmg * .012); if (dir && dir.lengthSq && dir.lengthSq() > .01) { this.hitDir = this.hitDir || new V3(); this.hitDir.set(dir.x, 0, dir.z).normalize(); } else this.hitDir = null; }
     if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     const tc = src && src.team !== this.team && dmg >= 1 && !this.blocking && !(a && a.tcombo) ? teamComboCheck(this, src) : null;
@@ -2693,8 +2693,11 @@ class F {
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); this.shield.material.opacity = .28 + Math.sin(GT.value * 10) * .05; } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
-    if (this.flinch > 0) { this.flinch -= dt; b.g.rotation.x -= Math.sin(Math.max(0, this.flinch) / .25 * Math.PI) * .32; }
-    moveFx(this, dt, speedNow); blobTick(this);
+    moveFx(this, dt, speedNow);
+    // hit reaction: the body snaps away from the blow (side hits tip sideways), bigger hits stagger longer
+    if (this.flinch > 0) { this.flinch -= dt; const fm = this.flinchMax || .25, u = Math.max(0, this.flinch) / fm, t = Math.sin(Math.pow(u, .6) * Math.PI) * (this.flinchK || .32);
+      if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
+      else b.g.rotation.x -= t; } blobTick(this);
     travTick(this, dt); surfaceTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
