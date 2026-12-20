@@ -1411,15 +1411,17 @@ if (HI && THREE.EffectComposer) {
     viewsPass = new ViewsPass(); composer.addPass(viewsPass);
     // motion blur (camera turns, dashes, traversal) and depth of field (special-move camera), one cheap 9-tap pass that switches off when idle
     motionPass = new THREE.ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 } },
+      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 }, uImp: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp;varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp,uImp;varying vec2 vUv;
         void main(){vec2 uv=vUv;vec2 fc=(uv-uFoc)*vec2(uAsp,1.);float df=uDof*smoothstep(.1,.55,length(fc));
           vec2 cc=uv-.5;vec2 dir=uLin+cc*uRad*smoothstep(.08,.5,length(cc*vec2(uAsp,1.)));
           vec3 acc=texture2D(tDiffuse,uv).rgb;float w=1.;
           for(int i=0;i<8;i++){float t=(float(i)+.5)/8.;float a=float(i)*2.39996;vec2 disk=vec2(cos(a),sin(a))*sqrt(t)*df*.012*vec2(1./uAsp,1.);
             vec2 o=dir*(t-.5)+disk;acc+=texture2D(tDiffuse,uv+o).rgb;w+=1.;}
-          gl_FragColor=vec4(acc/w,1.);}`
+          vec3 c=acc/w;
+          if(uImp>0.){float l=dot(c,vec3(.2126,.7152,.0722));vec3 ink=mix(vec3(.02,.01,.03),vec3(4.,3.6,3.2),smoothstep(.22,.3,l));c=mix(c,ink,uImp);}
+          gl_FragColor=vec4(c,1.);}`
     });
     motionPass.enabled = false; composer.addPass(motionPass);
     const bloom = bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .45, .86);
@@ -1450,9 +1452,10 @@ function motionTick(views) {
   const k = Math.min(1, dt * 12);
   MB.lin.x += (-lin - MB.lin.x) * k; MB.rad += (rad - MB.rad) * k; MB.dof += (dof - MB.dof) * Math.min(1, dt * (dof ? 8 : 4));
   const U = motionPass.uniforms; U.uLin.value.copy(MB.lin); U.uRad.value = MB.rad; U.uDof.value = MB.dof; U.uFoc.value.copy(MB.foc); U.uAsp.value = innerWidth / innerHeight;
-  motionPass.enabled = Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02;
+  IMPF = Math.max(0, IMPF - MBDT); U.uImp.value = IMPF > 0 ? (IMPF > .05 ? 1 : .6) : 0;
+  motionPass.enabled = Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02 || IMPF > 0;
 }
-let MBDT = .016, MBT = 0;
+let MBDT = .016, MBT = 0, IMPF = 0, IMPL = 0;
 let SHF = 0;
 function drawViews(views) {
   { const n = performance.now(); MBDT = MBT ? (n - MBT) / 1000 : .016; MBT = n; }
@@ -1648,6 +1651,61 @@ function gearUp(f) {
   }
   b.auraKind = O.aura;
 }
+// ---------- Movement feel you can see: leaning into turns, flips, landing rolls, skids, wall-run tilt, afterimages ----------
+function moveFx(f, dt, speed) {
+  const b = f.body, g = b.g;
+  if (!f._mf) f._mf = { pv: new V3(), yaw: f.yaw, lx: 0, lz: 0, air: 0, vmin: 0, wasG: true };
+  const M = f._mf, gr = f.grounded;
+  const vx = f.auth ? f.hv.x : (f.net ? f.net.v.x : 0), vz = f.auth ? f.hv.z : (f.net ? f.net.v.z : 0);
+  const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y);
+  const ax = (vx - M.pv.x) / Math.max(dt, 1e-3), az = (vz - M.pv.z) / Math.max(dt, 1e-3); M.pv.set(vx, 0, vz);
+  let yr = f.yaw - M.yaw; yr = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3); M.yaw = f.yaw;
+  // lean forward when accelerating, back when braking; bank into turns at speed
+  const fwdA = Math.max(-40, Math.min(40, ax * fx + az * fz));
+  let tx = gr ? fwdA * .006 : 0, tz = Math.max(-.35, Math.min(.35, -yr * speed * .012));
+  if (f.wallRun > 0) tz = (f.wallN.x * fz - f.wallN.z * fx) * -.45;
+  const k = 1 - Math.exp(-10 * dt); M.lx += (tx - M.lx) * k; M.lz += (tz - M.lz) * k;
+  g.rotation.x += M.lx; g.rotation.z = M.lz;
+  // skid: reversing hard at speed kicks up dust
+  if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY(.1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
+  // landings: a roll if you come down moving fast, a squash and dust ring after a big drop
+  if (!gr) { M.air += dt; M.vmin = Math.min(M.vmin, f.vy || 0); }
+  else if (!M.wasG) {
+    if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) { f.rollT = .42; dustRing(f.pos, 10, 2.2); }
+    else if (M.vmin < -17) { f.squashT = .2; dustRing(f.pos, 14, 3); if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
+    M.air = 0; M.vmin = 0;
+  }
+  M.wasG = gr;
+  // flips and rolls turn around the body's middle, not the feet
+  const spin = (th, cy, ty) => { g.rotation.x += th; g.position.y += ty - cy * Math.cos(th); g.position.x -= fx * cy * Math.sin(th); g.position.z -= fz * cy * Math.sin(th); };
+  if (f.flipT > 0) { f.flipT -= dt; const u = 1 - Math.max(0, f.flipT) / .55, e = u * u * (3 - 2 * u); spin(-e * Math.PI * 2, .95, .95); }
+  else if (f.rollT > 0) { f.rollT -= dt; const u = 1 - Math.max(0, f.rollT) / .42; spin(u * Math.PI * 2, .9, .9 - Math.sin(u * Math.PI) * .45); }
+  if (f.squashT > 0) { f.squashT -= dt; const q = Math.sin(Math.max(0, f.squashT) / .2 * Math.PI) * .16; if (!M.base) M.base = g.scale.clone(); g.scale.set(M.base.x * (1 + q * .6), M.base.y * (1 - q), M.base.z * (1 + q * .6)); } else if (M.base) { g.scale.copy(M.base); M.base = null; }
+  // afterimages on dashes, dodges, flips and fast traversal (desktop High graphics)
+  if (GHOSTS_ON && f.alive && b.model && (f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0 || (f.trav && speed > 11))) { f.ghostT = (f.ghostT || 0) - dt; if (f.ghostT <= 0) { f.ghostT = .055; spawnGhost(f); } }
+}
+function dustRing(p, n, sp) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(.12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
+const GHOSTS_ON = HI && !MOBILE, ghostLive = [];
+function spawnGhost(f) {
+  const b = f.body;
+  if (!b.ghosts) {
+    b.ghosts = []; const col = new THREE.Color(ELS[f.el] ? ELS[f.el].col : 0xffffff).multiplyScalar(1.4);
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const r = THREE.SkeletonUtils.clone(b.root); const bones = [];
+      r.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; o.frustumCulled = false; } if (o.isBone) bones.push(o); });
+      const h = new THREE.Group(); h.rotation.order = 'YXZ'; h.add(r); h.visible = false; scene.add(h);
+      b.ghosts.push({ h, r, m, bones, t: 0 });
+    }
+    b.srcBones = []; b.root.traverse(o => { if (o.isBone) b.srcBones.push(o); });
+  }
+  const gh = b.ghosts.find(x => x.t <= 0) || b.ghosts[0];
+  gh.h.position.copy(b.g.position); gh.h.rotation.copy(b.g.rotation); gh.h.scale.copy(b.g.scale);
+  gh.r.rotation.copy(b.root.rotation); gh.r.scale.copy(b.root.scale);
+  for (let i = 0; i < gh.bones.length && i < b.srcBones.length; i++) { const s = b.srcBones[i], d = gh.bones[i]; d.position.copy(s.position); d.quaternion.copy(s.quaternion); d.scale.copy(s.scale); }
+  gh.t = .28; gh.h.visible = true; gh.m.opacity = .35; if (!ghostLive.includes(gh)) ghostLive.push(gh);
+}
+function ghostTick(dt) { for (let i = ghostLive.length - 1; i >= 0; i--) { const g = ghostLive[i]; g.t -= dt; g.m.opacity = Math.max(0, g.t / .28) * .35; if (g.t <= 0) { g.h.visible = false; ghostLive.splice(i, 1); } } }
 // ---------- Per-element builds and stances: body proportions on the bones, a resting stance, and how each one moves ----------
 // sp: chest (Spine2) scale, arm/leg: limb thickness, hd: head scale, lean: spine pitch, spread: legs apart, knee: crouch,
 // bob: [amp, freq] idle bounce or float, sway: hip sway, guard: arm stance, rs: run speed feel
@@ -1831,7 +1889,7 @@ class F {
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
   }
-  destroy() { if (this.travM) scene.remove(this.travM); scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); this.tags.forEach(t => t.remove()); }
+  destroy() { if (this.travM) scene.remove(this.travM); scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); if (this.body.ghosts) for (const g of this.body.ghosts) { scene.remove(g.h); g.m.dispose(); const i = ghostLive.indexOf(g); if (i >= 0) ghostLive.splice(i, 1); } this.tags.forEach(t => t.remove()); }
   get grounded() { return this.pos.y <= (this.floor || 0) + .001; }
   dodge(dir) {
     if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < DODGE_COST) { if (this.kind === 'local' && this.flow < DODGE_COST) this.lowFlow = .4; return false; }
@@ -1864,6 +1922,7 @@ class F {
     if (dmg >= 1) hitSparks(this, src, a, dmg);
     if (dmg >= 1 && src && src.team !== this.team && !REPLAY) { const lc = locals.find(l => l.f === src); if (lc) comboHit(lc, this, a, dmg); }
     if (dmg >= 1 && !REPLAY && ((src && src.kind === 'local') || this.kind === 'local')) {
+      if (a && (a.ult || a.fin) && dmg >= 8 && motionPass && SET.mblur !== false && performance.now() - IMPL > 900) { IMPF = .09; IMPL = performance.now(); }
       const big = a && (a.fin || a.ult || a.heavy), hs = dmg < 6 && !big ? .018 : Math.min(.16, .04 + dmg * .0045) * (big ? 1.5 : 1);
       hitstop(hs, dmg < 6 && !big ? .3 : .05);
       const ls = locals.find(l => l.f === src); if (ls) { ls.shake = Math.min(1, (ls.shake || 0) + Math.min(.45, dmg / 60) * (big ? 1.6 : 1)); rumble(ls, big ? .6 : .2, Math.min(1, .3 + dmg / 30), big ? 160 : 70); }
@@ -1937,6 +1996,7 @@ class F {
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
     if (mods) { a = modAb(a, mods); if (this.kind === 'local' && !REPLAY) popNum(this.pos.clone().add(new V3(0, 2.9, 0)), MODNAME(mods), '#ffd27a'); }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
+    if (a.k === 'escape' && a.mode !== 'water' && a.mode !== 'earth') this.flipT = .55;
     this.castAnim = castAnimOf(this.el, a); if (!a.anim && this.castAnim && a.k !== 'escape') { this.castT = this.castMax = this.castAnim === 'grab' ? .42 : .34; }
     const flat = new V3(aim.x, 0, aim.z); if (flat.lengthSq() < 1e-6) flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); flat.normalize();
     this.yaw = Math.atan2(flat.x, flat.z); this.aim.copy(aim).normalize();
@@ -2057,6 +2117,22 @@ class F {
       }
       { const px = this.pos.x - preX, pz = this.pos.z - preZ, pl = Math.hypot(px, pz); if (pl > 1e-4 || d > ARENA - .05) { this.wallN.set(pl > 1e-4 ? px / pl : -this.pos.x / d, 0, pl > 1e-4 ? pz / pl : -this.pos.z / d); this.wallT = .3; } }
       if (this.grounded) this.wallJ = 0;
+      // wall run: sprint into a wall (or the arena edge) in the air and you run along it for up to a second
+      if (this.grounded || this.root > 0) { this.wallRun = 0; this.wrBudget = 1; }
+      else if (this.kind !== 'puppet') {
+        const hs = Math.hypot(this.hv.x, this.hv.z);
+        if (!(this.wallRun > 0) && this.wallT > .25 && this.sprint && hs > 7 && this.vy < 8 && (this.wrBudget ?? 1) > .25 && !this.pound && this.burrow <= 0) {
+          this.wallRun = 1; if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Wall run'); }
+        }
+        if (this.wallRun > 0) {
+          this.wallRun -= dt; this.wrBudget = (this.wrBudget ?? 1) - dt;
+          const n = this.wallN, dn = this.hv.x * n.x + this.hv.z * n.z;
+          this.hv.x -= n.x * (dn + 2); this.hv.z -= n.z * (dn + 2);
+          this.vy = Math.max(this.vy, this.wallRun > .45 ? 1.2 : -2.5); this.wallT = .3;
+          if (this.wrBudget <= 0 || this.mv.lengthSq() < .05) this.wallRun = 0;
+          if (Math.random() < .6) dust.emit(this.pos.clone().addScaledVector(n, -.45).add(rv(.15, .2)), n.clone().multiplyScalar(1.2).add(new V3(0, .4, 0)), COL.dirt2, R(.2, .4), .35, 0, .6, 1);
+        }
+      }
       if (this.blocking) { this.flow = Math.max(0, this.flow - 4 * dt); this.flowT = Math.max(this.flowT, .3); if (this.flow <= 0 || this.burrow > 0 || !this.alive) this.blocking = false; }
       if (this.kind === 'bot') { this.botBlock -= dt; this.blocking = this.botBlock > 0 && this.flow > 5; }
       speedNow = Math.hypot(this.hv.x, this.hv.z);
@@ -2084,6 +2160,7 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.flinch > 0) { this.flinch -= dt; b.g.rotation.x -= Math.sin(Math.max(0, this.flinch) / .25 * Math.PI) * .32; }
+    moveFx(this, dt, speedNow);
     travTick(this, dt); surfaceTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
@@ -3749,7 +3826,7 @@ function pickLock(L, exclude) {
 }
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
@@ -4231,7 +4308,7 @@ function frame(now) {
       if (REPLAY) replayTick(dt); else recordFrame();
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt); ghostTick(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
