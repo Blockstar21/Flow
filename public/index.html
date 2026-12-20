@@ -2616,7 +2616,7 @@ class F {
       case 'tower': spawnTower(this, a); break;
       case 'chain': chainZap(this, a, o, aim); break;
       case 'blink': blink(this, a, flat, replay); break;
-      case 'storm': for (let j = 0; j < a.strikes; j++) strikes.push({ t: .15 + j * a.dur / a.strikes, o: this, a }); break;
+      case 'storm': for (let j = 0; j < a.strikes; j++) strikes.push({ t: .15 + j * a.dur / a.strikes, o: this, a }); if (a.ult) ultFx(this, { vis: 'storm', dur: a.dur, thor: this.el === 'thor' }); break;
       case 'dolphins': { const side = new V3(flat.z, 0, -flat.x); for (let j = 0; j < a.count; j++) { const off = (j - (a.count - 1) / 2) * 2.2; const st = this.pos.clone().addScaledVector(flat, 2.5).addScaledVector(side, off).setY(.4); burst(st, 'sea', 10); spawnProj(this, { ...a, shape: 'dolphin', spd: 1, r: .9, grav: 22, life: 2 }, st, flat.clone().multiplyScalar(17).add(new V3(0, 11, 0)).addScaledVector(side, -off * .4), true); } break; }
       case 'lash': lash(this, a, flat); break;
       case 'escape': escape(this, a, flat, replay); break;
@@ -3012,6 +3012,27 @@ function ultFx(o, a) {
       const pk = Math.min(1, T / .1), po = Math.max(0, (T - .3) / .5); pil.scale.set(1 + pk * .4 - po * .8, pk * (1 - po * .3), 1 + pk * .4 - po * .8); pm.uniforms.op.value = pk * (1 - Math.min(1, po));
       for (let j = 0; j < 4; j++) { const ang = R(0, 6.283); glow.emit(new V3(o.pos.x + Math.cos(ang) * r, .3, o.pos.z + Math.sin(ang) * r), new V3(Math.cos(ang) * 3, R(2, 5), Math.sin(ang) * 3), Math.random() < .5 ? COL.fire : COL.fire2, R(.5, 1), .45); }
     } });
+  } else if (a.vis === 'storm') { // storm ultimates: a churning thundercloud rolls over the arena and lights up from inside with every strike
+    g.position.set(0, 0, 0);
+    const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: GT, op: { value: 0 }, c: { value: new THREE.Color(a.thor ? 0x2a3040 : 0x2a2838) }, c2: { value: new THREE.Color(a.thor ? .7 : .9, a.thor ? .85 : .85, a.thor ? 1.6 : 1.4) } },
+      vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform float t;uniform float op;uniform vec3 c;uniform vec3 c2;varying vec2 vP;uniform float flv;
+        float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+        float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=vn(p)*a;p*=2.03;a*=.5;}return s;}
+        void main(){float r=length(vP)/48.;float ang=atan(vP.y,vP.x)+t*.12+r*1.5;vec2 q=vec2(cos(ang),sin(ang))*r*6.;
+          float n=fb(q+vec2(t*.15,0.));float a=smoothstep(.24,.55,n)*smoothstep(1.,.55,r)*op;
+          vec3 col=mix(c,c*.5,n)+c2*flv*smoothstep(.45,.8,n)*1.6;
+          gl_FragColor=vec4(col,min(.96,a*1.5));
+          #include <encodings_fragment>
+        }` });
+    cm.uniforms.flv = { value: 0 };
+    const cl = new THREE.Mesh(new THREE.CircleGeometry(48, 48), cm); cl.rotation.x = Math.PI / 2; cl.position.y = 26; g.add(cl);
+    const cl2 = new THREE.Mesh(cl.geometry, cm); cl2.rotation.x = Math.PI / 2; cl2.position.y = 23; cl2.rotation.z = 1.7; cl2.scale.setScalar(.8); g.add(cl2);
+    const life = (a.dur || 3) + 1.6;
+    ULTFX.push({ g, t: 0, life, dispose() { cl.geometry.dispose(); cm.dispose(); }, up(u) {
+      const T = u.t; cm.uniforms.op.value = Math.min(1, T / .6) * Math.min(1, (life - T) / .9); cm.uniforms.flv.value = STORMFLASH.v; cl.rotation.z += .002; cl2.rotation.z -= .003;
+    } });
   } else { scene.remove(g); }
 }
 const SPIREGEO = [0, 1, 2].map(v => { const g = new THREE.ConeGeometry(.5, 1, 5 + v, 3); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y < .49) { q.setX(i, q.getX(i) * R(.75, 1.25)); q.setZ(i, q.getZ(i) * R(.75, 1.25)); q.setY(i, y + R(-.06, .06)); } } g.translate(0, .45, 0); g.computeVertexNormals(); return g; });
@@ -3073,10 +3094,18 @@ function escape(o, a, flat, replay) {
 }
 const towers = [], strikes = [], boltLines = [];
 const boltMat = new THREE.LineBasicMaterial({ color: new THREE.Color(2.5, 2.3, 1.2), toneMapped: false, transparent: true });
+const BOLTCORE = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.9, 2.2), toneMapped: false, transparent: true, depthWrite: false });
+const BOLTGLOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(.7, .85, 2), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55 });
+const STORMFLASH = { v: 0 };
 function boltLine(a, b, life = .18, jag = .9) {
   const n = Math.max(4, Math.round(a.distanceTo(b) / 1.2)), pts = [];
   for (let i = 0; i <= n; i++) { const p = a.clone().lerp(b, i / n); if (i > 0 && i < n) p.add(rv(jag)); pts.push(p); if (i % 2 === 0) glow.emit(p, rv(.5), COL.bolt, R(.25, .45), life * 1.5); }
-  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), boltMat.clone()); ln.frustumCulled = false; scene.add(ln); boltLines.push({ ln, t: life, max: life });
+  // a real bolt: a hot white core and a wide blue-white glow around it, plus a fork or two, instead of a 1-pixel line
+  const ln = new THREE.Group(), mc = BOLTCORE.clone(), mg = BOLTGLOW.clone(), path = pts => { const c = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) c.add(new THREE.LineCurve3(pts[i - 1], pts[i])); return c; };
+  const thick = Math.min(1.4, .55 + a.distanceTo(b) / 40), add = (ps, w) => { if (ps.length < 2) return; const c = path(ps), sg = (ps.length - 1) * 2; ln.add(new THREE.Mesh(new THREE.TubeGeometry(c, sg, .06 * thick * w, 4), mc), new THREE.Mesh(new THREE.TubeGeometry(c, sg, .28 * thick * w, 6), mg)); };
+  add(pts, 1);
+  for (let f = 0; f < (n > 10 ? 2 : n > 5 ? 1 : 0); f++) { const k = 2 + Math.floor(Math.random() * (n - 4)), fp = [pts[k].clone()], dir = b.clone().sub(a).normalize().add(rv(.9)).normalize(); for (let j = 1; j <= 3; j++) fp.push(fp[j - 1].clone().addScaledVector(dir, R(.8, 1.6)).add(rv(jag * .6))); add(fp, .55); }
+  ln.traverse(o => o.frustumCulled = false); scene.add(ln); boltLines.push({ ln, t: life, max: life, mats: [mc, mg] }); STORMFLASH.v = Math.min(1, STORMFLASH.v + .6);
   flashAt(b, 0xfff0a0, 3, life * 1.5, 12);
 }
 function zap(o, f, a) { f.hurt(a.dmg, f.pos.clone().sub(o.pos).setY(0).normalize(), 4, o, a); burst(f.pos.clone().setY(1), 'bolt', 10); }
@@ -3102,7 +3131,7 @@ function blink(o, a, flat, replay) {
   for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(dest) < a.rad) zap(o, f, a);
 }
 function updateStrikes(dt) {
-  for (let i = boltLines.length - 1; i >= 0; i--) { const b = boltLines[i]; b.t -= dt; b.ln.material.opacity = Math.max(0, b.t / b.max); if (b.t <= 0) { scene.remove(b.ln); b.ln.geometry.dispose(); b.ln.material.dispose(); boltLines.splice(i, 1); } }
+  STORMFLASH.v = Math.max(0, STORMFLASH.v - dt * 5); for (let i = boltLines.length - 1; i >= 0; i--) { const b = boltLines[i]; b.t -= dt; const k = Math.max(0, b.t / b.max), fl = k > .5 || Math.random() < .7 ? 1 : .35; b.mats[0].opacity = k * fl; b.mats[1].opacity = k * .55 * fl; if (b.t <= 0) { scene.remove(b.ln); b.ln.children.forEach(m => m.geometry.dispose()); b.mats.forEach(m => m.dispose()); boltLines.splice(i, 1); } }
   for (let i = strikes.length - 1; i >= 0; i--) {
     const s = strikes[i]; s.t -= dt; if (s.t > 0) continue; strikes.splice(i, 1);
     if (state !== 'play' || !s.o.alive) continue;
@@ -4035,7 +4064,7 @@ function cineCam(L, dt) {
 }
 addEventListener('keydown', e => { if (REPLAY && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) stopReplay(); });
 addEventListener('pointerdown', () => { if (REPLAY) stopReplay(); });
-function clearArena() { clearOrbs(); ultFxClear(); ribbonsClear(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
+function clearArena() { clearOrbs(); ultFxClear(); ribbonsClear(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => { scene.remove(b.ln); b.ln.children.forEach(m => m.geometry.dispose()); b.mats.forEach(m => m.dispose()); }); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 // ---------- Ribbon trails: a glowing streak follows every projectile and fades after it lands ----------
 const RIBN = 14, RIBS = [], RIBPOOL = [];
