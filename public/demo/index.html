@@ -67,6 +67,10 @@ canvas{display:block;position:fixed;inset:0}
 .slot{isolation:isolate}.slot::after{z-index:-1;content:"";position:absolute;inset:0;background:conic-gradient(#000b calc(var(--p,0)*1turn),transparent 0)}
 .slot kbd{position:absolute;top:3px;left:6px;font:700 11px Rubik;color:var(--el)}
 .slot.ready{box-shadow:0 0 12px var(--el)}
+.cmb{position:absolute;right:18px;top:38%;text-align:right;font-weight:900;text-shadow:0 2px 8px #000d;opacity:0;transition:opacity .25s;pointer-events:none;font-style:italic}
+.cmb.on{opacity:1}.cmb b{font-size:44px;line-height:1;display:inline-block}.cmb .cl{font-size:15px;margin-left:4px;text-transform:uppercase;opacity:.85}
+.cmb i{display:block;font-size:30px;letter-spacing:1px;color:var(--rc,#fff)}.cmb.pop b{animation:cpop .18s ease-out}@keyframes cpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (max-width:560px){.cmb{top:24%;right:10px}.cmb b{font-size:32px}.cmb i{font-size:22px}}
 .call{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);font-weight:800;font-size:22px;text-transform:uppercase;text-shadow:0 2px 6px #000c;opacity:0;transition:opacity .2s;white-space:nowrap}
 .split .slot{width:54px;height:54px;font-size:0}
 .split .hpbox{bottom:84px;left:12px}
@@ -1811,6 +1815,7 @@ class F {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
     if (this.dodgeT > 0) { if (this.auth && dmg >= 1) popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); return; }
     if (dmg >= 1) hitSparks(this, src, a, dmg);
+    if (dmg >= 1 && src && src.team !== this.team && !REPLAY) { const lc = locals.find(l => l.f === src); if (lc) comboHit(lc, this, a, dmg); }
     if (dmg >= 1 && !REPLAY && ((src && src.kind === 'local') || this.kind === 'local')) {
       const big = a && (a.fin || a.ult || a.heavy), hs = dmg < 6 && !big ? .018 : Math.min(.16, .04 + dmg * .0045) * (big ? 1.5 : 1);
       hitstop(hs, dmg < 6 && !big ? .3 : .05);
@@ -3289,6 +3294,7 @@ function sfxWall(p) { if (!AU) return; const t = AU.c.currentTime + .005, o = bu
 function sfxDodge(f) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(f.pos.clone().setY(1), .55, .1); whoosh(o, t, .32, 500, 1800, .7, 1); nz(o, t + .25, .12, { type: 'lowpass', f0: 800, f1: 300, peak: .25 }); }
 function sfxStep(f) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(f.pos.clone(), .18, .05); nz(o, t, .07, { type: 'bandpass', f0: R(700, 1100), f1: 300, q: 1.2, a: .002, peak: .6 }); tone(o, t, .06, { f0: 110, f1: 60, peak: .3 }); }
 function sfxLand(f) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(f.pos.clone(), .4, .08); thud(o, t, .7, 70, .2); nz(o, t, .12, { type: 'lowpass', f0: 1200, f1: 300, peak: .4 }); }
+function sfxRank(lv) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(null, .25, .3); const b = 440 + lv * 6; [1, 1.5, 2].forEach((m, i) => tone(o, t + i * .05, .25, { f0: b * m, peak: .18 })); }
 function sfxGong(fight) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(null, fight ? .55 : .3, .6); [1, 2.76, 5.4, 8.93].forEach((m, i) => tone(o, t, fight ? 2.4 / (i + 1) : .5, { f0: (fight ? 110 : 330) * m, peak: .35 / (i + 1) })); if (fight) thud(o, t, .6, 50, .8); }
 function sfxKO(p) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(p, .9, .5); thud(o, t, 1.1, 45, 1); nz(o, t, 1, { type: 'lowpass', f0: 600, f1: 80, peak: .6, brown: true }); }
 
@@ -3313,10 +3319,10 @@ class Local {
     this.callT = 0; this.prevBtn = []; this.x = 0; this.w = innerWidth;
     const E = f.E, pad = src !== 'kbm' && !src.kbm;
     const el = document.createElement('div'); el.className = 'phud';
-    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div>`;
+    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div><div class="cmb"><b class="cn"></b><span class="cl">hits</span><i class="cr"></i></div>`;
     el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + HERO[f.el];
     $('views').append(el);
-    this.el = el; this.call = el.querySelector('.call'); this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
+    this.el = el; this.call = el.querySelector('.call'); this.cmb = el.querySelector('.cmb'); this.combo = { n: 0, pts: 0, t: 0, used: new Set(), last: 0, best: 0, r: '' }; this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
   }
   layout(i, n) {
     this.w = innerWidth / n; this.x = this.w * i;
@@ -3630,20 +3636,59 @@ function readPad(p, L) {
     fire: [now[7], edge(3), edge(5), edge(4), false], jump: edge(0), jumpHeld: now[0], moveHeld: now[4], dodge: edge(1), heavy: edge(2), heavyUp: !now[2] && prev[2], block: now[10] || now[13], lock: edge(11), taunt: edge(12), auraDown: edge(6), auraUp: !now[6] && prev[6] };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
-function pCast(L, i) {
+// ---------- Combo meter with style ratings ----------
+// Hits within 2s chain. Style points reward variety, juggles, counters, heavies and finishers; spamming one move earns less.
+const RATINGS = [[0, 'D', '#9aa'], [6, 'C', '#8fd18f'], [13, 'B', '#6ac8ff'], [22, 'A', '#ffd34a'], [34, 'S', '#ff9a3a'], [50, 'SS', '#ff5a5a'], [72, 'SSS', '#e070ff']];
+function comboHit(L, victim, a, dmg) {
+  const C = L.combo, now = GT.value;
+  if (now - C.last < .12) return; // streams and multi-hits count once per beat
+  if (C.t <= 0) { C.n = 0; C.pts = 0; C.used.clear(); C.lastK = null; }
+  C.n++; C.last = now; C.t = 2;
+  const k = a ? (a.n || a.k || '') : '';
+  let p = 1 + Math.min(2, dmg / 12);
+  if (k && !C.used.has(k)) { p += 2; C.used.add(k); } else if (k && k === C.lastK) p *= .5;
+  if (!victim.grounded) p += 1.5;
+  if (a && a.counter) p += 3; if (a && (a.heavy || a.fin)) p += 2; if (a && a.ult) p += 4;
+  C.lastK = k; C.pts += p;
+  let r = RATINGS[0]; for (const x of RATINGS) if (C.pts >= x[0]) r = x;
+  const cn = L.cmb.querySelector('.cn'), cr = L.cmb.querySelector('.cr');
+  cn.textContent = C.n; L.cmb.querySelector('.cl').textContent = C.n === 1 ? 'hit' : 'hits';
+  if (C.r !== r[1]) { C.r = r[1]; cr.textContent = r[1] === 'D' ? '' : r[1]; L.cmb.style.setProperty('--rc', r[2]); if (r[0] >= 22) sfxRank(r[0]); }
+  L.cmb.classList.toggle('on', C.n >= 2); L.cmb.classList.remove('pop'); void L.cmb.offsetWidth; L.cmb.classList.add('pop');
+  if (C.n > C.best) C.best = C.n;
+}
+function comboTick(L, dt) {
+  const C = L.combo; if (!C || C.t <= 0) return;
+  C.t -= dt; if (C.t > 0) return;
+  if (C.n >= 3 && C.r && C.r !== 'D') { callout(L, `${C.n} hit combo · ${C.r} rank`); }
+  L.cmb.classList.remove('on'); C.r = '';
+}
+// ---------- Input buffer: a press that comes a little early (still on cooldown or mid-cast) fires as soon as it can ----------
+const BUF_T = .22;
+function bufTick(L, dt) {
+  const b = L.buf; if (!b) return;
+  b.t -= dt; if (b.t <= 0 || !L.f.alive || state !== 'play') { L.buf = null; return; }
+  if (L.f.castT > 0) return;
+  L.buf = null;
+  if (b.heavy) pHeavy(L, true); else pCast(L, b.i, true);
+}
+function pCast(L, i, fromBuf) {
   if (L && clashMash(L)) return;
   if (L && i === 0 && L.f.blocking && L.f.alive && state === 'play') { const bl = L.f.blocking; L.f.blocking = false; const ok = L.f.cast(13, L.aimDir()); L.f.blocking = bl; if (ok) return; }
   if (!L || !L.f.alive || state !== 'play') return;
   if (i === 0 && L.auraHold && L.f.aura >= 25 && L.f.cd[6] <= 0) { L.comboUsed = true; if (L.f.cast(6, L.aimDir())) return; }
   const ok = L.f.cast(i, L.aimDir());
   if (ok && i === 0) { L.chain = L.chainT > 0 ? (L.chain || 0) + 1 : 1; L.chainT = .9; }
+  if (!ok && !fromBuf && canBuffer(L.f, i)) L.buf = { i, t: BUF_T };
 }
+function canBuffer(f, i) { const a = f.E.ab[i]; if (!a || a.ult) return false; return f.castT > 0 || (f.cd[i] > 0 && f.cd[i] <= BUF_T + .05); }
 function auraPress(L) { if (!L) return; L.auraHold = true; L.comboUsed = false; }
 function auraRelease(L) { if (!L || !L.auraHold) return; L.auraHold = false; if (!L.comboUsed) pCast(L, 4); }
-function pHeavy(L) {
+function pHeavy(L, fromBuf) {
   if (!L || !L.f.alive || state !== 'play') return;
   const fin = L.chainT > 0 && L.chain >= 2, ok = L.f.cast(fin ? 8 : 7, L.aimDir());
   if (ok) { L.chain = 0; L.chainT = 0; if (fin) callout(L, 'Combo finisher!'); }
+  else if (!fromBuf && L.f.castT > 0) { L.buf = { heavy: 1, t: BUF_T }; if (L.chainT > 0) L.chainT = Math.max(L.chainT, BUF_T + .05); }
 }
 function pickLock(L, exclude) {
   const fwd = new V3(); L.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -3717,7 +3762,7 @@ $('tbtns').addEventListener('click', e => { const b = e.target.closest('button')
 
 function controlLocal(L, dt) {
   const f = L.f;
-  chargeTick(L, dt);
+  chargeTick(L, dt); bufTick(L, dt); comboTick(L, dt);
   const fwd = new V3(Math.sin(L.yaw), 0, Math.cos(L.yaw)), right = new V3(-Math.cos(L.yaw), 0, Math.sin(L.yaw));
   let ix = 0, iz = 0;
   if (L.src === 'kbm' || L.src.kbm) {
