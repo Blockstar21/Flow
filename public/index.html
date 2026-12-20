@@ -3760,6 +3760,7 @@ function readyTick() {
 }
 let READYT = 0;
 $('ready').addEventListener('pointerdown', e => { e.preventDefault(); setReady(kbmLocal() || locals[0]); });
+$('readyBtn').addEventListener('click', () => setReady(kbmLocal() || locals[0]));
 addEventListener('keydown', e => { if (state === 'ready' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) { e.preventDefault(); setReady(kbmLocal() || locals[0]); } });
 function startOffline() {
   READYQ = true;
