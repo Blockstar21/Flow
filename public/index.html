@@ -1835,7 +1835,7 @@ const V0 = new V3(), POLLEN = new THREE.Color(1, .9, .6), FIRELIGHT = new THREE.
 // ---------- Particles ----------
 class PS {
   constructor(n, additive) {
-    this.n = n; this.i = 0;
+    this.n = n; this.i = 0; this.add = !!additive;
     this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 4); this.size = new Float32Array(n);
     this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n); this.grav = new Float32Array(n); this.a0 = new Float32Array(n); this.grow = new Float32Array(n);
     const g = new THREE.BufferGeometry();
@@ -1852,12 +1852,12 @@ class PS {
       vertexShader: `attribute float size,lr;attribute vec4 col;varying vec4 vC;varying float vS;uniform float sc;
         void main(){vec3 c=pow(col.rgb,vec3(2.2));
           #ifdef ADD
-            vec3 hot=mix(c,vec3(1.,.96,.88),.6)*1.25;c=mix(c*vec3(.75,.55,.5),hot,smoothstep(.45,1.,lr))+c*.35*smoothstep(.2,.7,lr);
+            vec3 hot=mix(c,vec3(1.,.96,.88),.45)*1.25;c=mix(c*vec3(.75,.55,.5),hot,smoothstep(.45,1.,lr))+c*.35*smoothstep(.2,.7,lr);
           #else
             c*=mix(.62,1.08,lr);
           #endif
           vC=vec4(c,col.a);vS=fract(sin(dot(position.xz,vec2(12.9898,78.233)))*437.5);
-          vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=size*sc/-mv.z;gl_Position=projectionMatrix*mv;}`,
+          vec4 mv=modelViewMatrix*vec4(position,1.);vC.a*=smoothstep(.8,3.2,-mv.z);gl_PointSize=min(size*sc/-mv.z,360.);gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `uniform float gn;varying vec4 vC;varying float vS;
         void main(){vec2 q=gl_PointCoord-.5;float d=length(q);if(d>.5)discard;float a=atan(q.y,q.x);
           #ifdef ADD
@@ -1877,9 +1877,10 @@ class PS {
     this.col.set([c.r, c.g, c.b, a], i * 4); this.size[i] = size; this.life[i] = this.max[i] = life; this.lr[i] = 1; this.grav[i] = grav; this.a0[i] = a; this.grow[i] = grow;
   }
   update(dt) {
+    let alive = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) continue;
-      this.life[i] -= dt;
+      this.life[i] -= dt; alive++;
       const j = i * 3;
       this.vel[j + 1] -= this.grav[i] * dt;
       this.vel[j] *= 1 - dt * 1.5; this.vel[j + 2] *= 1 - dt * 1.5;
@@ -1890,12 +1891,14 @@ class PS {
       this.lr[i] = this.life[i] > 0 ? this.life[i] / this.max[i] : 0;
     }
     this.g.attributes.position.needsUpdate = this.g.attributes.col.needsUpdate = this.g.attributes.size.needsUpdate = this.g.attributes.lr.needsUpdate = true;
+    // when lots of glowing effects pile up, dim each spark a little so the screen keeps its colors instead of burning to white
+    if (this.add) { const tg = .5 / (1 + Math.max(0, alive - 450) / 900); this.mat.uniforms.gn.value += (tg - this.mat.uniforms.gn.value) * Math.min(1, dt * 6); }
   }
 }
 let FXK = MOBILE ? .65 : 1;
 const glow = new PS(2500, true), dust = new PS(2500, false);
 const C = h => new THREE.Color(h);
-const COL = { bolt: C(0xfff3a0), bolt2: C(0xffd21a), sea: C(0x6fe8d0), foam: C(0xeafffa), fire: C(0xff6a1a), fire2: C(0xffb347), ember: C(0xff8a30), smoke: C(0x4a3e38), dirt: C(0x9c7a52), dirt2: C(0xc8a26a), air: C(0xffffff), ice: C(0xbfeaff), ice2: C(0x5cc8ff), stone: C(0x7a6656) };
+const COL = { airT: C(0xc8dcf0), bolt: C(0xfff3a0), bolt2: C(0xffd21a), sea: C(0x6fe8d0), foam: C(0xeafffa), fire: C(0xff6a1a), fire2: C(0xffb347), ember: C(0xff8a30), smoke: C(0x4a3e38), dirt: C(0x9c7a52), dirt2: C(0xc8a26a), air: C(0xffffff), ice: C(0xbfeaff), ice2: C(0x5cc8ff), stone: C(0x7a6656) };
 const rv = (s, up = 0) => new V3(R(-s, s), R(-s, s) + up, R(-s, s));
 function burst(p, shape, n = 14) {
   for (let i = 0; i < n; i++) {
@@ -1905,7 +1908,7 @@ function burst(p, shape, n = 14) {
     else if (shape === 'sea' || shape === 'dolphin' || shape === 'trident' || shape === 'tsunami') { dust.emit(p, rv(5, 5), i % 2 ? COL.sea : COL.foam, R(.25, .5), R(.4, .8), 16); if (i % 2) dust.emit(p, rv(2, 1), COL.foam, R(.4, .7), R(.3, .5), 0, .4, 1); }
     else if (shape === 'ice') { glow.emit(p, rv(7, 2), COL.ice, R(.2, .4), R(.3, .6), 10); dust.emit(p, rv(4, 2), COL.ice2, R(.2, .35), R(.4, .8), 14); }
     else if (SHAPECOL[shape]) { const c = SHAPECOL[shape]; (shape === 'light' || shape === 'shade' || shape === 'shadow' ? glow : dust).emit(p, rv(6, 2), COL[c[i % 2]], R(.2, .45), R(.3, .6), shape === 'light' || shape === 'shade' || shape === 'shadow' ? 0 : 10); }
-    else { dust.emit(p, rv(6, 1), COL.air, R(.4, 1), R(.3, .6), 0, .6, 3); }
+    else { dust.emit(p, rv(7, 1), i % 2 ? COL.air : COL.airT, R(.3, .7), R(.25, .5), 0, .28, 1.4); if (i % 3 === 0) glow.emit(p, rv(9, 1), COL.airT, R(.08, .16), R(.15, .3), 0, .7); }
   }
 }
 
@@ -3831,12 +3834,14 @@ function ribNew() {
   return { m, pts: [], p: null, fade: 0, w: .3, c: new THREE.Color() };
 }
 const _rq = new V3(), _rd = new V3(), _rbs = new V3();
+const RIBSKIP = { tornado: 1, tsunami: 1, gust: 1, air: 1, sand: 1 };
 function ribbonsTick(dt, camPos) {
   if (!camPos) return;
   const live = new Set(projs);
   for (const p of projs) {
-    if (p.rib || p.a.ground || p.a.shape === 'tornado' || p.a.shape === 'tsunami' || RIBS.length > (MOBILE ? 18 : 40)) continue;
-    const r = RIBPOOL.pop() || ribNew(); r.p = p; r.pts.length = 0; r.fade = 1; r.w = Math.min(1.1, (p.a.r || .4) * .85 * (p.a.big || 1)); r.c.copy(TRAIL[p.a.shape] || COL.air).multiplyScalar(1.5); r.m.visible = true; p.rib = r; RIBS.push(r);
+    if (p.rib || p.a.ground || RIBSKIP[p.a.shape] || RIBS.length > (MOBILE ? 18 : 40)) continue;
+    // a thin colored streak, never wider than a hand, so wide attacks don't paint a white band across the screen
+    const r = RIBPOOL.pop() || ribNew(); r.p = p; r.pts.length = 0; r.fade = 1; r.w = Math.min(.5, (p.a.r || .4) * .55 * Math.sqrt(p.a.big || 1)); r.c.copy(TRAIL[p.a.shape] || COL.air).multiplyScalar(1.1); r.m.visible = true; p.rib = r; RIBS.push(r);
   }
   for (let i = RIBS.length - 1; i >= 0; i--) {
     const r = RIBS[i], alive = r.p && live.has(r.p);
@@ -3851,7 +3856,7 @@ function ribbonsTick(dt, camPos) {
       const t = k / (RIBN - 1), w = r.w * (1 - t * .85) * .5;
       P[k * 6] = q.x + _rbs.x * w; P[k * 6 + 1] = q.y + _rbs.y * w; P[k * 6 + 2] = q.z + _rbs.z * w;
       P[k * 6 + 3] = q.x - _rbs.x * w; P[k * 6 + 4] = q.y - _rbs.y * w; P[k * 6 + 5] = q.z - _rbs.z * w;
-      const al = k < n ? Math.pow(1 - t, 1.6) * .85 * Math.max(0, r.fade) : 0; A[k * 2] = A[k * 2 + 1] = al;
+      const al = k < n ? Math.pow(1 - t, 1.6) * .6 * Math.max(0, r.fade) : 0; A[k * 2] = A[k * 2 + 1] = al;
       for (const o of [0, 3]) { CC[k * 6 + o] = r.c.r; CC[k * 6 + o + 1] = r.c.g; CC[k * 6 + o + 2] = r.c.b; }
     }
     g.attributes.position.needsUpdate = g.attributes.a.needsUpdate = g.attributes.col.needsUpdate = true;
@@ -3875,7 +3880,7 @@ function updateProjs(dt) {
     if (sh === 'rock') { p.m.rotation.x += dt * 8; p.m.rotation.z += dt * 5; if (Math.random() < .5) dust.emit(p.pos, rv(.5), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     else if (sh === 'fire') { const h = p.m.children[0]; if (h && h.isSprite) h.scale.setScalar(h.userData.s * Math.min(1, p.t * 5)); for (let k = 0; k < (a.k === 'spread' ? 1 : 3); k++) glow.emit(p.pos, rv(.8), k ? COL.fire : COL.fire2, R(.5, .9), R(.15, .3)); }
     else if (sh === 'spikeline') { p.pos.y = 0; p.m.position.y = 0; p.spT = (p.spT || 0) - dt; if (p.spT <= 0) { p.spT = .04; const side = new V3(p.vel.z, 0, -p.vel.x).normalize(); for (let k = 0; k < 2; k++) { const sp = new THREE.Mesh(pGeo.spike, pMat.rock); sp.position.copy(p.pos).addScaledVector(side, R(-.7, .7)).setY(-1.2); const sc = (a.big || 1) * R(.7, 1.2); sp.scale.set(sc, sc * R(.8, 1.4), sc); sp.rotation.set(R(-.3, .3), R(0, 6), R(-.3, .3)); sp.castShadow = true; scene.add(sp); spikes.push({ m: sp, t: 0, life: R(.5, .8) }); } burst(p.pos.clone().setY(.2), 'rock', 2); } }
-    else if (sh === 'gust') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); for (let k = 0; k < 2; k++) dust.emit(p.pos.clone().add(new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-1.6, 1.6))), rv(.5), COL.air, R(.4, .8), .3, 0, .4, 2); }
+    else if (sh === 'gust') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); for (let k = 0; k < 2; k++) dust.emit(p.pos.clone().add(new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-1.6, 1.6))), rv(.5), k ? COL.air : COL.airT, R(.3, .6), .25, 0, .22, 1.2); }
     else if (sh === 'air') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); dust.emit(p.pos, rv(.3), COL.air, .5, .25, 0, .35, 2); }
     else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .6) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
     else if (sh === 'bolt') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); for (let k = 0; k < 2; k++) glow.emit(p.pos.clone().add(rv(.15)), rv(1.5), k ? COL.bolt : COL.bolt2, R(.2, .4) * (a.big || 1), R(.08, .18)); }
