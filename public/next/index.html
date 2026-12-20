@@ -5472,6 +5472,20 @@ function resize() {
 }
 addEventListener('resize', resize);
 let last = performance.now(), menuAng = 0, tickN = -1, MENUF = 0;
+// Your chosen fighter stands in the arena behind the menu, in the skin you picked, turning to face the camera
+let MHERO = null, MHERO_K = '';
+function menuHeroTick(dt) {
+  if (XR.on || typeof sel === 'undefined' || !MODEL) return;
+  const el = sel[0] && ELS[sel[0]] ? sel[0] : null; let sk = 'team'; try { sk = mySkin(el); } catch (e) {}
+  const k = el + '|' + sk;
+  if (k !== MHERO_K) { MHERO_K = k; menuHeroDrop(); if (!el) return; try { MHERO = new F('menuhero', 0, el, '', 'bot', sk); MHERO.menuHero = true; MHERO.aura = 100; } catch (e) { console.warn('hero', e); MHERO = null; return; } }
+  const f = MHERO; if (!f) return;
+  const c = menuCam.position, fx = -c.x / 30, fz = -c.z / 30, rx = -fz, rz = fx, d = MOBILE ? 8.5 : 7.5, side = MOBILE ? 1.5 : 2.5;
+  f.pos.set(c.x + fx * d + rx * side, 0, c.z + fz * d + rz * side); f.yaw = Math.atan2(c.x - f.pos.x, c.z - f.pos.z) - .35;
+  const b = f.body; b.g.position.copy(f.pos); b.g.rotation.set(0, f.yaw, 0);
+  try { f.animate(dt, 0); gearTick(f, dt, 0); if (f.halo) { f.halo.rotation.z += dt * 2; } } catch (e) {}
+}
+function menuHeroDrop() { if (MHERO) { try { MHERO.body.g.traverse(o => { if (o.isMesh && o.userData.kit) o.geometry.dispose(); }); MHERO.destroy(); } catch (e) {} MHERO = null; } }
 const AQ = { t: 0, n: 0, good: 0, lvl: 0, pr0: 0 };
 const AQ_STEPS = [1, .85, .72, .6];
 function adaptQuality(dt) {
@@ -5506,12 +5520,14 @@ function frame(now) {
   let dt = realDt; if (slowT > 0) { slowT -= realDt; dt *= slowK; }
   if (state === 'menu') {
     menuAng += dt * .05;
-    menuCam.position.set(Math.sin(menuAng) * 34, 7, Math.cos(menuAng) * 34); menuCam.lookAt(0, 2, 0);
+    menuCam.position.set(Math.sin(menuAng) * 30, 3.6, Math.cos(menuAng) * 30); menuCam.lookAt(0, 2.4, 0);
+    menuHeroTick(dt);
     sun.position.copy(sunDir).multiplyScalar(100); sun.target.position.set(0, 0, 0);
     menuPad(); settingsPadTick(); mapTick(dt);
     updateFx(dt, menuCam.position); precipTick(dt, menuCam.position);
     MENUF = (MENUF + 1) % 2; if (!MOBILE || MENUF === 0) { reflRender(menuCam); drawViews([{ cam: menuCam, x: 0, w: innerWidth }]); }
   } else {
+    if (MHERO) { menuHeroDrop(); MHERO_K = ''; }
     if (BEAT) beatTick();
     if (state === 'ready') readyTick();
     if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
