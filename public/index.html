@@ -3106,10 +3106,54 @@ const wallMat = {
     const m = new THREE.MeshStandardMaterial({ color: 0xbfeaff, map, transparent: true, opacity: .78, roughness: .12, metalness: .05, emissive: 0x1a5a80, emissiveIntensity: .7, envMapIntensity: 1.6 });
     m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += vec3(.45, .8, 1.) * pow(rf, 3.) * 1.2; diffuseColor.a = mix(diffuseColor.a, 1., pow(rf, 2.) * .5); }'); };
     return m; })(),
-  air: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })
+  // wind barrier: streaks of air spiralling upward, soft at the ends and top instead of a flat white slab
+  air: new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: GT },
+    vertexShader: 'varying vec2 vU;varying vec3 vN;varying vec3 vV;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float t;varying vec2 vU;varying vec3 vN;varying vec3 vV;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){vec2 u=vU;float n=vn(vec2(u.x*6.,u.y*3.-t*1.5))*.8+vn(vec2(u.x*14.,u.y*7.-t*3.))*.4;
+        float s1=pow(.5+.5*sin(u.x*26.+u.y*9.-t*7.+n*4.),6.);float s2=pow(.5+.5*sin(u.x*15.-u.y*13.-t*5.+n*3.),8.);
+        float edge=smoothstep(0.,.16,u.x)*smoothstep(1.,.84,u.x)*smoothstep(1.,.72,u.y)*smoothstep(0.,.06,u.y);
+        float rim=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.);
+        float a=(s1*.6+s2*.45+n*.16+rim*.3+.05)*edge*(.8+.2*sin(t*9.));
+        gl_FragColor=vec4(vec3(.62,.82,.92)*a,min(a,1.));
+        #include <encodings_fragment>
+      }`
+  }),
+  // bramble hedge: dense leafy hedge with thorny stems and a few flowers
+  plant: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true, side: THREE.DoubleSide, emissive: 0x061404, emissiveIntensity: .35, envMapIntensity: .6 })
 };
+const HEDGE_C = { leaf: [0x2f5a1c, 0x3f7424, 0x4f8a2c, 0x5f9a34].map(c => new THREE.Color(c).convertSRGBToLinear()), stem: new THREE.Color(0x4a3420).convertSRGBToLinear(), thorn: new THREE.Color(0x8a6a44).convertSRGBToLinear(), fl: [0xff6aa8, 0xffffff, 0xffd84a].map(c => new THREE.Color(c).convertSRGBToLinear()), core: new THREE.Color(0x1e3a12).convertSRGBToLinear() };
+function hedgeGeo(w, h, d) {
+  const parts = [], cl = new THREE.Color();
+  const tint = (g, c) => paint(g, col => col.copy(c));
+  // bumpy core so the outline reads as a hedge, not a box
+  const core = new THREE.BoxGeometry(w * .94, h * .9, d * .8, 12, 6, 2); const q = core.attributes.position;
+  for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), b = .12 + Math.abs(Math.sin(x * 2.3 + y * 1.7)) * .18; q.setXYZ(i, x + R(-.08, .08), y + (y > h * .4 ? Math.abs(Math.sin(x * 1.9)) * .35 : 0) + R(-.06, .06), z * (1 + b)); }
+  tint(core, HEDGE_C.core); parts.push(core);
+  // leaves all over the faces and top
+  for (let i = 0; i < 260; i++) {
+    const side = Math.random(), top = side < .22, lf = new THREE.CircleGeometry(R(.16, .26), 5); lf.scale(.6, 1, 1);
+    const x = R(-w / 2, w / 2), y = top ? h * .45 + Math.abs(Math.sin(x * 1.9)) * .35 : R(-h / 2 + .1, h * .48), z = top ? R(-d / 2, d / 2) : (side < .61 ? 1 : -1) * (d * .5 + R(.02, .18));
+    lf.rotateZ(R(0, 6.28)); lf.rotateX(top ? -1.57 + R(-.6, .6) : R(-.7, .7)); if (!top && z < 0) lf.rotateY(Math.PI); lf.rotateY(R(-.5, .5));
+    lf.translate(x, y, z); tint(lf, HEDGE_C.leaf[i % 4].clone().multiplyScalar(R(.8, 1.15))); parts.push(lf);
+  }
+  // thorny stems poking out
+  for (let i = 0; i < 26; i++) {
+    const sgn = i % 2 ? 1 : -1, x = R(-w / 2 + .3, w / 2 - .3), y = R(-h / 2 + .3, h * .4), len = R(.4, .8);
+    const st = new THREE.CylinderGeometry(.025, .05, len, 4); st.rotateX(sgn * Math.PI / 2 + R(-.5, .5)); st.rotateZ(R(-.5, .5)); st.translate(x, y, sgn * (d * .5 + len * .3)); tint(st, HEDGE_C.stem); parts.push(st);
+    for (let k = 0; k < 3; k++) { const th = new THREE.ConeGeometry(.035, .18, 4); th.rotateZ(R(0, 6.28)); th.rotateX(sgn * 1.2); th.translate(x + R(-.12, .12), y + R(-.12, .12), sgn * (d * .5 + R(.05, len * .6))); tint(th, HEDGE_C.thorn); parts.push(th); }
+  }
+  // a few blooms
+  for (let i = 0; i < 14; i++) {
+    const sgn = i % 2 ? 1 : -1, fl = new THREE.CircleGeometry(.13, 6); if (sgn < 0) fl.rotateY(Math.PI); fl.translate(R(-w / 2 + .2, w / 2 - .2), R(-h / 4, h * .45), sgn * (d * .5 + .22)); tint(fl, HEDGE_C.fl[i % 3]); parts.push(fl);
+  }
+  return mergeGeos(parts);
+}
 function spawnWall(o, a, flat, origin) {
-  const g = new THREE.BoxGeometry(a.w, a.h, a.d2, a.mat === 'stone' || a.mat === 'ice' ? 8 : 1, a.mat === 'stone' || a.mat === 'ice' ? 4 : 1, 1);
+  const g = a.mat === 'plant' ? hedgeGeo(a.w, a.h, a.d2) : new THREE.BoxGeometry(a.w, a.h, a.d2, a.mat === 'stone' || a.mat === 'ice' ? 8 : 1, a.mat === 'stone' || a.mat === 'ice' ? 4 : 1, 1);
   if (a.mat === 'ice') { // crystal slab: jagged spiky crown, uneven faces
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) * (1 + R(-.25, .35))); if (y > a.h / 2 - .01) p.setY(i, y + Math.abs(Math.sin(x * 2.7 + 1.3)) * .9 + R(0, .35)); else if (y > -a.h / 2 + .01) p.setX(i, x + R(-.1, .1)); }
     g.computeVertexNormals(); }
@@ -3996,7 +4040,7 @@ function updateProjs(dt) {
     const rise = Math.min(1, w.t / .25), sink = Math.min(1, Math.max(0, w.life) / .4);
     w.m.position.y = -w.h * (1 - Math.min(rise, sink));
     if (w.mat === 'sea' && Math.random() < .6) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), w.h * Math.min(1, w.t / .25), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), rv(1, 2), COL.foam, R(.2, .4), .5, 8);
-    if (w.mat === 'air') { w.m.material.opacity = .12 + Math.sin(w.t * 12) * .05; if (Math.random() < .5) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
+    if (w.mat === 'air') { if (Math.random() < .5) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
     if (w.life <= 0) { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); walls.splice(i, 1); }
   }
 }
