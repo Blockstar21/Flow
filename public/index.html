@@ -4513,6 +4513,21 @@ function ribbonsTick(dt, camPos) {
   }
 }
 function ribbonsClear() { for (const r of RIBS.splice(0)) { r.m.visible = false; r.p = null; RIBPOOL.push(r); } }
+// when two attacks meet, the clash shows both elements colliding, and some pairs react: fire and water burst into steam, lightning and water crackle across a splash, fire and plant flare into embers, light and shadow flash black and white, sand and wind whip up a dust storm
+const CLASHK = { fire: 'fire', ice: 'water', water: 'water', tsunami: 'water', dolphin: 'water', trident: 'water', sea: 'water', bolt: 'bolt', hammer: 'bolt', vine: 'plant', thorn: 'plant', rock: 'earth', spikeline: 'earth', blade: 'metal', shade: 'shadow', light: 'light', sand: 'sand', air: 'air', gust: 'air' };
+function clashFx(mid, p, q) {
+  const ka = CLASHK[p.a.shape] || 'air', kb = CLASHK[q.a.shape] || 'air', has = (x, y) => (ka === x && kb === y) || (ka === y && kb === x);
+  const ca = new THREE.Color(p.o.E ? p.o.E.col : 0xffffff), cb = new THREE.Color(q.o.E ? q.o.E.col : 0xffffff);
+  for (let k = 0; k < 18; k++) { const c = (k % 2 ? ca : cb).clone().multiplyScalar(1.5); glow.emit(mid.clone(), rv(7, 1), c, R(.1, .2), R(.2, .4), 8); }
+  shock(mid.clone(), ca.getHex(), 1.5, .28); shock(mid.clone(), cb.getHex(), 1.1, .22); flashAt(mid, 0xfff0c0, 2.5, .2, 8);
+  if (has('fire', 'water')) { for (let k = 0; k < 34; k++) dust.emit(mid.clone().add(rv(1)), new V3(R(-3, 3), R(1, 4), R(-3, 3)), new THREE.Color(.8, .83, .86), R(.5, 1), R(1.2, 2), -1.2, .3, 2.5); popAt(mid, 'Steam!', '#e8f4ff'); }
+  else if (has('bolt', 'water')) { for (let k = 0; k < 14; k++) glow.emit(mid.clone(), rv(10, 2), k % 2 ? COL.bolt : COL.ice, R(.06, .12), R(.15, .3), 14); for (let k = 0; k < 3; k++) boltLine && boltLine(mid.clone().add(rv(1.2)), mid.clone().add(rv(2.5, -.5))); popAt(mid, 'Shock splash!', '#bfe6ff'); }
+  else if (has('fire', 'plant')) { for (let k = 0; k < 30; k++) glow.emit(mid.clone().add(rv(.4)), new V3(R(-3, 3), R(2, 6), R(-3, 3)), Math.random() < .5 ? COL.fire : COL.ember, R(.08, .16), R(.6, 1.1), -1.5); popAt(mid, 'Wildfire!', '#ffb066'); }
+  else if (has('light', 'shadow')) { flashAt(mid, 0xffffff, 5, .3, 14); shock(mid.clone(), 0x000000, 2.4, .35); shock(mid.clone(), 0xffffff, 2, .3); }
+  else if (has('sand', 'air')) { for (let k = 0; k < 30; k++) dust.emit(mid.clone().add(rv(.5)), new V3(R(-5, 5), R(.5, 2.5), R(-5, 5)), Math.random() < .5 ? COL.sand || COL.dirt2 : COL.dirt2, R(.3, .6), R(.8, 1.4), 0, .7, 1.8); }
+  else if (has('earth', 'metal') || (ka === kb && ka === 'metal')) { for (let k = 0; k < 16; k++) glow.emit(mid.clone(), rv(9, 2), new THREE.Color(1.6, 1.3, .7), R(.04, .08), R(.2, .4), 18); }
+}
+function popAt(p, t, c) { if (locals.some(L => L.f.pos.distanceTo(p) < 30)) popNum(p.clone().setY(p.y + .8), t, c); }
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const p = projs[i], a = p.a;
@@ -4576,7 +4591,7 @@ function updateProjs(dt) {
       if (cx * cx + cy * cy + cz * cz > rr * rr) continue;
       const pw = a.dmg * (a.big || 1) * typeMult(p.o.el, q.o.el), qw = q.a.dmg * (q.a.big || 1) * typeMult(q.o.el, p.o.el);
       const mid = p.pos.clone().lerp(q.pos, .5);
-      burst(mid, 'bolt', 12); shock(mid.clone(), 0xffffff, 1.4, .25); flashAt(mid, 0xfff0c0, 2.5, .2, 8); sfxClash(mid);
+      clashFx(mid, p, q); sfxClash(mid);
       if (pw > qw * 1.6) q.clash = true; else if (qw > pw * 1.6) p.clash = true; else { p.clash = q.clash = true; }
       if (p.clash) break;
     }
