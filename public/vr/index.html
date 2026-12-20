@@ -2646,6 +2646,7 @@ function gearTick(f, dt, speed) {
   }
   if (b.headGear && b.headGear.userData.flame) { const fl = b.headGear.userData.flame; fl.scale.set(1, 1 + Math.sin(GT.value * 18) * .15, 1); }
   if (b.headGear && b.headGear.userData.halo) b.headGear.userData.halo.rotation.y += dt;
+  if (f.lastStand && f.alive && Math.random() < dt * 16) glow.emit(f.pos.clone().add(new V3(R(-.45, .45), R(.2, 1.9), R(-.45, .45))), new V3(R(-.2, .2), R(1, 2.2), R(-.2, .2)), Math.random() < .5 ? new THREE.Color(1.6, .45, .15) : new THREE.Color(1.5, .2, .1), R(.05, .1), R(.4, .7), -.6);
   // elemental particles drifting off the body (more when Aura is full)
   const rate = (f.aura >= 100 ? 18 : 5) * (f.alive ? 1 : 0);
   if (Math.random() < dt * rate) {
@@ -2820,7 +2821,7 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.knockT = 0; this.flinch = 0; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.lastStand = false; this.knockT = 0; this.flinch = 0; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0; this.trav = false; this.travNet = false;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
@@ -2868,7 +2869,7 @@ class F {
     }
     if (dmg >= 1 && this.kind === 'local' && !REPLAY) { const L = locals.find(l => l.f === this); if (L) { L.hurtK = Math.min(1, (L.hurtK || 0) + .3 + dmg / 35); if (src && src !== this && src.pos) dmgDir(L, src.pos, dmg); } }
     this.flash = .12; if (dmg >= 1) { const bigH = a && (a.fin || a.ult || a.heavy) || dmg >= 14; this.flinchMax = this.flinch = bigH ? .42 : .25; this.flinchK = bigH ? .5 : Math.min(.38, .2 + dmg * .012); if (bigH && dmg >= 16 && this.alive && !this.blocking) { this.knockT = this.knockMax = .85; this.knockHit = false; } if (dir && dir.lengthSq && dir.lengthSq() > .01) { this.hitDir = this.hitDir || new V3(); this.hitDir.set(dir.x, 0, dir.z).normalize(); } else this.hitDir = null; }
-    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
+    if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1) * (src.lastStand ? 1.5 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     const tc = src && src.team !== this.team && dmg >= 1 && !this.blocking && !(a && a.tcombo) ? teamComboCheck(this, src) : null;
     if (!this.auth) return; // the owning device decides damage for puppets
@@ -2884,7 +2885,7 @@ class F {
       if (this.flow <= 0) { this.blocking = false; this.guardBreak = 1; this.root = Math.max(this.root, .7); popNum(hp, 'Guard break', '#ff8a80'); }
       else popNum(hp, 'Blocked', '#cfe8ff');
     }
-    if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35);
+    if (dmg > 0) this.aura = Math.min(100, this.aura + dmg * .35 * (this.lastStand ? 1.5 : 1));
     const tm = src && src.el ? typeMult(src.el, this.el) : 1;
     dmg *= tm * wxMult(src);
     if (src && src.backstab > 0 && dmg > 0 && src.team !== this.team) { dmg *= 1.5; src.backstab = 0; popNum(this.pos.clone().add(new V3(0, 2.8, 0)), 'Backstab!', '#b89aff'); }
@@ -2897,6 +2898,7 @@ class F {
     if (src && src.sm && src.team !== this.team) dmg *= src.sm.dmg;
     if (PRACTICE && this === PRACTICE.d) PRACTICE.log.push([GT.value, dmg]);
     this.hp -= dmg;
+    if (this.hp < 25 && this.hp > 0 && !this.lastStand && !tut) { this.lastStand = true; popNum(this.pos.clone().add(new V3(0, 2.8, 0)), 'Last stand!', '#ff7a4a', 1.2); shock(this.pos.clone().setY(.1), 0xff5a2a, 2.2, .45); if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Last stand: Aura fills faster'); } }
     if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) L.shake = Math.min(1.2, (L.shake || 0) + .25 + dmg / 30); }
     sfxHit(this.pos, dmg, tm);
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
