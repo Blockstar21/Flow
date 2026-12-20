@@ -1393,7 +1393,7 @@ Object.assign(MAPS, {
 MAP_KEYS = Object.keys(MAPS);
 
 // ---------- Post-processing ----------
-let composer = null, viewsPass = null, bloomPass = null, motionPass = null;
+let composer = null, viewsPass = null, bloomPass = null, motionPass = null, raysPass = null;
 const MB = { yaw: null, lin: new THREE.Vector2(), rad: 0, dof: 0, foc: new THREE.Vector2(.5, .5) };
 if (HI && THREE.EffectComposer) {
   try {
@@ -1411,19 +1411,32 @@ if (HI && THREE.EffectComposer) {
     viewsPass = new ViewsPass(); composer.addPass(viewsPass);
     // motion blur (camera turns, dashes, traversal) and depth of field (special-move camera), one cheap 9-tap pass that switches off when idle
     motionPass = new THREE.ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 }, uImp: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uLin: { value: new THREE.Vector2() }, uRad: { value: 0 }, uDof: { value: 0 }, uFoc: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1 }, uImp: { value: 0 }, uCA: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp,uImp;varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uLin,uFoc;uniform float uRad,uDof,uAsp,uImp,uCA;varying vec2 vUv;
         void main(){vec2 uv=vUv;vec2 fc=(uv-uFoc)*vec2(uAsp,1.);float df=uDof*smoothstep(.1,.55,length(fc));
           vec2 cc=uv-.5;vec2 dir=uLin+cc*uRad*smoothstep(.08,.5,length(cc*vec2(uAsp,1.)));
           vec3 acc=texture2D(tDiffuse,uv).rgb;float w=1.;
           for(int i=0;i<8;i++){float t=(float(i)+.5)/8.;float a=float(i)*2.39996;vec2 disk=vec2(cos(a),sin(a))*sqrt(t)*df*.012*vec2(1./uAsp,1.);
             vec2 o=dir*(t-.5)+disk;acc+=texture2D(tDiffuse,uv+o).rgb;w+=1.;}
           vec3 c=acc/w;
+          if(uCA>0.){vec2 o=cc*uCA*.018;c.r=mix(c.r,texture2D(tDiffuse,uv+o).r,.85);c.b=mix(c.b,texture2D(tDiffuse,uv-o).b,.85);}
           if(uImp>0.){float l=dot(c,vec3(.2126,.7152,.0722));vec3 ink=mix(vec3(.02,.01,.03),vec3(4.,3.6,3.2),smoothstep(.22,.3,l));c=mix(c,ink,uImp);}
           gl_FragColor=vec4(c,1.);}`
     });
     motionPass.enabled = false; composer.addPass(motionPass);
+    // sun shafts: light from the sun streams past trees, ruins and fighters (desktop High graphics)
+    if (!MOBILE) {
+      raysPass = new THREE.ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(.5, .8) }, uK: { value: 0 }, uTint: { value: new THREE.Color(1, .9, .7) } },
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uSun;uniform float uK;uniform vec3 uTint;varying vec2 vUv;
+          void main(){vec3 base=texture2D(tDiffuse,vUv).rgb;vec2 d=(vUv-uSun)*(.75/20.);vec2 t=vUv;float dec=1.;vec3 acc=vec3(0.);
+            for(int i=0;i<20;i++){t-=d;vec3 s=texture2D(tDiffuse,clamp(t,0.,1.)).rgb;float l=dot(s,vec3(.2126,.7152,.0722));acc+=s*smoothstep(.75,1.5,l)*dec;dec*=.93;}
+            gl_FragColor=vec4(base+acc*uTint*uK*.09,1.);}`
+      });
+      raysPass.enabled = false; composer.addPass(raysPass);
+    }
     const bloom = bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .45, .86);
     if (MOBILE) { const sz = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => sz(w * .6, h * .6); }
     composer.addPass(bloom);
@@ -1453,9 +1466,23 @@ function motionTick(views) {
   MB.lin.x += (-lin - MB.lin.x) * k; MB.rad += (rad - MB.rad) * k; MB.dof += (dof - MB.dof) * Math.min(1, dt * (dof ? 8 : 4));
   const U = motionPass.uniforms; U.uLin.value.copy(MB.lin); U.uRad.value = MB.rad; U.uDof.value = MB.dof; U.uFoc.value.copy(MB.foc); U.uAsp.value = innerWidth / innerHeight;
   IMPF = Math.max(0, IMPF - MBDT); U.uImp.value = IMPF > 0 ? (IMPF > .05 ? 1 : .6) : 0;
-  motionPass.enabled = Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02 || IMPF > 0;
+  CAF = Math.max(0, CAF - MBDT); U.uCA.value = CAF > 0 ? CAF / .22 : 0;
+  raysTick(views);
+  motionPass.enabled = Math.abs(MB.lin.x) > .0015 || MB.rad > .002 || MB.dof > .02 || IMPF > 0 || CAF > 0;
 }
-let MBDT = .016, MBT = 0, IMPF = 0, IMPL = 0;
+let MBDT = .016, MBT = 0, IMPF = 0, IMPL = 0, CAF = 0;
+const _rs = new V3(), _rf = new V3();
+function raysTick(views) {
+  if (!raysPass) return;
+  const L = views.length === 1 && state !== 'menu' ? locals[0] : null, cam = L ? L.cam : menuCam;
+  let k = 0;
+  if (AQ.lvl < 2 && sunDir.y > .02 && !(typeof PHASE !== 'undefined' && PHASE === 2)) {
+    cam.getWorldDirection(_rf); const fd = _rf.dot(sunDir);
+    if (fd > .15) { _rs.copy(cam.position).addScaledVector(sunDir, 500).project(cam); raysPass.uniforms.uSun.value.set(_rs.x * .5 + .5, _rs.y * .5 + .5); k = Math.min(1, (fd - .15) / .45) * (WX === 'fog' ? .5 : WX === 'storm' ? .3 : 1); }
+  }
+  raysPass.uniforms.uK.value = k; raysPass.enabled = k > .02;
+  if (k) raysPass.uniforms.uTint.value.copy(sun.color);
+}
 let SHF = 0;
 function drawViews(views) {
   { const n = performance.now(); MBDT = MBT ? (n - MBT) / 1000 : .016; MBT = n; }
@@ -1576,6 +1603,15 @@ function burst(p, shape, n = 14) {
 let MODEL = null;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#fffa'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const ringGeo = new THREE.RingGeometry(.55, .75, 32).rotateX(-Math.PI / 2);
+// soft contact shadow under each fighter: grounds them on every floor, shrinks and fades as they leave the ground
+const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.45, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const blobGeo = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+function blobTick(f) {
+  const b = f.body; if (!b.blob) { b.blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: .5, polygonOffset: true, polygonOffsetFactor: -2 })); b.blob.renderOrder = 1; scene.add(b.blob); }
+  const fl = f.floor || 0, h = Math.max(0, f.pos.y - fl), on = f.alive && f.burrow <= 0 && b.g.visible;
+  b.blob.visible = on && h < 9; if (!b.blob.visible) return;
+  b.blob.position.set(f.pos.x, fl + .025, f.pos.z); const k = 1 / (1 + h * .35); b.blob.scale.setScalar((.8 + .4 * k) * (f.boss ? 1.4 : 1)); b.blob.material.opacity = .5 * k;
+}
 function findBone(root, end) { let b = null; root.traverse(o => { if (!b && o.isBone && o.name.endsWith(end)) b = o; }); return b; }
 // ---------- Character looks: per-element outfits, skin outfits, eyes that glow with Aura, cloth that moves ----------
 const GEARM = {};
@@ -1889,7 +1925,7 @@ class F {
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
   }
-  destroy() { if (this.travM) scene.remove(this.travM); scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); if (this.body.ghosts) for (const g of this.body.ghosts) { scene.remove(g.h); g.m.dispose(); const i = ghostLive.indexOf(g); if (i >= 0) ghostLive.splice(i, 1); } this.tags.forEach(t => t.remove()); }
+  destroy() { if (this.travM) scene.remove(this.travM); scene.remove(this.body.g, this.body.hand); for (const k in this.shells) scene.remove(this.shells[k]); if (this.body.blob) scene.remove(this.body.blob); if (this.body.ghosts) for (const g of this.body.ghosts) { scene.remove(g.h); g.m.dispose(); const i = ghostLive.indexOf(g); if (i >= 0) ghostLive.splice(i, 1); } this.tags.forEach(t => t.remove()); }
   get grounded() { return this.pos.y <= (this.floor || 0) + .001; }
   dodge(dir) {
     if (!this.alive || state !== 'play' || this.dodgeCd > 0 || this.root > 0 || this.burrow > 0 || this.flow < DODGE_COST) { if (this.kind === 'local' && this.flow < DODGE_COST) this.lowFlow = .4; return false; }
@@ -1922,6 +1958,7 @@ class F {
     if (dmg >= 1) hitSparks(this, src, a, dmg);
     if (dmg >= 1 && src && src.team !== this.team && !REPLAY) { const lc = locals.find(l => l.f === src); if (lc) comboHit(lc, this, a, dmg); }
     if (dmg >= 1 && !REPLAY && ((src && src.kind === 'local') || this.kind === 'local')) {
+      if (dmg >= 10 && motionPass && SET.mblur !== false) CAF = Math.max(CAF, Math.min(.22, .08 + dmg * .006));
       if (a && (a.ult || a.fin) && dmg >= 8 && motionPass && SET.mblur !== false && performance.now() - IMPL > 900) { IMPF = .09; IMPL = performance.now(); }
       const big = a && (a.fin || a.ult || a.heavy), hs = dmg < 6 && !big ? .018 : Math.min(.16, .04 + dmg * .0045) * (big ? 1.5 : 1);
       hitstop(hs, dmg < 6 && !big ? .3 : .05);
@@ -2051,7 +2088,7 @@ class F {
       b.g.rotation.x = Math.max(b.g.rotation.x - dt * 5, -Math.PI / 2); b.g.position.y = Math.max(.15, b.g.position.y - dt);
       if (b.model) b.mixer.timeScale = 0;
       for (const k in this.shells) this.shells[k].visible = false;
-      b.ring.visible = false;
+      b.ring.visible = false; if (b.blob) b.blob.visible = false;
       return;
     }
     b.ring.visible = true; if (b.model) b.mixer.timeScale = 1;
@@ -2160,7 +2197,7 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.flinch > 0) { this.flinch -= dt; b.g.rotation.x -= Math.sin(Math.max(0, this.flinch) / .25 * Math.PI) * .32; }
-    moveFx(this, dt, speedNow);
+    moveFx(this, dt, speedNow); blobTick(this);
     travTick(this, dt); surfaceTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
