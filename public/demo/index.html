@@ -544,7 +544,7 @@ const BIND_ACTS = [
   ['fwd', 'Move forward', 'KeyW', -1], ['back', 'Move back', 'KeyS', -1], ['left', 'Move left', 'KeyA', -1], ['right', 'Move right', 'KeyD', -1]
 ];
 const PADNAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
-const SETDEF = { voice: true, vol: 90, music: 50, sens: 1, padSens: 1, invY: false, cb: 'off', keys: {}, pad: {} };
+const SETDEF = { rumble: true, voice: true, vol: 90, music: 50, sens: 1, padSens: 1, invY: false, cb: 'off', keys: {}, pad: {} };
 let SET = (() => { try { return Object.assign({}, SETDEF, JSON.parse(localStorage.getItem('flow-settings') || '{}')); } catch (e) { return Object.assign({}, SETDEF); } })();
 function saveSet() { try { localStorage.setItem('flow-settings', JSON.stringify(SET)); } catch (e) {} applySet(); }
 const keyLabel = c => !c ? '?' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c === 'Space' ? 'Space' : c.replace(/Left|Right/, '').replace('Arrow', '') || c;
@@ -582,6 +582,14 @@ function applySet() {
   const pl = ['attack', 'special', 'defense', 'move', 'aura'].map(a => SET.pad[a] != null ? PADNAME[SET.pad[a]] : null); PADKEYS.splice(0, 5, ...pl.map((x, i) => x || ['RT', 'Y', 'RB', 'LB', 'LT'][i]));
 }
 let bindWait = null;
+function rumble(L, strong, weak, ms) {
+  if (!SET.rumble || !L) return;
+  try {
+    const pads = getPads(), pi = L.src === 'kbm' ? (locals.length === 1 ? 0 : -1) : L.src.pad, p = pi >= 0 ? pads[pi] : null;
+    if (p && p.vibrationActuator && p.vibrationActuator.playEffect) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => {});
+    else if (touchy && navigator.vibrate && strong >= .5) navigator.vibrate(Math.min(60, ms / 3));
+  } catch (e) {}
+}
 function renderSettings() {
   const box = $('setbox'); if (!box) return;
   const row = (l, h) => `<label class="srow"><span>${l}</span>${h}</label>`;
@@ -590,6 +598,7 @@ function renderSettings() {
   ${row('Music', `<input type="range" min="0" max="100" id="sMusic" value="${SET.music}">`)}
   ${row('Mouse / touch look speed', `<input type="range" min="30" max="250" id="sSens" value="${Math.round(SET.sens * 100)}">`)}
   ${row('Controller look speed', `<input type="range" min="30" max="250" id="sPad" value="${Math.round(SET.padSens * 100)}">`)}
+  ${row('Controller rumble / phone vibration', `<input type="checkbox" id="sRum" ${SET.rumble ? 'checked' : ''}>`)}
   ${row('Fighter voice lines', `<input type="checkbox" id="sVoice" ${SET.voice ? 'checked' : ''}>`)}
   ${row('Invert look up/down', `<input type="checkbox" id="sInv" ${SET.invY ? 'checked' : ''}>`)}
   ${row('Colorblind teams', `<select id="sCb"><option value="off">Off (blue vs red)</option><option value="rg">Red-green safe (blue vs orange)</option><option value="by">Blue-yellow safe (teal vs pink)</option></select>`)}
@@ -603,6 +612,7 @@ function renderSettings() {
   $('sPad').oninput = e => { SET.padSens = +e.target.value / 100; saveSet(); };
   $('sInv').onchange = e => { SET.invY = e.target.checked; saveSet(); };
   $('sVoice').onchange = e => { SET.voice = e.target.checked; saveSet(); };
+  $('sRum').onchange = e => { SET.rumble = e.target.checked; saveSet(); if (SET.rumble) rumble(locals[0] || { src: 'kbm' }, .6, .6, 200); };
   $('sCb').onchange = e => { SET.cb = e.target.value; saveSet(); if (state === 'menu') renderCards(); };
   box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { bindWait = ['k', b.dataset.k]; renderSettings(); });
   box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { bindWait = ['p', b.dataset.p, null]; renderSettings(); });
@@ -1645,7 +1655,7 @@ class F {
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
     this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
-    this.haste = 0; this.lastHit = null; this.comboCd = 0;
+    this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p);
@@ -1681,7 +1691,12 @@ class F {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
     if (this.dodgeT > 0) { if (this.auth && dmg >= 1) popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); return; }
     if (dmg >= 1) hitSparks(this, src, a, dmg);
-    if (dmg >= 1 && ((src && src.kind === 'local') || this.kind === 'local') && (dmg >= 18 || (a && (a.fin || a.ult)))) hitstop(.12);
+    if (dmg >= 1 && !REPLAY && ((src && src.kind === 'local') || this.kind === 'local')) {
+      const big = a && (a.fin || a.ult || a.heavy), hs = dmg < 6 && !big ? .018 : Math.min(.16, .04 + dmg * .0045) * (big ? 1.5 : 1);
+      hitstop(hs, dmg < 6 && !big ? .3 : .05);
+      const ls = locals.find(l => l.f === src); if (ls) { ls.shake = Math.min(1, (ls.shake || 0) + Math.min(.45, dmg / 60) * (big ? 1.6 : 1)); rumble(ls, big ? .6 : .2, Math.min(1, .3 + dmg / 30), big ? 160 : 70); }
+      const lv = locals.find(l => l.f === this); if (lv) rumble(lv, Math.min(1, .35 + dmg / 25), .4, big ? 260 : 120);
+    }
     this.flash = .12; if (dmg >= 1) this.flinch = .25;
     if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
@@ -1713,6 +1728,11 @@ class F {
     sfxHit(this.pos, dmg, tm);
     if (dir && kb) { this.kb.addScaledVector(dir, kb * (this.armor > 0 && this.armorA.vis === 'stone' ? .3 : 1)); this.vy = Math.max(this.vy, kb * .35); }
     if (a && a.fx === 'burn') this.burn = 2.5;
+    envHit(this, src, a);
+    if (dmg > 0 && src && src.team !== this.team) {
+      if (a && a.launch && this.burrow <= 0) { this.vy = Math.max(this.vy, 10.5); this.launched = 1.4; this.jug = 0; popNum(this.pos.clone().add(new V3(0, 2.6, 0)), 'Launched!', '#ffd27a'); }
+      else if (this.launched > 0 && !this.grounded) { this.jug = (this.jug || 0) + 1; this.vy = Math.max(this.vy, this.jug < 5 ? 5.5 : 0); this.launched = this.jug < 5 ? 1 : 0; this.kb.multiplyScalar(.35); if (this.jug >= 2) popNum(this.pos.clone().add(new V3(0, 3, 0)), (this.jug + 1) + ' hit air combo', '#ffb347'); }
+    }
     if (a && a.fx === 'shock') { this.root = Math.max(this.root, .3); this.slow = Math.max(this.slow, .8); }
     if (a && a.fx === 'freeze') this.rootK = rootKOf(a);
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
@@ -1728,9 +1748,10 @@ class F {
     feed(src ? `${src.name} took down ${this.name}` : `${this.name} is down`);
     checkRound();
   }
-  cast(i, aim, origin) {
-    const a = abil(this.el, i), replay = !!origin;
+  cast(i, aim, origin, mods) {
+    let a = abil(this.el, i); const replay = !!origin;
     if (!a) return false;
+    if (!replay) mods = attackMods(this, i, aim); mods = mods | 0;
     if (!replay && this.blocking) return false;
     if (!replay && a.ac && this.aura < a.ac) return false;
     if (!replay && (this.cd[i] > 0 || !this.alive || state !== 'play' || (this.burrow > 0 && a.k !== 'burrow'))) return false;
@@ -1739,6 +1760,7 @@ class F {
     if (!replay && a.ult && this.kind === 'local') { dailyEvent('ult'); say(this, (VOICE[this.el] || {}).ult); }
     if (!replay && a.ult && this.boss) say(this, (VOICE[this.el] || {}).ult);
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
+    if (mods) { a = modAb(a, mods); if (this.kind === 'local' && !REPLAY) popNum(this.pos.clone().add(new V3(0, 2.9, 0)), MODNAME(mods), '#ffd27a'); }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
     this.castAnim = castAnimOf(this.el, a); if (!a.anim && this.castAnim && a.k !== 'escape') { this.castT = this.castMax = this.castAnim === 'grab' ? .42 : .34; }
     const flat = new V3(aim.x, 0, aim.z); if (flat.lengthSq() < 1e-6) flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); flat.normalize();
@@ -1771,8 +1793,8 @@ class F {
     if (this.kind === 'local' && !REPLAY) { const L = locals.find(l => l.f === this); if (L) callout(L, a.n); if (tut) tutEvent('cast', i); }
     if (a.ult || a.ac) feed(`${this.name} used ${a.n}`);
     if (a.fin) burst(this.pos.clone().setY(1.2), 'air', 10);
-    if (!replay) netCast(this, i, o, aim);
-    recCast(this, i, o, aim);
+    if (!replay) netCast(this, i, o, aim, mods);
+    recCast(this, i, o, aim, mods);
     sfx(a, this);
     return true;
   }
@@ -1886,6 +1908,8 @@ class F {
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
     gearTick(this, dt, speedNow);
+    if (this.launched > 0) { this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; } else this.root = Math.max(this.root, .05); }
+    if (this.wetT > 0) this.wetT -= dt;
     if (this.haste > 0) { this.haste -= dt; if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, .2)).setY(.3), new V3(0, .6, 0), C(0x9dff7a), R(.1, .18), .4, 0, .7); }
     if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
     { const hid = this.vanish > 0 && this.alive && this.team !== myTeam() && !(mode === 'local' && $('vs').value === 'versus'); b.g.visible = !hid || Math.random() < .03; this.hiddenNow = hid; }
@@ -2374,12 +2398,54 @@ function updateBlind(dt) {
   blindEl.style.opacity = Math.min(.92, mx * .9).toFixed(3);
   for (const f of fighters) if (f.blind > 0) f.blind -= dt;
 }
+// ---------- Attack modifiers: momentum, directional attacks, air strikes; environment reactions ----------
+// mods bits: 1 momentum, 2 launcher (pull back), 4 sweep (push sideways), 8 air strike
+const MODC = new Map();
+function attackMods(f, i, aim) {
+  if (!(i === 0 || i === 7 || i === 8)) return 0;
+  let m = 0;
+  if (f.sprint || f.slideT > 0 || f.vy < -7 || f.dashT > 0) m |= 1;
+  const mv = f.mv, l = Math.hypot(mv.x, mv.z);
+  if (l > .5 && i !== 8) { const ax = aim.x, az = aim.z, al = Math.hypot(ax, az) || 1, d = (mv.x * ax + mv.z * az) / (l * al); if (d < -.55) m |= 2; else if (Math.abs(d) < .45) m |= 4; }
+  if (!f.grounded && f.pos.y - (f.floor || 0) > 1.2) m |= 8;
+  return m;
+}
+function modAb(a, m) {
+  const k = a.n + '|' + m + '|' + (a.heavy ? 1 : 0) + (a.fin ? 1 : 0); if (MODC.has(k)) return MODC.get(k);
+  const b = { ...a }; let dm = 1;
+  if (m & 1) { dm *= 1.2; b.kb = (a.kb || 4) * 1.3; b.mom = 1; }
+  if (m & 2) { dm *= .9; b.launch = 1; }
+  if (m & 4) { dm *= .85; if (b.r) b.r = a.r * 1.5; if (b.arc) b.arc = a.arc * 1.4; b.sweep = 1; }
+  if (m & 8) { dm *= 1.1; b.airS = 1; }
+  b.dmg = (a.dmg || 0) * dm; MODC.set(k, b); return b;
+}
+const MODNAME = m => [(m & 1) && 'Momentum', (m & 2) && 'Launcher', (m & 4) && 'Sweep', (m & 8) && 'Air strike'].filter(Boolean).join(' + ');
+const PLANTY = () => CUR === MAPS.plant || CUR === MAPS.temple || CUR === MAPS.earth;
+let envT = 0;
+function envReact(p) {
+  const sh = p.a.shape, pos = p.pos; if (pos.y > 2.2 || state !== 'play' || REPLAY) return;
+  const now = GT.value; if (now - envT < .35) return;
+  if (sh === 'fire' && PLANTY()) { envT = now; addZone({ kind: 'combo', p: pos.clone().setY(0), rad: 2.2, t: 2.5, team: p.o.team, o: p.o, col: 0xff7a2a, dps: 4, burn: 1 }); }
+  else if ((sh === 'ice' || sh === 'water' || sh === 'sea' || sh === 'trident' || sh === 'tsunami') && CUR === MAPS.fire) {
+    for (const [x, z] of VENTS) if ((pos.x - x) ** 2 + (pos.z - z) ** 2 < 25) { envT = now; for (let k = 0; k < 40; k++) dust.emit(pos.clone().add(rv(1.5, .5)), new V3(R(-2, 2), R(2, 6), R(-2, 2)), C(0xe8eef2), R(1, 2), R(1, 1.8), -1, .5, 2); for (const f of fighters) if (f.team !== p.o.team && f.alive && f.pos.distanceTo(pos) < 5) { if (f.auth) blindFx(f, .9); } popNum(pos.clone().setY(2.5), 'Steam!', '#e8eef2'); break; }
+  }
+  else if (sh === 'air' || sh === 'gust' || sh === 'tornado') { for (const z of zones) if (z.kind === 'combo' && z.burn && z.p.distanceTo(pos) < z.rad + 2 && !z.fanned) { z.fanned = 1; z.rad *= 1.4; z.t += 1.5; z.m.scale.setScalar(z.rad); popNum(z.p.clone().setY(2), 'Fanned the flames!', '#ffb070'); } }
+}
+// Extra effects applied where the hit lands (victim's device)
+function envHit(v, src, a) {
+  if (!a || !src) return;
+  const t = tp(src.el), sh = a.shape || a.vis;
+  if ((t === 'water') && CUR === MAPS.water && v.grounded && onIce(v)) { v.root = Math.max(v.root, .7); popNum(v.pos.clone().add(new V3(0, 2.4, 0)), 'Frozen solid!', '#bfeaff'); }
+  if (t === 'lightning' && (CUR === MAPS.water || WX === 'storm' || v.wetT > 0)) { v.root = Math.max(v.root, .5); v.slow = Math.max(v.slow, 1.2); }
+  if (t === 'water') v.wetT = 3;
+  if (t === 'fire' && v.wetT > 0) v.burn = Math.min(v.burn, .6);
+}
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
   if (sh === 'dolphin') shakeAt(p.pos, .3, 9);
   if (p.pos.y < 2.5 && sh !== 'air') shock(p.pos.clone().setY(.08), IMPACT[sh], sh === 'rock' ? 3.2 : 2.2, .35);
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
-  impactFx(p.pos, sh, p.a.big || 1);
+  impactFx(p.pos, sh, p.a.big || 1); envReact(p);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
 // ---------- Team combos, weather, day/night and power-up orbs ----------
 // Team combos: two teammates with different elements hit the same enemy within 1.6s.
@@ -2525,7 +2591,7 @@ function recordFrame() {
   while (REC.fr.length && REC.fr[0].t < roundClock - 7) REC.fr.shift();
   while (REC.casts.length && REC.casts[0].t < roundClock - 7) REC.casts.shift();
 }
-function recCast(f, i, o, aim) { if (REPLAY || state !== 'play' || tut) return; REC.casts.push({ t: roundClock, fi: fighters.indexOf(f), i, o: o.clone(), aim: aim.clone() }); }
+function recCast(f, i, o, aim, mods) { if (REPLAY || state !== 'play' || tut) return; REC.casts.push({ t: roundClock, fi: fighters.indexOf(f), i, o: o.clone(), aim: aim.clone(), mods }); }
 function onRoundEnd(w) {
   if (tut || CINE || REPLAY) return;
   for (const f of fighters) { if (f._wasAlive !== false && !f.alive && f.deadAt == null) { f.deadAt = roundClock; f.deadPos = f.pos.clone(); } f._wasAlive = f.alive; }
@@ -2555,7 +2621,7 @@ function replayTick(dt) {
     const was = f.alive; f.alive = !!a[4]; f.hp = a[5]; f.kb.set(0, 0, 0); f.vy = 0; f.yaw = a[3];
     f.body.g.rotation.y = a[3]; if (f.alive) { f.body.g.rotation.x = 0; f.body.g.position.copy(f.pos); } else if (was) f.body.g.position.copy(f.pos);
   });
-  while (P.ci < REC.casts.length && REC.casts[P.ci].t <= P.t) { const c = REC.casts[P.ci++], f = fighters[c.fi]; if (f && f.alive) { try { f.cast(c.i, c.aim, c.o); } catch (e) {} } }
+  while (P.ci < REC.casts.length && REC.casts[P.ci].t <= P.t) { const c = REC.casts[P.ci++], f = fighters[c.fi]; if (f && f.alive) { try { f.cast(c.i, c.aim, c.o, c.mods); } catch (e) {} } }
   if (P.t >= P.t1) stopReplay();
 }
 function stopReplay() {
@@ -2857,6 +2923,8 @@ function sfxImpact(p, sh) {
 function sfxHit(p, dmg, tm) {
   if (!AU || dmg < 1) return;
   const t = AU.c.currentTime + .005, o = bus(p, Math.min(1.1, .35 + dmg / 25), .12);
+  tone(o, t, .12 + Math.min(.25, dmg / 60), { type: 'sine', f0: 95, f1: 38, peak: Math.min(1, .4 + dmg / 25) });
+  if (dmg >= 9) { nz(o, t, .09 + dmg / 300, { type: 'lowpass', f0: 1400, f1: 200, a: .001, peak: Math.min(.9, dmg / 30) }); tone(o, t + .01, .08, { type: 'square', f0: 220, f1: 80, peak: .08 }); }
   tone(o, t, .18, { f0: 160, f1: 55, peak: .9 }); nz(o, t, .06, { type: 'bandpass', f0: 2200, f1: 900, q: .8, a: .001, peak: .6 });
   if (tm > 1) { nz(o, t, .12, { type: 'highpass', f0: 2500, f1: 4000, a: .001, peak: .5 }); tone(o, t, .25, { type: 'triangle', f0: 880, f1: 700, peak: .12 }); }
 }
@@ -3480,9 +3548,9 @@ function onNetClosed() {
   feed('Lost connection to the room');
   showPanels(); $('onnote').textContent = 'The connection dropped. Create or join a room to play again.';
 }
-function netCast(f, i, o, d) {
+function netCast(f, i, o, d, mods) {
   if (!NET.on || !f.auth) return;
-  NET.casts.push([++NET.seq, f.id, i, r2(o.x), r2(o.y), r2(o.z), r2(d.x), r2(d.y), r2(d.z)]);
+  NET.casts.push([++NET.seq, f.id, i, r2(o.x), r2(o.y), r2(o.z), r2(d.x), r2(d.y), r2(d.z), mods | 0]);
   if (NET.casts.length > 8) NET.casts.shift();
 }
 function netPeers() { return NET.r ? NET.r.peers().filter(p => p.presence && typeof p.presence.n === 'string') : []; }
@@ -3582,7 +3650,7 @@ function netTick(dt) {
         if (!(c[1] === p.peer || (fromHost && String(c[1]).startsWith('bot')))) continue;
         const i = c[2] | 0; if (i < 0 || i > 11) continue;
         const aim = new V3(+c[6] || 0, +c[7] || 0, +c[8] || 0); if (aim.lengthSq() < 1e-6) continue;
-        of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0));
+        of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0), (c[9] | 0) & 15);
       }
       NET.last[p.peer] = mx;
     }
