@@ -153,7 +153,7 @@ input{width:11em}
 #tbtns .bh{width:56px;height:56px;right:192px;bottom:164px;font-size:12px}
 #tbtns .bb{width:56px;height:56px;right:14px;bottom:184px;font-size:12px}
 #lockbtn{display:none}
-body.touchplay #lockbtn{display:block}
+body.touchplay #lockbtn{display:block;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));pointer-events:auto;font:600 14px Rubik;background:#120b07b8;color:#fff;border:1px solid #ffffff38;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
 @keyframes pulse{to{box-shadow:0 0 26px #d97bff;transform:scale(1.06)}}
 .touchy #touch.on~* .abil,.touchy .abil{display:none}
 .touchy .hpbox{top:max(64px,calc(env(safe-area-inset-top) + 56px));bottom:auto;left:max(12px,env(safe-area-inset-left))}
@@ -216,6 +216,17 @@ select,input{background:#140d08d0;border-color:#ffffff30}
 #tbtns button{background:radial-gradient(circle at 50% 35%,#2a1c12e0,#120b07e0);box-shadow:0 4px 14px #0007,inset 0 1px 0 #ffffff22}
 #joy{background:radial-gradient(circle,#ffffff14,#0004 70%);border:2px solid #ffffff40;box-shadow:inset 0 0 20px #0005}
 @media (max-height:520px){h1{font-size:40px}.titlerow{gap:10px}.titlerow img{width:44px;height:44px;border-radius:12px}.sub{font-size:14px;margin:6px 0 10px}#menu{place-items:start center}.titlerow button.alt{padding:8px 14px;min-height:38px;font-size:14px}}
+.hpbox{background:linear-gradient(180deg,#120b07b0,#120b07d8);border:1px solid #ffffff1f;border-radius:14px;padding:8px 12px 10px;box-shadow:0 8px 24px #0007;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);width:min(270px,38%)}
+.hpbox .hpico{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:6px;border-radius:50%;background:radial-gradient(circle,#ffffff30,#0000 70%);box-shadow:0 0 0 2px var(--me,#fff8);font-size:14px;vertical-align:-5px}
+.hpbox .hpnum{font-variant-numeric:tabular-nums;color:#fff}
+.hpbox .hpbar{position:relative;height:16px;border-radius:8px}
+.hpbox .hpbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 1px),#0006 calc(10% - 1px) 10%);pointer-events:none}
+.hpchip{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#fff,#ffd9c2);opacity:.85}
+.hpbox .hpfill{position:relative}
+.hpbar.low .hpfill{background:linear-gradient(180deg,#ff9a8a,#ff4a3a 55%,#c0281e);animation:hplow .8s ease-in-out infinite alternate}
+@keyframes hplow{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+.phud.split .hpbox{width:min(230px,44%);padding:6px 10px 8px}
+@media (prefers-reduced-motion:reduce){.hpbar.low .hpfill{animation:none}}
 </style>
 </head>
 <body>
@@ -3664,10 +3675,10 @@ class Local {
     this.callT = 0; this.prevBtn = []; this.x = 0; this.w = innerWidth;
     const E = f.E, pad = src !== 'kbm' && !src.kbm;
     const el = document.createElement('div'); el.className = 'phud';
-    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar"><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div><div class="cmb"><b class="cn"></b><span class="cl">hits</span><i class="cr"></i></div>`;
+    el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpico"></span><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar hpbar"><div class="hpchip" style="width:100%"></div><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div><div class="cmb"><b class="cn"></b><span class="cl">hits</span><i class="cr"></i></div>`;
     el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + HERO[f.el];
     $('views').append(el);
-    this.el = el; this.call = el.querySelector('.call'); this.cmb = el.querySelector('.cmb'); this.combo = { n: 0, pts: 0, t: 0, used: new Set(), last: 0, best: 0, r: '' }; this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
+    this.el = el; this.call = el.querySelector('.call'); this.cmb = el.querySelector('.cmb'); this.combo = { n: 0, pts: 0, t: 0, used: new Set(), last: 0, best: 0, r: '' }; this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpchip = el.querySelector('.hpchip'); this.hpbar = el.querySelector('.hpbar'); this.chipV = 100; this.chipT = 0; el.querySelector('.hpico').textContent = ICON[f.el] || ''; el.style.setProperty('--me', E.css); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
   }
   layout(i, n) {
     this.w = innerWidth / n; this.x = this.w * i;
@@ -4707,7 +4718,7 @@ function frame(now) {
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
       locals.forEach((L, li) => {
         const f = L.f;
-        cssPct(L.hpfill, f.hp); { const hn = String(Math.ceil(f.hp)); if (L.hpnum.textContent !== hn) L.hpnum.textContent = hn; }
+        cssPct(L.hpfill, f.hp); if (f.hp < L.chipV) { L.chipT += dt; if (L.chipT > .45) L.chipV = Math.max(f.hp, L.chipV - dt * 60); } else { L.chipV = f.hp; L.chipT = 0; } cssPct(L.hpchip, L.chipV); tog(L.hpbar, 'low', f.hp > 0 && f.hp < 30); { const hn = String(Math.ceil(f.hp)); if (L.hpnum.textContent !== hn) L.hpnum.textContent = hn; }
         f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(L.slots[i], '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(2)); tog(L.slots[i], 'ready', f.cd[i] <= 0 && ok); tog(L.slots[i], 'low', !ok); });
         if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { cssV(btn, '--p', (f.cd[9] / 6).toFixed(2)); return; } if (i === 'h') { tog(btn, 'low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { tog(btn, 'low', f.flow < DODGE_COST); cssV(btn, '--p', Math.max(0, f.dodgeCd / .7).toFixed(2)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(btn, '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(2)); tog(btn, 'ready', f.cd[+i] <= 0 && ok); tog(btn, 'low', !ok); });
         cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100);
