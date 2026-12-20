@@ -98,6 +98,7 @@ h2{font-size:20px;margin:18px 0 8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
 .card{background:var(--panel);border:2px solid #fff2;border-radius:16px;padding:12px 14px;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:transform .15s}
 .card:hover{transform:translateY(-3px)}
+.card{position:relative;overflow:hidden}.card .pt{position:absolute;right:-6px;bottom:0;height:100%;max-height:150px;width:auto;opacity:0;pointer-events:none;transition:opacity .4s;-webkit-mask-image:linear-gradient(to left,#000 55%,transparent);mask-image:linear-gradient(to left,#000 55%,transparent);z-index:0}.card .pt.on{opacity:.75}.card>*:not(.pt){position:relative;z-index:1;text-shadow:0 1px 3px #000b}
 .card[aria-pressed=true]{border-color:var(--el);box-shadow:0 0 0 2px var(--el),0 10px 30px #0006}
 .card h3{margin:0 0 6px;font-size:21px;color:var(--el);display:flex;align-items:center;gap:10px}
 .card.god{background:linear-gradient(160deg,#3a2f10cc,#141018ee);border-color:#e8c66a}
@@ -5965,6 +5966,35 @@ function menuHeroTick(dt) {
   const b = f.body; b.g.position.copy(f.pos); b.g.rotation.set(0, f.yaw, 0);
   try { f.animate(dt, 0); gearTick(f, dt, 0); if (f.halo) { f.halo.rotation.z += dt * 2; } } catch (e) {}
 }
+// fighter portraits for the element cards: each fighter is posed once in a small studio scene and rendered to an image
+const PORTRAIT = {}, PORTQ = [];
+let PORT = null;
+function portraitTick() {
+  if (!MODEL || XR.on) return;
+  if (!PORT) { const ks = ['zeus', 'poseidon', 'thor', ...ELK.filter(k => !ELS[k].god)]; for (const k of ks) if (!PORTRAIT[k] && !PORTQ.includes(k)) PORTQ.push(k); if (!PORTQ.length) return;
+    const ps = new THREE.Scene(); ps.environment = scene.environment;
+    ps.add(new THREE.HemisphereLight(0xfff0e0, 0x302820, .9)); const key = new THREE.DirectionalLight(0xfff2e0, 1.5); key.position.set(-2, 3, 3); ps.add(key); const rim = new THREE.DirectionalLight(0x9ac8ff, 1.6); rim.position.set(2.5, 2, -3); ps.add(rim);
+    const cam = new THREE.PerspectiveCamera(28, 256 / 320, .1, 50); cam.position.set(.4, 1.75, 4.6); cam.lookAt(0, 1.45, 0);
+    PORT = { ps, cam, rt: new THREE.WebGLRenderTarget(256, 320, { samples: 0 }), buf: new Uint8Array(256 * 320 * 4), cv: document.createElement('canvas') }; PORT.cv.width = 256; PORT.cv.height = 320; }
+  const el = PORTQ.shift(); if (!el) { PORT.rt.dispose(); PORT = null; return; }
+  let f = null;
+  try {
+    f = new F('portrait', 0, el, '', 'bot', 'team'); f.menuHero = true; f.aura = 0;
+    const b = f.body; scene.remove(b.g); PORT.ps.add(b.g); if (b.hand && b.hand.parent === scene) { scene.remove(b.hand); PORT.ps.add(b.hand); }
+    f.pos.set(0, 0, 0); f.yaw = -.35; b.g.position.set(0, 0, 0); b.g.rotation.set(0, -.35, 0);
+    f.animate(1 / 60, 0); gearTick(f, 1 / 60, 0); b.g.updateMatrixWorld(true); b.g.position.set(0, 0, 0); b.g.rotation.set(0, -.35, 0); b.g.updateMatrixWorld(true);
+    if (b.ring) b.ring.visible = false; if (b.blob) b.blob.visible = false;
+    const old = renderer.getRenderTarget(), oc = renderer.getClearColor(new THREE.Color()), oa = renderer.getClearAlpha(), osm = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(PORT.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(PORT.ps, PORT.cam);
+    renderer.readRenderTargetPixels(PORT.rt, 0, 0, 256, 320, PORT.buf); renderer.setRenderTarget(old); renderer.setClearColor(oc, oa); renderer.shadowMap.autoUpdate = osm;
+    const x = PORT.cv.getContext('2d'), img = x.createImageData(256, 320), d = img.data, B = PORT.buf, ex = (renderer.toneMappingExposure || 1) * 1.4;
+    const enc = v => { v = v * ex; v = v / (1 + v * .35); return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055); };
+    for (let y = 0; y < 320; y++) for (let xx = 0; xx < 256; xx++) { const si = ((319 - y) * 256 + xx) * 4, di = (y * 256 + xx) * 4; d[di] = enc(B[si] / 255); d[di + 1] = enc(B[si + 1] / 255); d[di + 2] = enc(B[si + 2] / 255); d[di + 3] = B[si + 3]; }
+    x.putImageData(img, 0, 0); PORTRAIT[el] = PORT.cv.toDataURL('image/png');
+    document.querySelectorAll(`.card[data-el="${el}"] .pt`).forEach(im => { im.src = PORTRAIT[el]; im.classList.add('on'); });
+  } catch (e) { console.warn('portrait', el, e); PORTRAIT[el] = PORTRAIT[el] || ''; }
+  if (f) { try { const b = f.body; PORT.ps.remove(b.g); if (b.hand) PORT.ps.remove(b.hand); b.g.traverse(o => { if (o.isMesh && o.userData.kit) o.geometry.dispose(); }); f.destroy(); } catch (e) {} }
+}
 function menuHeroDrop() { if (MHERO) { try { MHERO.body.g.traverse(o => { if (o.isMesh && o.userData.kit) o.geometry.dispose(); }); MHERO.destroy(); } catch (e) {} MHERO = null; } }
 const AQ = { t: 0, n: 0, good: 0, lvl: 0, pr0: 0 };
 const AQ_STEPS = [1, .85, .72, .6];
@@ -6002,6 +6032,7 @@ function frame(now) {
     menuAng += dt * .05;
     menuCam.position.set(Math.sin(menuAng) * 30, 3.6, Math.cos(menuAng) * 30); menuCam.lookAt(0, 2.4, 0);
     menuHeroTick(dt);
+    if (MENUF === 1 || !MOBILE) portraitTick();
     sun.position.copy(sunDir).multiplyScalar(100); sun.target.position.set(0, 0, 0);
     menuPad(); settingsPadTick(); mapTick(dt);
     updateFx(dt, menuCam.position); precipTick(dt, menuCam.position);
@@ -6121,7 +6152,7 @@ $('lbClose').onclick = () => $('lb').classList.add('hide');
 function renderCards() {
   renderMatch();
   ['cards1', 'cards2'].forEach((id, w) => {
-    $(id).innerHTML = ['zeus', 'poseidon', 'thor', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : k === 'thor' ? 'Storms' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
+    $(id).innerHTML = ['zeus', 'poseidon', 'thor', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><img class="pt${PORTRAIT[k] ? ' on' : ''}" alt="" aria-hidden="true"${PORTRAIT[k] ? ` src="${PORTRAIT[k]}"` : ''}><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : k === 'thor' ? 'Storms' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
   });
 }
 ['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (w === 0) renderSkins(); if (NET.on) lobbyPresence(); }));
