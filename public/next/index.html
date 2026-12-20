@@ -3126,6 +3126,15 @@ class F {
           if (Math.random() < .6) dust.emit(this.pos.clone().addScaledVector(n, -.45).add(rv(.15, .2)), n.clone().multiplyScalar(1.2).add(new V3(0, .4, 0)), COL.dirt2, R(.2, .4), .35, 0, .6, 1);
         }
       }
+      // wall slide: hold toward a wall in the air and you grip it, sliding down slowly with sparks and dust, ready to wall jump off
+      { const n = this.wallN, into = this.mv.x * n.x + this.mv.z * n.z, was = this.wallSlide;
+        this.wallSlide = !this.grounded && this.kind !== 'puppet' && this.wallT > .2 && !(this.wallRun > 0) && into < -.45 && this.vy < 0 && !(this.launched > 0) && !this.pound && this.burrow <= 0 && this.root <= 0 && !this.glide && this.pos.y - (this.floor || 0) > .5;
+        if (this.wallSlide) {
+          this.vy = Math.max(this.vy, was ? -3.4 : this.vy * .35); this.hv.multiplyScalar(Math.exp(-6 * dt)); this.kb.multiplyScalar(Math.exp(-6 * dt));
+          if (!was) { for (let k = 0; k < 8; k++) dust.emit(this.pos.clone().setY(this.pos.y + 1.2).addScaledVector(n, -.45).add(rv(.2, .3)), n.clone().multiplyScalar(1.5).add(new V3(0, .6, 0)), COL.dirt2, R(.25, .45), .4, 0, .6, 1); if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Wall slide'); } }
+          if (Math.random() < .55) dust.emit(this.pos.clone().setY(this.pos.y + R(.2, 1.4)).addScaledVector(n, -.42).add(rv(.12, 0)), n.clone().multiplyScalar(.8).add(new V3(0, 1.1, 0)), COL.dirt2, R(.18, .32), .35, 0, .6, 1);
+          if (Math.random() < .25) glow.emit(this.pos.clone().setY(this.pos.y + .3).addScaledVector(n, -.4), n.clone().multiplyScalar(2).add(rv(1, 1.5)), COL.fire2, R(.04, .08), R(.15, .3), 9);
+        } }
       if (this.blocking) { this.flow = Math.max(0, this.flow - 4 * dt); this.flowT = Math.max(this.flowT, .3); if (this.flow <= 0 || this.burrow > 0 || !this.alive) this.blocking = false; }
       if (this.kind === 'bot') { this.botBlock -= dt; this.blocking = this.botBlock > 0 && this.flow > 5; }
       speedNow = Math.hypot(this.hv.x, this.hv.z);
@@ -3152,6 +3161,7 @@ class F {
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); const u = this.shield.material.uniforms; if (u) { u.op.value = .9 + Math.sin(GT.value * 10) * .1; u.hit.value = Math.max(0, u.hit.value - 1 / 60 * 2.5); } } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
+    if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
     // knockdown: a heavy hit throws the fighter flat, a thud of dust when they land, then they spring back up
     if (this.knockT > 0) { this.knockT -= dt; const p = 1 - Math.max(0, this.knockT) / this.knockMax, e = p < .3 ? 1 - Math.pow(1 - p / .3, 3) : p < .62 ? 1 : 1 - Math.pow((p - .62) / .38, 2), ang = e * 1.35;
@@ -6734,8 +6744,9 @@ function helpHTML(el) {
   const lockR = [kind === 'pad' ? 'R3' : kind === 'touch' ? 'Lock on' : 'T / Tab / middle click', 'Lock on', 'Camera and aim stay on one enemy. Press again to release'];
   const es = escOf(el), escR = [jump[0] + ' in the air', es.n, `Costs ${es.c} Flow, every ${es.cd} seconds. ${es.d}`];
   const wallR = [jump[0] + ' at a wall', 'Wall jump', 'Jump again while touching a wall, pillar or the arena edge to kick off it (twice in the air)'];
+  const slideR = [mv[0] + ' into a wall in the air', 'Wall slide', 'Grip the wall and slide down slowly. Jump to kick off it'];
   const techR = [jump[0] + ' when launched', 'Air recovery', 'Flip out of a launch or juggle and land on your feet. Costs 12 Flow, once per trip into the air'];
-  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, techR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, slideR, techR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
   return `<h3 style="color:${E.css}">${HERO[el]} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${HERO[el]} hits ${strongVs(el)} 50% harder and is weak to ${weakVs(el)}.</p>${layoutSVG(el, kind)}<div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
