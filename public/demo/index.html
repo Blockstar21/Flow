@@ -1935,10 +1935,6 @@ const SKIN_GEAR = {
   obsidian: { head: 'horns', cape: 0x0c0a12, capeEm: 0x5a1aaa },
   aurora: { head: 'halo', pads: 'chrome', cape: 0x0a3a40, capeEm: 0x1affc0 }
 };
-// mastery skins keep the element's own silhouette and recolor its cape
-for (const el in MSKIN) if (!OUTFIT[el] || OUTFIT[el].cape) SKIN_GEAR['m-' + el] = { cape: MSKIN[el][1].P, capeEm: new THREE.Color(MSKIN[el][1].G).multiplyScalar(.25).getHex() };
-SKIN_GEAR['m-earth'] = { rock: [0x8a5ac8, 0x6a2ad0] };
-if (SKIN_GEAR['m-fire']) Object.assign(SKIN_GEAR['m-fire'], { flame: [.35, 1.2, 2.8] });
 function padMesh(kind) {
   const geo = kind === 'rock' ? lumpy(new THREE.DodecahedronGeometry(.12, 0), .15, 9) : new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const m = { rock: gm('rock', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), flatShading: true, roughness: .95 }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
@@ -3221,6 +3217,11 @@ Object.assign(OUTFIT, {
   light: { build: [1, 1.02, 1], pads: 'gold', head: 'halo', cape: { col: 0xf8f2dc, em: 0x3a3010, w: .48, h: .85, robe: 1 }, aura: 'motes' },
   sand: { build: [1, 1, 1], pads: null, head: 'hood', hood: 0xc8a060, cape: { col: 0xc8a060, w: .44, h: .7 }, aura: 'sandgrains' }
 });
+// mastery skins keep the element's own silhouette and recolor its cape
+for (const el in MSKIN) if (OUTFIT[el] && OUTFIT[el].cape) SKIN_GEAR['m-' + el] = { cape: MSKIN[el][1].P, capeEm: new THREE.Color(MSKIN[el][1].G).multiplyScalar(.25).getHex() };
+SKIN_GEAR['m-earth'] = { rock: [0x8a5ac8, 0x6a2ad0] };
+if (SKIN_GEAR['m-plant']) SKIN_GEAR['m-plant'].pads = 'gold';
+if (SKIN_GEAR['m-fire']) Object.assign(SKIN_GEAR['m-fire'], { flame: [.35, 1.2, 2.8] });
 // root shells and colors for the new looks
 function rootKOf(a) { return a && (a.shape === 'vine' || a.vis === 'plant' || (a.shape === 'sand' && a.root)) ? (a.vis === 'sand' || (a.shape === 'sand' && !a.vis) ? 'sandr' : 'vine') : a && a.vis === 'sand' ? 'sandr' : 'ice'; }
 // zones: healing flower beds, quicksand, moving sandstorms
