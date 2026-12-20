@@ -1228,7 +1228,7 @@ const REFL = (() => {
   const U = { reflTex: { value: rt.texture }, reflMat: { value: new THREE.Matrix4() }, reflK: { value: 0 } };
   return { rt, cam, U, frame: 0 };
 })();
-const REFLK = { temple: 0, earth: .07, fire: .12, air: .16, water: .38, metal: .26, plant: .06, shadow: .16, light: .2, sand: .04, zeus: .22 };
+const REFLK = { sea: .3, temple: 0, earth: .07, fire: .12, air: .16, water: .38, metal: .26, plant: .06, shadow: .16, light: .2, sand: .04, zeus: .22 };
 function reflectify(mat) {
   if (!REFL) return;
   mat.onBeforeCompile = sh => {
@@ -1497,6 +1497,7 @@ function mapTick(dt) {
   const g = CUR.g, u = g && g.userData;
   if (!u) return;
   const play = state === 'play', ct = play ? roundClock : 0;
+  if (u.spray && Math.random() < dt * 9) { const a = R(0, 6.3), d = ARENA + R(7, 10); dust.emit(new V3(Math.cos(a) * d, -.6, Math.sin(a) * d), new V3(Math.cos(a) * R(-1, 1), R(3, 6), Math.sin(a) * R(-1, 1)), Math.random() < .7 ? COL.foam : COL.sea, R(.5, 1.1), R(.6, 1), 9); }
   if (CUR === MAPS.fire) {
     u.lava.offset.x += dt * .006; u.lava.offset.y += dt * .004; if (u.rivers) u.rivers.forEach((t, i) => t.offset.y += dt * (i ? .05 : .09));
     if (Math.random() < dt * 6) glow.emit(u.crater.clone().add(rv(10, 0)), new V3(R(-2, 2), R(8, 16), R(-2, 2)), COL.fire, R(2, 4), R(2, 4), 2, .8);
@@ -1749,6 +1750,52 @@ Object.assign(MAPS, {
           const bolt = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const b = new THREE.Shape(); [[.6, 3], [-1, .2], [0, .2], [-.8, -3], [1.2, .7], [.2, .7]].forEach(([u, v], i) => i ? b.lineTo(u, v) : b.moveTo(u, v)); return b; })(), { depth: .4, bevelEnabled: false }), gold); bolt.position.set(0, 20.4, 1.6); bolt.scale.setScalar(.8); fac.add(bolt);
           fac.position.set(x, y0 - .5, z); fac.lookAt(0, y0, 0); g.add(fac); }
         g.userData.zeusSky = 1; } }) }
+});
+// ---------- Sea Realm: Poseidon's sunken temple, a marble platform in a bright tropical sea ----------
+FLOORS.sea = () => { // pale sea-washed flagstones, wet in the cracks, with a few barnacle spots and shell inlays
+  return floorVor(256, 30, 9, (x, y, n, t, e) => { const b = fbm2(x * .12 + 4, y * .12) > .62 ? 1 : 0, wet = Math.max(0, 1 - e / 6) * .25; return [(196 + n * 16) * t * (1 - wet) - b * 30, (190 + n * 14) * t * (1 - wet * .8) - b * 26, (172 + n * 12) * t * (1 - wet * .5) - b * 18]; }, (x, y, n) => [40 + n * 10, 92 + n * 14, 96 + n * 12], 2.4); };
+function buildSeaRealm(g) {
+  const om = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0f7f96).convertSRGBToLinear(), roughness: .06, metalness: .1, envMapIntensity: 1.5 });
+  om.onBeforeCompile = sh => {
+    sh.uniforms.uT = GT;
+    sh.vertexShader = 'uniform float uT;varying float vSh;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `vec2 wp=position.xy;float a1=wp.x*.05+uT*1.3,a2=wp.y*.07+uT*.9,a3=(wp.x+wp.y)*.12+uT*2.;
+        vec3 objectNormal=normalize(vec3(-(cos(a1)*.05+cos(a3)*.03),-(cos(a2)*.05+cos(a3)*.03),1.));vSh=1.-smoothstep(${ARENA + 6}.,${ARENA + 40}.,length(wp));`)
+      .replace('#include <begin_vertex>', 'vec3 transformed=position;transformed.z+=(sin(a1)*.7+sin(a2)*.55+sin(a3)*.25)*(1.-vSh*.7);');
+    sh.fragmentShader = 'varying float vSh;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.55,.5), vSh*.7);');
+  };
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800, 160, 160), om); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.3; sea.receiveShadow = true; g.add(sea);
+  // a sandstone rim around the platform, and its wet foot in the water
+  const shelf = new THREE.RingGeometry(ARENA + 1, ARENA + 9, 128, 3); shelf.rotateX(-Math.PI / 2);
+  { const q = shelf.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), d = Math.hypot(x, z); if (d > ARENA + 4) { const k = (ARENA + 5 + noise(x * .3, z * .3) * 3.5) / d; q.setX(i, x * k); q.setZ(i, z * k); } } shelf.computeVertexNormals(); }
+  const sand = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xe2cf9e).convertSRGBToLinear(), roughness: .9 }); const shm = new THREE.Mesh(shelf, sand); shm.receiveShadow = true; g.add(shm);
+  const sk = new THREE.Mesh(new THREE.CylinderGeometry(ARENA + 6.5, ARENA + 3.5, 3, 64, 1, true), new THREE.MeshStandardMaterial({ color: new THREE.Color(0xb8a074).convertSRGBToLinear(), roughness: .95, side: THREE.DoubleSide })); sk.position.y = -1.5; g.add(sk);
+  realmPlaza(g, 0xffffff, 0x6fe8d0, { curb: 0xd8ccb0, glow: .55, floor: 'sea' });
+  // coral-covered columns around the rim, some toppled into the water
+  const mb = pmat('seamarble', { color: new THREE.Color(0xe8e2d2).convertSRGBToLinear(), roughness: .5 }), bronze = pmat('verdi', { color: new THREE.Color(0x4aa890).convertSRGBToLinear(), roughness: .45, metalness: .7 });
+  const corals = [0xff6a6a, 0xff9a4a, 0xc86ad8, 0xffd060, 0x5ad0c0].map((c, i) => pmat('coral' + i, { color: new THREE.Color(c).convertSRGBToLinear(), roughness: .8, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(.08) }));
+  const coralBlob = (x, y, z, s) => { for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(s * R(.4, .8), 1), .35, 1.4), corals[(k + Math.floor(Math.abs(x * 7))) % 5]); m.position.set(x + R(-s, s) * .6, y + R(0, s * .5), z + R(-s, s) * .6); m.scale.y = R(.6, 1.4); g.add(m); } };
+  const CR = ARENA + 4.2;
+  for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * 6.283, x = Math.cos(a) * CR, z = Math.sin(a) * CR, fallen = i % 4 === 2, h = fallen ? R(1.5, 3) : R(6.5, 9);
+    cyl(g, .8, .95, h, mb, x, h / 2, z, 14); cyl(g, 1.15, 1.2, .4, mb, x, .2, z, 14); if (!fallen) cyl(g, 1.15, .85, .45, mb, x, h + .2, z, 14);
+    else { const d = cyl(g, .8, .8, 5, mb, x * 1.12, -.2, z * 1.12, 14); d.rotation.set(Math.PI / 2, -a, 0); }
+    coralBlob(x, .2, z, 1.1); if (!fallen && i % 2) coralBlob(x, h * R(.3, .6), z, .55); }
+  // a giant bronze trident rising out of the sea, and rocky sea stacks
+  { const a = Math.PI * .5, d = 170, x = Math.cos(a) * d, z = Math.sin(a) * d, T = new THREE.Group(); T.position.set(x, -2, z); T.rotation.z = .08; g.add(T);
+    const sh2 = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 62, 12), bronze); sh2.position.y = 31; T.add(sh2);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(20, 2.6, 2.6), bronze); cross.position.y = 63; T.add(cross);
+    for (const sx of [-9, 0, 9]) { const pr = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, sx ? 14 : 18, 8), bronze); pr.position.set(sx, sx ? 70 : 72, 0); T.add(pr); const tip = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 4), bronze); tip.position.set(sx, sx ? 80 : 84, 0); T.add(tip); }
+    T.traverse(o => o.castShadow = true); }
+  const rk = pmat('searock', { color: new THREE.Color(0x6a6458).convertSRGBToLinear(), roughness: .95, flatShading: true });
+  const tuft = pmat('seagreen', { color: new THREE.Color(0x4a8a3a).convertSRGBToLinear(), roughness: .9, flatShading: true });
+  for (let i = 0; i < 12; i++) { const [x, z] = ring(R(0, 6.3), 110, 320), sx = R(7, 14), sy = R(14, 30), st = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(1, 2), .32, .9), pmat('searock2', { color: new THREE.Color(0x9a8a6c).convertSRGBToLinear(), roughness: .95, flatShading: true })); st.position.set(x, -2, z); st.scale.set(sx, sy, sx * R(.7, 1.2)); st.rotation.y = R(0, 6); st.castShadow = true; g.add(st); const cap = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(1, 1), .3, 1.2), tuft); cap.position.set(x, -2 + sy * .9, z); cap.scale.set(sx * .75, sy * .18, sx * .75); g.add(cap); }
+  scatter(g, lumpy(new THREE.IcosahedronGeometry(1, 1), .3, 2), rk, 26, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 7, ARENA + 16); const s = R(1, 3); o.position.set(x, -1.1, z); o.scale.set(s, s * R(.5, .9), s); });
+  g.userData.spray = true;
+}
+Object.assign(MAPS, {
+  sea: { name: 'Sea Realm: Sunken Temple', sky: { zen: [.12, .42, .85], hor: [.72, .9, .98], gnd: [.2, .45, .5], sunC: [1, .97, .88], cl: .45, cc0: [.8, .88, .95], cc1: [1, 1, 1], night: 0 },
+    sunDir: [.35, .55, .75], sun: [0xfff4dc, 2.2], hemi: [0xbfe8ff, 0x2a6070, .34], fog: [0x9ad4e0, 120, 800], exp: .7, ruin: 0xe8e2d2, runeC: 0xc8c0a8, rune: 0x6fe8d0,
+    amb: { col: [.85, 1, 1], rate: 20, y: [.3, 3], vy: [.2, .8], size: [.05, .1], life: [1.5, 3], grav: .4 }, feature: 'Coral-covered columns and sea spray', build: buildSeaRealm }
 });
 MAP_KEYS = Object.keys(MAPS);
 
@@ -3397,7 +3444,7 @@ function triplanar(mat, tex, sc) {
 const STONE_T = (() => { try { const t = stoneTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; } catch (e) { return null; } })();
 const RUINTEX = {};
 function ruinTexFor(k) {
-  const kind = k === 'metal' ? 'metal' : (k === 'air' || k === 'light' || k === 'zeus' || k === 'olympus') ? 'air' : 'stone';
+  const kind = k === 'metal' ? 'metal' : (k === 'air' || k === 'light' || k === 'zeus' || k === 'olympus' || k === 'sea') ? 'air' : 'stone';
   if (!RUINTEX[kind]) { try { RUINTEX[kind] = kind === 'stone' ? STONE_T : FLOORS[kind]().map; RUINTEX[kind].wrapS = RUINTEX[kind].wrapT = THREE.RepeatWrapping; } catch (e) { RUINTEX[kind] = STONE_T; } }
   return RUINTEX[kind];
 }
@@ -3879,7 +3926,7 @@ const PRINTS = (() => {
   m.frustumCulled = false; scene.add(m);
   return { m, N, i: 0, life: new Float32Array(N), data: [], o };
 })();
-const PRINTCOL = { thor: 0x8a8680, sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
+const PRINTCOL = { sea: 0x5a6a60, thor: 0x8a8680, sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
 function addPrint(x, z, yaw, side, col) {
   const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9;
   P.data[i] = { x: x + Math.cos(yaw) * .16 * side, z: z - Math.sin(yaw) * .16 * side, yaw };
@@ -4323,6 +4370,7 @@ const MUSIC = {
   zeus: { bpm: 116, root: 48, sc: 'minor', prog: [0, 5, 6, 4], pad: 'sawtooth', lead: 'sawtooth', bass: [0, 2, 4, 6], drums: 'drive', arp: 2 }
 };
 MUSIC.poseidon = MUSIC.water;
+MUSIC.sea = { bpm: 88, root: 52, sc: 'dorian', prog: [0, 4, 5, 3], pad: 'sine', lead: 'triangle', bass: [0, 4, 5], drums: 'soft', arp: 2 };
 const MUS = { timer: 0, next: 0, step: 0 };
 const mfreq = m => 440 * Math.pow(2, (m - 69) / 12);
 function musicStart() {
@@ -4633,7 +4681,7 @@ const STORY = [
       hold: [['boss', 'Bask in my light, little one. Let it burn away everything you are.'], ['sage', 'Hold out until her beams fade. Never stand still!']],
       boss: [['boss', 'Kneel before the light!'], ['sage', 'Her beams follow you. Dodge sideways, never straight back.']],
       win: [['sage', 'Nine shards. Only two remain, and gods hold both of them.'], ['sage', 'Poseidon has risen from the sea. He wants his shard back.']] } },
-  { m: 'water', boss: 'poseidon', n: 'Poseidon, Lord of the Sea', t: 'The sea god rises to test you himself.', minion: 1,
+  { m: 'sea', boss: 'poseidon', n: 'Poseidon, Lord of the Sea', t: 'The sea god rises to test you himself.', minion: 1,
     vg: { n: 'Tide Caller', br: 'Reef Brute' }, lt: { n: 'Nerith, Herald of the Deep', el: 'shadow' },
     b: { waves: [['sage', "The sea itself is angry. Poseidon's shard is pulling at every tide."], ['sage', 'His tide callers rise from the water. Push them back!']],
       duel: [['lt', 'The Lord of the Sea is coming. I am only the wave before the storm.'], ['sage', 'Nerith strikes from the dark of the deep. Keep your guard up.']],
