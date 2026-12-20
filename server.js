@@ -146,7 +146,7 @@ const srv = http.createServer((req, res) => {
   fs.stat(f, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
     const ext = path.extname(f), key = f + ':' + st.mtimeMs, etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
-    const head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400', ETag: etag, Vary: 'Accept-Encoding' };
+    const head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' || u === '/sw.js' ? 'no-cache' : /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', ETag: etag, Vary: 'Accept-Encoding' };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
     const ae = String(req.headers['accept-encoding'] || ''), enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
     const send = (data, ce) => { if (ce) head['Content-Encoding'] = ce; head['Content-Length'] = data.length; res.writeHead(200, head); res.end(req.method === 'HEAD' ? undefined : data); };

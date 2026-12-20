@@ -4,7 +4,16 @@
 #   public/next/index.html  preview copy used for testing before a release (own room prefix)
 import os, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src = open(os.path.join(root, 'public', 'index.html')).read()
+import hashlib, re
+# stamp content hashes on the big files so browsers (and sw.js) can keep them forever and still get updates
+srcp = os.path.join(root, 'public', 'index.html')
+src = open(srcp).read()
+def ver(name):
+    return hashlib.sha1(open(os.path.join(root, 'public', name), 'rb').read()).hexdigest()[:8]
+ASSETS = ['three.min.js', 'GLTFLoader.js', 'SkeletonUtils.js', 'post.js', 'soldier.glb']
+for a in ASSETS:
+    src = re.sub(r'(?<=["\'/])' + re.escape(a) + r'(\?v=[0-9a-f]+)?(?=["\'])', a + '?v=' + ver(a), src)
+open(srcp, 'w').write(src)
 def rep(s, a, b):
     assert a in s, 'missing: ' + a[:80]
     return s.replace(a, b, 1)
