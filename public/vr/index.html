@@ -283,6 +283,23 @@ body.touchplay #lockbtn{display:block}
     <div id="lb" class="hide"><div class="lbbox"><h3>Online leaderboard</h3><p class="note">Wins from online matches with friends.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
   </div>
 </div>
+<script>
+// If the game can't start (no 3D graphics, a script error), say so instead of sitting on "Loading..." forever
+(function () {
+  var shown = false;
+  function bootFail(msg) {
+    if (shown || window.__flowReady) return; shown = true;
+    var gl = null; try { var c = document.createElement('canvas'); gl = c.getContext('webgl2') || c.getContext('webgl'); } catch (e) {}
+    var el = document.getElementById('load'), btn = document.getElementById('play');
+    var txt = !gl ? 'Your browser has 3D graphics (WebGL) turned off, so Aura Flow can\'t start. Turn on hardware acceleration or try Chrome or Safari.' : 'Aura Flow hit a problem while starting. Reload the page to try again.';
+    if (el) { el.textContent = txt; el.style.cssText = 'background:#1d140ce6;padding:12px 16px;border-radius:12px;color:#ffd6a0'; el.setAttribute('data-err', String(msg || '').slice(0, 300)); }
+    if (btn) btn.textContent = 'Can\'t start';
+  }
+  window.__bootFail = bootFail;
+  window.addEventListener('error', function (e) { bootFail(e && (e.message + ' @' + e.lineno)); });
+  window.addEventListener('unhandledrejection', function (e) { if (!window.__flowReady) bootFail(e && e.reason && e.reason.message); });
+})();
+</script>
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="SkeletonUtils.js"></script>
@@ -4723,7 +4740,7 @@ function boot(d) {
   if (d && (d.mode === 'solo' || d.mode === 'local')) mode = d.mode;
   renderCards(); showPanels(); resize();
   requestAnimationFrame(frame);
-  const ready = () => { $('play').disabled = false; $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight'; };
+  const ready = () => { window.__flowReady = true; $('play').disabled = false; $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight'; };
   try {
     new THREE.GLTFLoader().load('soldier.glb', g => { MODEL = g; $('load').textContent = ''; ready(); },
       x => { $('load').textContent = `Loading characters… ${(x.loaded / 1e6).toFixed(1)} MB`; },
