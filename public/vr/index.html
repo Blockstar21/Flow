@@ -2584,7 +2584,22 @@ const shellMats = {
 };
 const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 4), stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: new THREE.IcosahedronGeometry(1.1, 0) };
 
-const shieldGeo = new THREE.CircleGeometry(.85, 28);
+const shieldGeo = new THREE.SphereGeometry(1.25, 40, 14, 0, Math.PI * 2, 0, .72).rotateX(Math.PI / 2).translate(0, 0, -1.25 * Math.cos(.72) - .05);
+// block shield: a curved hex-cell energy barrier in the element's colour, bright rim, ripple when it takes a hit
+function shieldMat(col) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { t: GT, c: { value: new THREE.Color(col) }, op: { value: 1 }, hit: { value: 0 } },
+    vertexShader: 'varying vec3 vP;varying float vF;void main(){vP=position;vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);vF=abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float t,op,hit;uniform vec3 c;varying vec3 vP;varying float vF;
+      float hexd(vec2 p){p=abs(p);return max(dot(p,vec2(.866,.5)),p.y);}
+      void main(){vec2 uv=vP.xy*5.2;vec2 r=vec2(1.,1.732);vec2 h=r*.5;vec2 a=mod(uv,r)-h,b=mod(uv-h,r)-h;vec2 gv=dot(a,a)<dot(b,b)?a:b;
+        float e=smoothstep(.4,.47,hexd(gv));float d=length(vP.xy)/1.25/sin(.72);float rim=smoothstep(.72,1.,d);
+        float wave=.5+.5*sin(d*14.-t*6.);float rip=hit*smoothstep(.15,0.,abs(d-(1.-hit)*1.1));
+        float al=(.08+e*.32*(.6+.4*wave)+rim*.7+(1.-vF)*.25+rip*1.2)*op*smoothstep(1.02,.95,d);
+        gl_FragColor=vec4(c*(1.+rim*.6+rip*1.5),al);
+        #include <encodings_fragment>
+      }` });
+}
 const fighters = [];
 let locals = [];
 class F {
@@ -2601,7 +2616,7 @@ class F {
     } gearUp(this);
     this.shells = {};
     for (const k in shellGeo) { const s = new THREE.Mesh(shellGeo[k], shellMats[k]); s.visible = false; scene.add(s); this.shells[k] = s; }
-    this.shield = new THREE.Mesh(shieldGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(this.E.col).multiplyScalar(1.4), transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.shield = new THREE.Mesh(shieldGeo, shieldMat(new THREE.Color(this.E.col).multiplyScalar(1.3)));
     this.shield.position.set(0, 1.1, .75); this.shield.visible = false; this.body.g.add(this.shield);
     this.tags = []; this.aura = 0;
     this.reset(new V3(), 0);
@@ -2667,7 +2682,7 @@ class F {
         if (src && src.alive && src.team !== this.team && !(a && a.counter)) { const to = src.pos.clone().sub(this.pos).setY(0); if (to.lengthSq() > .01) { to.normalize(); this.cd[12] = 0; const bl = this.blocking; this.blocking = false; if (this.cast(12, to)) popNum(hp.clone().setY(hp.y + .8), 'Counter!', '#ffb347'); this.blocking = bl; } }
         return;
       }
-      dmg *= .25; kb *= .2; this.flow = Math.max(0, this.flow - 6 - dmg); this.flowT = .7; sfxBlock(this.pos);
+      dmg *= .25; kb *= .2; this.flow = Math.max(0, this.flow - 6 - dmg); this.flowT = .7; sfxBlock(this.pos); if (this.shield && this.shield.material.uniforms) this.shield.material.uniforms.hit.value = 1;
       if (this.flow <= 0) { this.blocking = false; this.guardBreak = 1; this.root = Math.max(this.root, .7); popNum(hp, 'Guard break', '#ff8a80'); }
       else popNum(hp, 'Blocked', '#cfe8ff');
     }
@@ -2884,7 +2899,7 @@ class F {
     if (this.slam) { if (this.pos.y > .4) this.airT += dt; else if (this.airT > .3) { gust(this, this.slam); shock(this.pos.clone().setY(.08), 0xffffff, this.slam.rad, .4); shakeAt(this.pos, .5, 10); sfxImpact(this.pos, 'air'); this.slam = false; } }
     let dy = this.yaw - b.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     b.g.rotation.y += dy * Math.min(1, dt * 22);
-    if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); this.shield.material.opacity = .28 + Math.sin(GT.value * 10) * .05; } }
+    if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); const u = this.shield.material.uniforms; if (u) { u.op.value = .9 + Math.sin(GT.value * 10) * .1; u.hit.value = Math.max(0, u.hit.value - 1 / 60 * 2.5); } } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     moveFx(this, dt, speedNow);
