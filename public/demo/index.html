@@ -56,6 +56,11 @@ canvas{display:block;position:fixed;inset:0}
 .tagz i{display:block;width:56px;height:6px;margin:2px auto 0;background:#0007;border-radius:3px;overflow:hidden}
 .tagz b{display:block;height:100%;background:var(--c)}
 .tagz .dead{opacity:.35}
+.tagz .st{display:flex;gap:3px;justify-content:center;margin-top:2px;text-decoration:none;min-height:0}
+.tagz .st s{text-decoration:none;font:800 9px/1 system-ui;letter-spacing:.04em;text-transform:uppercase;padding:2px 5px 2px;border-radius:7px;color:#fff;background:var(--sc);box-shadow:0 0 6px var(--sc),0 1px 2px #000a;animation:stin .25s ease-out}
+.tagz .st s.burn{--sc:#e8501c}.tagz .st s.chill{--sc:#3a9ad8}.tagz .st s.frozen{--sc:#5cc8ff;color:#06263a}.tagz .st s.snared{--sc:#3f9a3a}.tagz .st s.stuck{--sc:#b08a4a}.tagz .st s.slow{--sc:#6a6aa8}.tagz .st s.wet{--sc:#2a6aa0}
+.tagz .st s b{display:inline-block;width:5px;height:5px;margin-left:3px;border-radius:50%;background:#fff;vertical-align:1px}
+@keyframes stin{0%{transform:scale(1.5);opacity:0}100%{transform:none;opacity:1}}
 .tagz .lockon::after{content:'';position:absolute;left:50%;top:100%;width:36px;height:36px;margin:8px 0 0 -18px;border:2px solid #ffd27a;border-radius:50%;box-shadow:0 0 10px #ffd27a}
 .tagz .eb{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 auto 2px;border-radius:50%;background:#000a;border:2px solid var(--el);font-style:normal;font-size:12px;line-height:1;position:relative}
 .tagz .eb.strong{border-color:#5dff8a;box-shadow:0 0 8px #5dff8a}
@@ -4822,6 +4827,19 @@ function dangerHud(L, dt) {
 }
 function sfxBeat(v) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(null, v, 0); tone(o, t, .14, { f0: 62, f1: 38, peak: 1 }); tone(o, t + .17, .12, { f0: 54, f1: 34, peak: .7 }); }
 // hit markers: the crosshair flashes a quick X when your attack lands (gold for heavy hits, big red for a knockout) with a crisp confirm sound
+// status chips under each fighter's name: burning, chill stacks building toward a freeze, frozen, snared, stuck in sand, slowed, soaked
+function statusTag(t, o) {
+  if (!t.st) return; const L = [];
+  if (o.alive) {
+    if (o.burn > 0) L.push(['burn', 'Burn']);
+    if (o.root > 0 && o.burrow <= 0) { const k = o.rootK || 'ice'; L.push(k === 'vine' ? ['snared', 'Snared'] : k === 'sandr' ? ['stuck', 'Stuck'] : ['frozen', 'Frozen']); }
+    else if (o.chill > 0 && o.chillT > 0) L.push(['chill', 'Chill', o.chill]);
+    else if (o.slow > 0) L.push(['slow', 'Slow']);
+    if (o.wetT > 0 && !o.burn) L.push(['wet', 'Wet']);
+  }
+  const key = L.map(x => x.join(':')).join('|'); if (key === t.stK) return; t.stK = key; t.st.textContent = '';
+  for (const [c, n, pips] of L) { const e = document.createElement('s'); e.className = c; e.textContent = n; for (let i = 0; i < (pips || 0); i++) e.append(document.createElement('b')); t.st.append(e); }
+}
 function hitMark(f, k) {
   const L = locals.find(l => l.f === f); if (!L || !L.el) return;
   let m = L.hm; if (!m) { m = L.hm = document.createElement('div'); m.innerHTML = '<i></i><i></i><i></i><i></i>'; L.el.append(m); }
@@ -4925,6 +4943,7 @@ function buildViews(specs) {
       const eb = t.firstChild, foe = f.team !== L.f.team; eb.textContent = ICON[f.el]; eb.style.setProperty('--el', ELS[f.el].css);
       if (foe && typeMult(L.f.el, f.el) > 1) { eb.classList.add('strong'); eb.dataset.h = 'Strong'; } else if (foe && typeMult(L.f.el, f.el) < 1) { eb.classList.add('weak'); eb.dataset.h = 'Weak'; }
       eb.title = ELS[f.el].name;
+      { const st = document.createElement('u'); st.className = 'st'; t.insertBefore(st, t.lastChild); t.st = st; t.stK = ''; }
       L.el.querySelector('.tagz').append(t); f.tags[i] = t;
     }
   });
@@ -6285,6 +6304,7 @@ function frame(now) {
           css(t, 'left', Math.round(s.x) + 'px'); css(t, 'top', Math.round(s.y) + 'px');
           const cn = (o.alive ? '' : 'dead') + (L.lock === o ? ' lockon' : ''); if (t.className !== cn) t.className = cn;
           cssPct(t.lastChild.firstChild, o.hp);
+          statusTag(t, o);
         }
       });
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; if (p.v) { p.p.addScaledVector(p.v, dt); p.v.y -= dt * 2.4; } const s = toView(p.L, p.p); p.d.style.left = s.x + 'px'; p.d.style.top = s.y + 'px'; if (p.t <= 0) { p.d.remove(); pops.splice(i, 1); } }
