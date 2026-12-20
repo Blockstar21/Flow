@@ -3044,7 +3044,7 @@ class F {
     b.ring.visible = true; if (b.model) b.mixer.timeScale = 1;
     this.wallT -= dt;
     this.castT -= dt; this.flash -= dt; this.slow -= dt; this.armor -= dt; this.dashT -= dt;
-    this.root -= dt; this.chillT -= dt; this.dodgeT -= dt; this.dodgeCd -= dt;
+    this.root -= dt; if (this.splatT > 0) this.splatT -= dt; this.chillT -= dt; this.dodgeT -= dt; this.dodgeCd -= dt;
     if (this.dodgeT > 0 && Math.random() < .6) dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5), COL.air, R(.4, .7), .3, 0, .5);
     if (this.streamT > 0) {
       this.streamT -= dt; const a = this.streamA;
@@ -3094,6 +3094,7 @@ class F {
         if (Math.abs(lx) < hw && Math.abs(lz) < hd) {
           if (hw - Math.abs(lx) < hd - Math.abs(lz)) lx = Math.sign(lx || 1) * hw; else lz = Math.sign(lz || 1) * hd;
           this.pos.x = w.p.x + lx * c + lz * s; this.pos.z = w.p.z - lx * s + lz * c;
+          if (this.auth && this.alive && w.mat !== 'air' && state === 'play' && !REPLAY && (this.splatT || 0) <= 0 && this.lastHit && this.lastHit.o && this.lastHit.o.team !== this.team && GT.value - this.lastHit.t < .8 && this.kb.x * this.kb.x + this.kb.z * this.kb.z > 100) wallSplat(this, w);
           const dh = w.h - this.pos.y;
           if (!this.grounded && this.kind !== 'puppet' && w.mat !== 'air' && dh > 0 && dh < 2.4 && this.climbT <= 0 && w.h < 7 && this.mv.lengthSq() > .1) {
             this.climbT = .6; this.vy = Math.sqrt(2 * 32 * (dh + .4)); this.kb.set(w.p.x - this.pos.x, 0, w.p.z - this.pos.z).setLength(5);
@@ -5013,6 +5014,17 @@ function statusTag(t, o) {
   for (const [c, n, pips] of L) { const e = document.createElement('s'); e.className = c; e.textContent = n; for (let i = 0; i < (pips || 0); i++) e.append(document.createElement('b')); t.st.append(e); }
 }
 // perfect dodge: dodging just as an attack arrives slows time for a moment, gives back the dodge's Flow plus some Aura, and leaves a flash of afterimage
+// wall splat: a fighter knocked hard into a wall, pillar or cover slams against it, takes extra damage, is stunned for a moment and bounces off, and the wall cracks
+function wallSplat(f, w) {
+  f.splatT = .9; const sp = Math.hypot(f.kb.x, f.kb.z), lh = f.lastHit, src = lh && lh.o && GT.value - lh.t < .8 ? lh.o : null;
+  f.kb.multiplyScalar(-.22); f.vy = Math.max(f.vy, 3);
+  f.hurt(Math.min(12, 4 + sp * .2), null, 0, src, { splat: 1 }); if (!f.alive) return;
+  f.root = Math.max(f.root, .45); f.flinchMax = f.flinch = .42; f.flinchK = .6;
+  const p = f.pos.clone().setY(f.pos.y + 1.1); popNum(p.clone().setY(p.y + 1.5), 'Wall splat!', '#ffb066', 1.25);
+  for (let k = 0; k < 18; k++) dust.emit(p.clone().add(rv(.4)), rv(3, 1.5), COL.dirt2, R(.3, .6), R(.4, .7), 4, .7, 1.5);
+  shock(p.clone(), 0xffd8a0, 1.6, .3); if (w.hp) crackWall(w, 10); if (typeof sfxWall === 'function') sfxWall(f.pos);
+  if (typeof shakeAt === 'function') shakeAt(f.pos, .45, 12); if (src && locals.some(L => L.f === src || L.f === f)) hitstop(.12, .3);
+}
 function perfectDodge(f) {
   f.pdUsed = true; f.flow = Math.min(100, f.flow + DODGE_COST + 6); f.aura = Math.min(100, f.aura + 12);
   popNum(f.pos.clone().add(new V3(0, 2.5, 0)), 'Perfect dodge!', '#9ef0ff', 1.3);
