@@ -1359,6 +1359,15 @@ function buildFireRealm(g) {
   const vol = new THREE.Mesh(vg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide })); vol.position.set(-170, -5, 300); g.add(vol);
   const cr = new THREE.Mesh(new THREE.CircleGeometry(22, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .9, .3), toneMapped: false })); cr.position.set(-170, 138, 300); g.add(cr);
   g.userData.crater = new V3(-170, 140, 300);
+  // lava rivers: glowing streams winding down the dark slopes into the moat, and lava runs pouring down the volcano
+  const rivers = []; g.userData.rivers = rivers;
+  const ribbon = (pts, w0, w1) => { const pos = [], uv = [], idx = []; let len = 0; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, w = (w0 + (w1 - w0) * i / (pts.length - 1)) * (.8 + .4 * Math.sin(i * 1.3)); if (i) len += pts[i].distanceTo(pts[i - 1]); pos.push(pts[i].x + nx * w, pts[i].y, pts[i].z + nz * w, pts[i].x - nx * w, pts[i].y, pts[i].z - nz * w); uv.push(0, len / 9, 1, len / 9); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); return gg; };
+  const rmat = () => { const t = lavaTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); rivers.push(t); return new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.6, 1.15, 1), toneMapped: false, side: THREE.DoubleSide }); };
+  const rm = rmat();
+  for (let i = 0; i < 11; i++) { const a0 = i / 11 * 6.283 + R(-.15, .15), pts = []; let a = a0; for (let d = 175; d >= ARENA + 17; d -= 4) { a += Math.sin(d * .05 + i) * .012; const x = Math.cos(a) * d, z = Math.sin(a) * d; pts.push(new V3(x, hF(x, z) + .25, z)); }
+    const rv2 = new THREE.Mesh(ribbon(pts, .6, 2.4 + R(0, 1.4)), rm); g.add(rv2); }
+  const rm2 = rmat();
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .3, pts = []; for (let k = 0; k <= 20; k++) { const t = k / 20, r = 23 + t * 104, y = 145 - t * 148; pts.push(new V3(-170 + Math.cos(a + Math.sin(t * 6 + i) * .06) * r, y, 300 + Math.sin(a + Math.sin(t * 6 + i) * .06) * r)); } g.add(new THREE.Mesh(ribbon(pts, 1.4, 4.5), rm2)); }
   // obsidian spikes
   const obs = new THREE.MeshStandardMaterial({ color: 0x15101a, roughness: .15, metalness: .4, flatShading: true });
   scatter(g, new THREE.ConeGeometry(1, 1, 5).translate(0, .5, 0), obs, 60, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 20, 95); o.position.set(x, hF(x, z) - .4, z); o.scale.set(R(.8, 2.2), R(3, 11), R(.8, 2.2)); o.rotation.set(R(-.3, .3), R(0, 6), R(-.3, .3)); });
@@ -1488,7 +1497,7 @@ function mapTick(dt) {
   if (!u) return;
   const play = state === 'play', ct = play ? roundClock : 0;
   if (CUR === MAPS.fire) {
-    u.lava.offset.x += dt * .006; u.lava.offset.y += dt * .004;
+    u.lava.offset.x += dt * .006; u.lava.offset.y += dt * .004; if (u.rivers) u.rivers.forEach((t, i) => t.offset.y += dt * (i ? .05 : .09));
     if (Math.random() < dt * 6) glow.emit(u.crater.clone().add(rv(10, 0)), new V3(R(-2, 2), R(8, 16), R(-2, 2)), COL.fire, R(2, 4), R(2, 4), 2, .8);
     if (Math.random() < dt * 3) dust.emit(u.crater.clone().add(rv(8, 4)), new V3(R(-1, 1) + 2, R(5, 9), R(-1, 1)), COL.smoke, R(14, 24), R(6, 9), -.2, .5, 6);
     for (const b of u.braz) if (Math.random() < dt * 14) glow.emit(b.clone().add(rv(.35, 0)), new V3(R(-.3, .3), R(1.5, 3), R(-.3, .3)), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), R(.4, .7), -1, .9);
