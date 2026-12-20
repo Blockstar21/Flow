@@ -1721,11 +1721,14 @@ function box(g, w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) { const m = new T
 function cyl(g, r0, r1, h, mat, x, y, z, seg = 10) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
 // Each prop: a visual group plus a box you can hide behind. Props crack and break when hit enough.
 const PROPS = {
-  fire(g) { // burnt-down house: charred walls, broken roof beams, glowing embers
-    const wood = pmat('char', { color: 0x1e1612, roughness: .9, emissive: 0x2a0800, emissiveIntensity: .3 }), ember = pmat('ember2', { color: 0x2a0a02, emissive: 0xff4a10, emissiveIntensity: 1.2 });
-    box(g, 5, 2.6, .35, wood, 0, 1.3, 0); box(g, .35, 2, 3, wood, -2.3, 1, 1.3); box(g, .35, 1.4, 2.2, wood, 2.3, .7, .9, 0, 0, .1);
-    for (let i = 0; i < 4; i++) box(g, .25, .25, 4, wood, -1.8 + i * 1.2, 2.6 - i * .3, 1.2, 0, R(-.4, .4), R(-.3, .3));
-    for (let i = 0; i < 5; i++) box(g, R(.3, .7), .12, R(.3, .7), ember, R(-2, 2), .08, R(.3, 2.4), R(0, 3));
+  fire(g) { // burnt-out shrine: a sooty stone wall built block by block, charred timber posts and fallen beams, smouldering ember piles
+    const soot = pmat('soot', { vertexColors: true, color: 0x6a5a50, roughness: .95, flatShading: true }), wood = pmat('char', { color: 0x1e1612, roughness: .9, emissive: 0x2a0800, emissiveIntensity: .3, flatShading: true }), ember = pmat('ember3', { color: 0x2a0a02, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true });
+    const wl = new THREE.Mesh(masonryGeo(5, 2.4, .7), soot); wl.position.z = -.1; g.add(wl);
+    const side = new THREE.Mesh(masonryGeo(2.2, 1.3, .55), soot); side.position.set(-2.3, 0, 1.2); side.rotation.y = Math.PI / 2; g.add(side);
+    const post = (x, z, h, tz) => { const m = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.16, .2, h, 6, 3), .08, 2).translate(0, h / 2, 0), wood); m.position.set(x, 0, z); m.rotation.z = tz; g.add(m); const e = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, .1, 6), ember); e.position.set(x - Math.sin(tz) * h, Math.cos(tz) * h, z); g.add(e); };
+    post(2.2, 1.1, 2.1, .08); post(-.6, 1.3, 1.4, -.12); post(.9, 1.4, 1.7, .2);
+    for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.13, .15, R(2.6, 3.6), 6, 3), .08, 2), wood); b.position.set(R(-1.4, 1.6), R(.5, 1.6), R(.6, 1.4)); b.rotation.set(R(-.3, .3), R(0, 3), Math.PI / 2 + R(-.5, .5)); g.add(b); }
+    for (let k = 0; k < 6; k++) { const e = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(R(.18, .32), 0), .2, 3), k % 2 ? ember : wood); e.position.set(R(-2, 2), .1, R(.4, 2.2)); e.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(e); }
     return [5.4, 2.6, 1.2];
   },
   water(g) { // sunken ship frozen into the ice: tilted hull, mast, torn sail
@@ -1757,11 +1760,21 @@ const PROPS = {
     const r = new THREE.Mesh(lumpy(new THREE.TorusGeometry(1.8, .35, 6, 12, Math.PI), .15, 2), root); r.position.set(-.2, 0, -.6); r.castShadow = true; g.add(r);
     return [4.8, 3.2, 1.6];
   },
-  shadow(g) { // crypt with tombstones and a dead tree
-    const st = pmat('crypt', { color: 0x4a4658, roughness: .9 }), wood = pmat('dead', { color: 0x2a2228, roughness: 1 });
-    box(g, 3.4, 2.6, 2.2, st, 0, 1.3, 0); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.2, 4), st); roof.position.y = 3.2; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
-    for (let i = 0; i < 3; i++) box(g, .7, 1.1, .2, st, -2.6 + i * 1.1 + 4, .55, 1.6, 0, R(-.15, .15), R(-.15, .15));
-    const t = cyl(g, .12, .2, 3.2, wood, -2.4, 1.6, .4, 6); t.rotation.z = .15; for (let i = 0; i < 3; i++) { const br = cyl(g, .04, .08, 1.4, wood, -2.4 + R(-.4, .4), 2 + i * .4, .4, 5); br.rotation.z = R(-1.2, 1.2); }
+  shadow(g) { // gothic crypt built stone by stone, with a steep slate roof, a pointed dark doorway, a cross, rounded tombstones and a twisted dead tree
+    const st = pmat('crypt2', { vertexColors: true, color: 0x6a6680, roughness: .92, flatShading: true }), slate = pmat('slate', { color: 0x16141f, roughness: .6, flatShading: true }), wood = pmat('dead', { color: 0x2a2228, roughness: 1 }), stn = pmat('tomb', { color: 0x5a5868, roughness: .9 }), dark = pmat('void', { color: 0x050308, emissive: 0x3a1a6a, emissiveIntensity: .6 });
+    const front = new THREE.Mesh(masonryGeo(3.4, 2.6, .5), st); front.position.z = 1; g.add(front); const back = new THREE.Mesh(masonryGeo(3.4, 2.6, .5), st); back.position.z = -1; g.add(back);
+    for (const sx of [-1, 1]) { const sd = new THREE.Mesh(masonryGeo(1.6, 2.6, .5), st); sd.position.x = sx * 1.45; sd.rotation.y = Math.PI / 2; g.add(sd); }
+    const rs = new THREE.Shape(); rs.moveTo(-1.35, 0); rs.lineTo(0, 1.5); rs.lineTo(1.35, 0); rs.lineTo(-1.35, 0);
+    const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: 3.7, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 1 }).translate(0, 0, -1.85), slate); roof.position.y = 2.55; roof.rotation.y = Math.PI / 2; g.add(roof);
+    const ds = new THREE.Shape(); ds.moveTo(-.5, 0); ds.lineTo(-.5, 1.1); ds.quadraticCurveTo(-.5, 1.6, 0, 1.95); ds.quadraticCurveTo(.5, 1.6, .5, 1.1); ds.lineTo(.5, 0); ds.lineTo(-.5, 0);
+    const door = new THREE.Mesh(new THREE.ShapeGeometry(ds), dark); door.position.set(0, .26, 1.27); g.add(door);
+    box(g, .14, .9, .14, slate, 0, 4.4, 0); box(g, .55, .14, .14, slate, 0, 4.55, 0);
+    const ts = new THREE.Shape(); ts.moveTo(-.32, 0); ts.lineTo(-.32, .7); ts.absarc(0, .7, .32, Math.PI, 0, true); ts.lineTo(.32, 0); ts.lineTo(-.32, 0);
+    const tg = new THREE.ExtrudeGeometry(ts, { depth: .16, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 2 });
+    for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(tg, stn); t.position.set(2.2 + k * .85, 0, 1.7 + R(-.2, .2)); t.rotation.set(R(-.12, .08), R(-.3, .3), R(-.12, .12)); g.add(t); }
+    const tw = new THREE.CatmullRomCurve3([new V3(-2.4, 0, .4), new V3(-2.5, 1, .5), new V3(-2.2, 2, .3), new V3(-2.6, 3, .6), new V3(-2.9, 3.6, .5)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(tw, 12, .16, 6), wood));
+    for (let k = 0; k < 4; k++) { const a = R(0, 6.28), y0 = R(1.8, 3.2), p0 = tw.getPoint(y0 / 3.8), br = new THREE.CatmullRomCurve3([p0, p0.clone().add(new V3(Math.cos(a) * .6, .4, Math.sin(a) * .6)), p0.clone().add(new V3(Math.cos(a) * 1.1, R(.2, .9), Math.sin(a) * 1.1))]); g.add(new THREE.Mesh(new THREE.TubeGeometry(br, 6, .05, 5), wood)); }
     return [3.6, 3.6, 2.4];
   },
   light(g) { // crystal pillar cluster on a golden base
