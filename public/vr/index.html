@@ -2862,7 +2862,7 @@ class F {
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
     this.hp = 100; this.lastStand = false; this.knockT = 0; this.flinch = 0; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
-    this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0; this.trav = false; this.travNet = false;
+    this.hangT = 0; this.mantleT = 0; this.pivotT = 0; this.wallSlide = false; this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0; this.trav = false; this.travNet = false;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
     this.body.g.rotation.set(0, yaw, 0); this.body.g.position.copy(p); this.koT = null;
@@ -3084,11 +3084,13 @@ class F {
           if (typeof sfxLand === 'function') sfxLand(this); } }
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
+      if (this.hangT > 0) { this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); } else if (this.mantleT > .05) this.hv.set(0, 0, 0);
       this.pos.x += (this.hv.x + this.kb.x) * dt;
       this.pos.z += (this.hv.z + this.kb.z) * dt;
       this.kb.multiplyScalar(Math.exp(-(this.grounded ? 5 : 1.6) * dt));
       this.coyote = this.grounded ? .12 : this.coyote - dt;
       this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += this.vy * dt;
+      if (this.hangT > 0) { this.pos.y = this.hangY; this.vy = 0; this.hangT -= dt; if (this.hangT <= 0 || !this.alive || this.root > 0 || this.launched > 0) ledgeMantle(this); }
       this.floor = Math.max(towerFloor(this), wallFloor(this));
       this.slideT -= dt; this.climbT -= dt;
       if (this.grounded) { this.airDash = false; if (!this.wasGr) this.landedAt = GT.value; else if ((this.gT || 0) > .3) this.hopN = 0; } this.wasGr = this.grounded;
@@ -3098,6 +3100,7 @@ class F {
       const d = Math.hypot(this.pos.x, this.pos.z);
       if (d > ARENA) { this.pos.x *= ARENA / d; this.pos.z *= ARENA / d; }
       towerPush(this);
+      if (this.kind !== 'puppet' && !this.grounded && this.climbT <= 0 && !(this.hangT > 0) && this.vy < 3 && !(this.launched > 0) && !this.pound && this.mv.lengthSq() > .1) for (const t of towers) { const dx = t.p.x - this.pos.x, dz = t.p.z - this.pos.z, dd = Math.hypot(dx, dz), dh = t.top - this.pos.y; if (dd < t.r + .7 && dh > 1.2 && dh < 3.4 && (this.mv.x * dx + this.mv.z * dz) > 0) { ledgeGrab(this, t.top, dx / dd, dz / dd); break; } }
       for (const w of walls) {
         if (this.pos.y >= w.h - .05) continue;
         const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = this.pos.x - w.p.x, dz = this.pos.z - w.p.z;
@@ -3113,6 +3116,7 @@ class F {
             for (let k = 0; k < 8; k++) dust.emit(this.pos.clone().setY(w.h).add(rv(.4, 0)), rv(1, 1), COL.dirt2, R(.3, .5), .4, 0, .6, 1);
             if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Ledge climb'); }
           }
+          else if (!this.grounded && this.kind !== 'puppet' && w.mat !== 'air' && dh >= 2.4 && dh < 3.4 && w.h < 7 && this.climbT <= 0 && !(this.hangT > 0) && this.vy < 3 && !(this.launched > 0) && !this.pound && this.mv.lengthSq() > .1) { const vx = w.p.x - this.pos.x, vz = w.p.z - this.pos.z, vl = Math.hypot(vx, vz) || 1; ledgeGrab(this, w.h, vx / vl, vz / vl); }
         }
       }
       { const px = this.pos.x - preX, pz = this.pos.z - preZ, pl = Math.hypot(px, pz); if (pl > 1e-4 || d > ARENA - .05) { this.wallN.set(pl > 1e-4 ? px / pl : -this.pos.x / d, 0, pl > 1e-4 ? pz / pl : -this.pos.z / d); this.wallT = .3; } }
@@ -3168,6 +3172,8 @@ class F {
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); const u = this.shield.material.uniforms; if (u) { u.op.value = .9 + Math.sin(GT.value * 10) * .1; u.hit.value = Math.max(0, u.hit.value - 1 / 60 * 2.5); } } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
+    if (this.hangT > 0) { b.g.rotation.x += .18; b.g.position.y += Math.sin(GT.value * 18) * .015; }
+    if (this.mantleT > 0) { this.mantleT -= dt; const k = Math.sin(Math.max(0, this.mantleT) / .35 * Math.PI); b.g.rotation.x += k * .5; }
     if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .16; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
     if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
@@ -5049,6 +5055,17 @@ function wallSplat(f, w) {
   shock(p.clone(), 0xffd8a0, 1.6, .3); if (w.hp) crackWall(w, 10); if (typeof sfxWall === 'function') sfxWall(f.pos);
   if (typeof shakeAt === 'function') shakeAt(f.pos, .45, 12); if (src && locals.some(L => L.f === src || L.f === f)) hitstop(.12, .3);
 }
+// ledge grab: jump at a wall or tower top just out of reach and you catch the edge, hang for a beat, then pull yourself up (Jump pulls up at once)
+function ledgeGrab(f, top, nx, nz) {
+  f.hangT = .3; f.hangY = top - 1.95; f.hangTop = top; f.hangN = f.hangN || new V3(); f.hangN.set(nx, 0, nz); f.vy = 0; f.wallRun = 0; f.wallSlide = false; f.yaw = Math.atan2(nx, nz);
+  for (let k = 0; k < 8; k++) dust.emit(f.pos.clone().setY(top).add(new V3(nx * .3, 0, nz * .3)).add(rv(.3, 0)), rv(1, 1), COL.dirt2, R(.25, .45), .4, 0, .6, 1);
+  if (typeof sfxLand === 'function') sfxLand(f);
+  if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) callout(L, 'Ledge grab'); }
+}
+function ledgeMantle(f) {
+  f.hangT = 0; if (!f.alive) return; const n = f.hangN || new V3();
+  f.vy = Math.sqrt(2 * 32 * Math.max(.5, f.hangTop - f.pos.y + .45)); f.kb.copy(n).multiplyScalar(4.5); f.climbT = .6; f.mantleT = .35;
+}
 // hop chain: jump again within a moment of landing while sprinting and you keep your speed and build a little more, up to 3 hops
 function hopChain(f, L) {
   const hs = Math.hypot(f.hv.x, f.hv.z), quick = (f.gT || 0) < .16 && f.landedAt && GT.value - f.landedAt < .3;
@@ -5874,7 +5891,7 @@ function pickLock(L, exclude) {
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
 const _jr = new V3();
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.launched > 0 && !f.grounded) { airTech(f); return; } const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { { const hs = Math.hypot(f.hv.x, f.hv.z), ml = f.mv.length(); if (hs > 1 && ml > .3) { f.hv.lerp(_jr.set(f.mv.x / ml * hs, 0, f.mv.z / ml * hs), .65); } } hopChain(f, L); f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.launched > 0 && !f.grounded) { airTech(f); return; } if (f.hangT > 0) { f.hangT = 1e-4; return; } const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { { const hs = Math.hypot(f.hv.x, f.hv.z), ml = f.mv.length(); if (hs > 1 && ml > .3) { f.hv.lerp(_jr.set(f.mv.x / ml * hs, 0, f.mv.z / ml * hs), .65); } } hopChain(f, L); f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
@@ -6764,10 +6781,11 @@ function helpHTML(el) {
   const lockR = [kind === 'pad' ? 'R3' : kind === 'touch' ? 'Lock on' : 'T / Tab / middle click', 'Lock on', 'Camera and aim stay on one enemy. Press again to release'];
   const es = escOf(el), escR = [jump[0] + ' in the air', es.n, `Costs ${es.c} Flow, every ${es.cd} seconds. ${es.d}`];
   const wallR = [jump[0] + ' at a wall', 'Wall jump', 'Jump again while touching a wall, pillar or the arena edge to kick off it (twice in the air)'];
+  const ledgeR = [jump[0] + ' at a high ledge', 'Ledge grab', 'Jump at a wall or tower top just out of reach to catch the edge and pull yourself up. Jump again to pull up faster'];
   const hopR = [jump[0] + ' as you land', 'Hop chain', 'While sprinting, jump again right as you touch down to keep your speed and build a little more (up to 3 hops). Roll while holding a direction to go straight into a sprint'];
   const slideR = [mv[0] + ' into a wall in the air', 'Wall slide', 'Grip the wall and slide down slowly. Jump to kick off it'];
   const techR = [jump[0] + ' when launched', 'Air recovery', 'Flip out of a launch or juggle and land on your feet. Costs 12 Flow, once per trip into the air'];
-  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, slideR, hopR, techR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, slideR, ledgeR, hopR, techR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
   return `<h3 style="color:${E.css}">${HERO[el]} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${HERO[el]} hits ${strongVs(el)} 50% harder and is weak to ${weakVs(el)}.</p>${layoutSVG(el, kind)}<div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
