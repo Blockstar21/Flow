@@ -107,6 +107,23 @@ canvas{display:block;position:fixed;inset:0}
 #ready .go{font-size:22px;padding:12px 34px;margin-top:8px}#ready .who{font-size:14px;line-height:1.6;margin-top:8px;opacity:.9}#ready .who b{color:#7dff9a}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(36px,8vw,72px);text-shadow:0 4px 20px #000a;line-height:1.05;pointer-events:none}
 #banner small{display:block;font-size:18px;font-weight:500;margin-top:8px}
+#cutin{position:fixed;left:-10%;right:-10%;top:24%;height:clamp(90px,17vh,150px);pointer-events:none;z-index:6;transform:skewY(-6deg);overflow:hidden;display:none}
+#cutin.on{display:block;animation:ciBand 1.25s cubic-bezier(.2,.9,.3,1) forwards}
+#cutin .bg{position:absolute;inset:0;background:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--el) 70%,#000) 10%,color-mix(in srgb,var(--el) 35%,#0a0604) 55%,transparent 100%);box-shadow:inset 0 3px 0 var(--el),inset 0 -3px 0 var(--el)}
+#cutin.r .bg{background:linear-gradient(270deg,transparent 0,color-mix(in srgb,var(--el) 70%,#000) 10%,color-mix(in srgb,var(--el) 35%,#0a0604) 55%,transparent 100%)}
+#cutin .ln{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#fff0 0 40px,#ffffff14 40px 42px);animation:ciLines .5s linear infinite}
+#cutin img{position:absolute;bottom:-12%;left:14%;height:150%;transform:skewY(6deg);filter:drop-shadow(0 0 14px var(--el));animation:ciPic 1.25s cubic-bezier(.2,.9,.3,1) forwards}
+#cutin.r img{left:auto;right:14%;transform:skewY(6deg) scaleX(-1);animation-name:ciPicR}
+#cutin .tx{position:absolute;left:32%;top:50%;transform:translateY(-50%) skewY(6deg);text-align:left;animation:ciTx 1.25s cubic-bezier(.2,.9,.3,1) forwards}
+#cutin.r .tx{left:auto;right:32%;text-align:right;animation-name:ciTxR}
+#cutin .tx b{display:block;font:900 italic clamp(26px,5.5vw,60px)/1 Rubik;color:#fff;text-shadow:0 3px 0 #000a,0 0 24px var(--el);letter-spacing:.02em;text-transform:uppercase}
+#cutin .tx small{display:block;font:700 clamp(11px,1.6vw,16px) Rubik;color:var(--el);letter-spacing:.25em;text-transform:uppercase;text-shadow:0 2px 0 #000a;margin-bottom:4px}
+@keyframes ciBand{0%{clip-path:inset(48% 0 48% 0);opacity:1}14%{clip-path:inset(0 0 0 0)}82%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(50% 0 50% 0);opacity:0}}
+@keyframes ciLines{to{background-position:42px 0}}
+@keyframes ciPic{0%{translate:-40vw 0}20%{translate:0 0}80%{translate:3vw 0}100%{translate:30vw 0;opacity:0}}
+@keyframes ciPicR{0%{translate:40vw 0}20%{translate:0 0}80%{translate:-3vw 0}100%{translate:-30vw 0;opacity:0}}
+@keyframes ciTx{0%{translate:30vw 0;opacity:0}22%{translate:0 0;opacity:1}80%{translate:-2vw 0;opacity:1}100%{translate:-20vw 0;opacity:0}}
+@keyframes ciTxR{0%{translate:-30vw 0;opacity:0}22%{translate:0 0;opacity:1}80%{translate:2vw 0;opacity:1}100%{translate:20vw 0;opacity:0}}
 #vs{position:fixed;left:0;right:0;top:42%;display:flex;justify-content:center;align-items:center;gap:2.5vw;pointer-events:none;z-index:7}
 #vs.hide{display:none}#vs.out{animation:vsOut .35s ease-in forwards}
 #vs .side{display:flex;gap:1vw;align-items:flex-end}
@@ -348,6 +365,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
   <div id="feed"></div>
   <div id="banner"></div>
   <div id="vs" class="hide"></div>
+  <div id="cutin"><div class="bg"></div><div class="ln"></div><img alt=""><div class="tx"><small></small><b></b></div></div>
   <div id="reward" class="hide" aria-live="polite"></div>
   <div id="stagebar" class="hide"></div>
   <div id="sbeat" class="hide"><div class="sbbox"><div class="sbpic"></div><div class="sbbody"><div class="sbstage"></div><div class="sbwho"><b class="sbname"></b><span class="sbsub"></span><span class="sbcount"></span></div><p class="sbtext"></p><div class="sbchoice hide"></div><div class="sbbtns"><button class="alt sbskip" type="button">Skip</button><button class="go sbnext" type="button">Next</button></div></div></div></div>
@@ -2911,6 +2929,7 @@ class F {
     if (!replay && a.ult && this.kind === 'local') { dailyEvent('ult'); say(this, (VOICE[this.el] || {}).ult); }
     if (!replay && a.ult && this.boss) say(this, (VOICE[this.el] || {}).ult);
     if (!replay) specialCam(this, a);
+    if (a.ult && i === 4) ultCutin(this, a);
     if (!replay) { if (a.ult) this.aura = 0; else if (a.ac) this.aura -= a.ac; else { this.flow -= a.c; this.flowT = .7; } }
     if (mods) { a = modAb(a, mods); if (this.kind === 'local' && !REPLAY) popNum(this.pos.clone().add(new V3(0, 2.9, 0)), MODNAME(mods), '#ffd27a'); }
     this.cd[i] = a.cd; this.castT = a.k === 'escape' || a.k === 'pound' || a.k === 'taunt' ? 0 : a.anim === 'stomp' ? .42 : a.anim === 'spin' ? .36 : a.ult ? .6 : .3; this.castMax = this.castT; this.castA = a; if (a.anim === 'jab') this.jabSide = !this.jabSide;
@@ -4172,6 +4191,16 @@ function precipTick(dt, camPos) {
 // Hook storm lightning to light the arena
 function stormFlash() { LFLASH = .35; }
 // Dramatic camera for specials and Aura moves (local caster or bosses)
+// ultimate cut-in: a fighter's portrait and the move's name sweep across the screen on a band in their element's colour (your team from the left, enemies from the right)
+let CUTT = 0;
+function ultCutin(f, a) {
+  const el = $('cutin'); if (!el || XR.on || REPLAY || tut || !locals.length) return;
+  if (!locals.some(L => L.f === f || L.f.pos.distanceTo(f.pos) < 60)) return;
+  const mine = f.team === myTeam(), E = f.E;
+  el.style.setProperty('--el', E.css); el.querySelector('b').textContent = a.n; el.querySelector('small').textContent = f.name || E.name;
+  const im = el.querySelector('img'); if (PORTRAIT[f.el]) { im.src = PORTRAIT[f.el]; im.style.display = ''; } else im.style.display = 'none';
+  el.className = mine ? '' : 'r'; void el.offsetWidth; el.classList.add('on'); clearTimeout(CUTT); CUTT = setTimeout(() => { el.className = mine ? '' : 'r'; }, 1300);
+}
 function specialCam(f, a) {
   if (REPLAY || tut || PRACTICE || CINE) return;
   if (!(a.ult || (a.ac && a.k !== 'tower'))) return;
