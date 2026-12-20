@@ -2832,7 +2832,7 @@ class F {
     const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
     if (!this.grounded) {
       if (this.airDash) return false;
-      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeDir = d;
+      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
       this.kb.addScaledVector(d, 20); this.vy = Math.max(this.vy, 3); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
       for (let k = 0; k < 16; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .12), rv(.4), COL.air, R(.4, .8), .35, 0, .6, 2);
       if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Air dash'); }
@@ -2845,7 +2845,7 @@ class F {
       if (tut) tutEvent('dodge');
       sfxDodge(this); return true;
     }
-    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d;
+    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
     this.kb.addScaledVector(d, 24); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
     if (tut) tutEvent('dodge');
@@ -2854,7 +2854,7 @@ class F {
   }
   hurt(dmg, dir, kb, src, a) {
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
-    if (this.dodgeT > 0) { if (this.auth && dmg >= 1) popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); return; }
+    if (this.dodgeT > 0) { if (this.auth && dmg >= 1) { if (GT.value - (this.dodgeAt || -9) < .17 && !this.pdUsed && src && src.team !== this.team) perfectDodge(this); else popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); } return; }
     if (dmg >= 1) hitSparks(this, src, a, dmg);
     if (dmg >= 1 && src && src.team !== this.team && !REPLAY) { const lc = locals.find(l => l.f === src); if (lc) comboHit(lc, this, a, dmg); }
     if (dmg >= 1 && !REPLAY && ((src && src.kind === 'local') || this.kind === 'local')) {
@@ -4905,6 +4905,15 @@ function statusTag(t, o) {
   }
   const key = L.map(x => x.join(':')).join('|'); if (key === t.stK) return; t.stK = key; t.st.textContent = '';
   for (const [c, n, pips] of L) { const e = document.createElement('s'); e.className = c; e.textContent = n; for (let i = 0; i < (pips || 0); i++) e.append(document.createElement('b')); t.st.append(e); }
+}
+// perfect dodge: dodging just as an attack arrives slows time for a moment, gives back the dodge's Flow plus some Aura, and leaves a flash of afterimage
+function perfectDodge(f) {
+  f.pdUsed = true; f.flow = Math.min(100, f.flow + DODGE_COST + 6); f.aura = Math.min(100, f.aura + 12);
+  popNum(f.pos.clone().add(new V3(0, 2.5, 0)), 'Perfect dodge!', '#9ef0ff', 1.3);
+  const me = locals.some(L => L.f === f); if (me) { hitstop(.32, .22); const L = locals.find(l => l.f === f); if (L) callout(L, 'Perfect dodge'); }
+  shock(f.pos.clone().setY(.1), 0x9ef0ff, 2, .35); for (let k = 0; k < 18; k++) glow.emit(f.pos.clone().add(new V3(R(-.4, .4), R(.3, 1.8), R(-.4, .4))), rv(3, .5), new THREE.Color(.8, 1.4, 1.8), R(.05, .1), R(.3, .5), 0);
+  if (GHOSTS_ON && f.body && f.body.model) spawnGhost(f);
+  if (typeof sfxParry === 'function') sfxParry(f.pos);
 }
 function hitMark(f, k) {
   const L = locals.find(l => l.f === f); if (!L || !L.el) return;
