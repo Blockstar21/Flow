@@ -1212,7 +1212,7 @@ const FLOORS = {
   air() { const S = 512, G = 128;
     const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; if (gx < 3 || gy < 3) return [222, 178, 86]; const alt = ((Math.floor(x / G) + Math.floor(y / G)) % 2) ? 1 : 0; const w = Math.abs(Math.sin((x + y * .6) * .02 + fbm2(x * .012, y * .012) * 6)); const vein = Math.pow(1 - w, 10) * 95, n = fbm2(x * .03, y * .03) * 8, b = alt ? [188, 196, 206] : [226, 222, 214]; return [b[0] - vein + n, b[1] - vein + n, b[2] - vein * .85 + n]; }, true, 5);
     const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; const h = gx < 3 || gy < 3 ? 0 : 200; return [h, h, h]; }, false, 5);
-    return { map, bump, bs: .12, rough: .22, env: .9, metal: .05 }; },
+    return { map, bump, bs: .12, rough: .26, env: .6, metal: .05 }; },
   // Water: thick lake ice, deep blue under a frosted surface with white cracks and trapped bubbles
   water() { const S = 256, v = vorCells(S, 18);
     const map = texFrom(S, (x, y) => { const i = y * S + x, e = v.edge[i], n = fbm2(x * .04, y * .04), fr = Math.max(0, fbm2(x * .09 + 3, y * .09)) * 70; let r = 52 + n * 20 + fr, g = 104 + n * 24 + fr, b = 150 + n * 20 + fr * .8; if (e < 1.2) { r += 120; g += 110; b += 90; } if (Math.random() < .004) { r += 80; g += 80; b += 70; } return [Math.min(255, r), Math.min(255, g), Math.min(255, b)]; }, true, 5);
@@ -1316,7 +1316,7 @@ const MAPS = {
     amb: { col: [1, .45, .12], rate: 45, y: [.2, 4], vy: [.4, 1.4], size: [.05, .12], life: [2, 4], grav: -.3 },
     feature: 'Lava vents erupt in turn. Watch for the glow', build: buildFireRealm },
   air: { name: 'Air Realm: Sky Sanctum', sky: { zen: [.12, .38, .85], hor: [.82, .9, 1], gnd: [.86, .9, .97], sunC: [1, 1, 1], cl: .52, cc0: [.75, .8, .9], cc1: [1, 1, 1], night: 0 },
-    sunDir: [-.3, .5, .8], sun: [0xfff4e0, 2.1], hemi: [0xcfe4ff, 0x8a98b0, .3], fog: [0xd6e4f4, 120, 850], exp: .78, ruin: 0xe8e2d6, runeC: 0xc8c0b0, rune: 0x7ae8ff,
+    sunDir: [-.3, .5, .8], sun: [0xfff4e0, 2.1], hemi: [0xcfe4ff, 0x8a98b0, .3], fog: [0xd6e4f4, 120, 850], exp: .68, ruin: 0xe8e2d6, runeC: 0xc8c0b0, rune: 0x7ae8ff,
     amb: { col: [1, 1, 1], rate: 25, y: [.5, 8], vy: [-.1, .2], size: [.08, .16], life: [2, 4], grav: 0, wind: 3 },
     feature: 'Updraft pads launch anyone into a glide. Hold Jump to float', build: buildAirRealm },
   water: { name: 'Water Realm: Frozen Lagoon', sky: { zen: [.01, .03, .1], hor: [.08, .2, .34], gnd: [.02, .05, .09], sunC: [.6, .75, 1], cl: .62, cc0: [.05, .08, .14], cc1: [.35, .45, .6], night: 1 },
@@ -1373,6 +1373,7 @@ function buildFireRealm(g) {
   });
 }
 
+const ISL_TREE = new THREE.ConeGeometry(1, 1, 7), ISL_LEAF = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x3f7a34).convertSRGBToLinear(), roughness: .9, flatShading: true }), ISL_SHRINE = new THREE.MeshStandardMaterial({ color: 0xf0ebe0, roughness: .5 }), ISL_ROOF = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xb8402a).convertSRGBToLinear(), roughness: .6, flatShading: true });
 function buildAirRealm(g) {
   realmPlaza(g, 0xc8c4bc, 0xd8b45a, { curb: 0xd8d0c0, glow: .4, floor: 'air' });
   const rim = new THREE.Mesh(new THREE.RingGeometry(ARENA + 1.2, ARENA + 5, 128, 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5f8a38, roughness: .95 })); rim.position.y = .01; rim.receiveShadow = true; g.add(rim);
@@ -1403,6 +1404,8 @@ function buildAirRealm(g) {
     const [x, z, d] = ring(i / 16 * Math.PI * 2 + R(-.15, .15), 85, 260), s = R(4, 12) * (1 + d / 260), ig = new THREE.Group();
     const top = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(s, s * .9, s * .25, 10), .12, .2), topM); ig.add(top);
     const bot = new THREE.Mesh(lumpy(new THREE.ConeGeometry(s * .9, s * 1.6, 10).rotateX(Math.PI).translate(0, -s * .9, 0), .14, .2), botM); ig.add(bot);
+    for (let k = 0, nt = 2 + (i % 3); k < nt; k++) { const ta = R(0, 6.3), tr = R(0, s * .6), th = R(.8, 1.4) * s * .32; const tree = new THREE.Mesh(ISL_TREE, ISL_LEAF); tree.scale.set(th * .45, th, th * .45); tree.position.set(Math.cos(ta) * tr, s * .12 + th * .5, Math.sin(ta) * tr); ig.add(tree); }
+    if (i % 4 === 0) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(s * .16, s * .2, s * .32, 8), ISL_SHRINE); sh.position.set(0, s * .28, 0); ig.add(sh); const rf = new THREE.Mesh(new THREE.ConeGeometry(s * .3, s * .22, 8), ISL_ROOF); rf.position.set(0, s * .55, 0); ig.add(rf); }
     ig.position.set(x, R(-12, 40), z); ig.userData.y0 = ig.position.y; ig.userData.ph = R(0, 6); isl.add(ig);
   }
   // marble columns with gold caps
@@ -1410,6 +1413,19 @@ function buildAirRealm(g) {
   for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = Math.cos(a) * (ARENA + 3.5), z = Math.sin(a) * (ARENA + 3.5);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.7, .8, 8, 16), mm); c.position.set(x, 4, z); c.castShadow = true; g.add(c);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(2, .5, 2), gm); cap.position.set(x, 8.25, z); cap.rotation.y = -a; g.add(cap); }
+  // prayer flags strung between the columns, fluttering in the wind
+  { const pos = [], col = [], fl = [], rn = [], idx = [], line = [], FC = [0x2f6fd8, 0xf4f4f0, 0xd8382a, 0x2fa85a, 0xf2c230].map(h => new THREE.Color(h).convertSRGBToLinear()), CR = ARENA + 3.5;
+    for (let i = 0; i < 12; i++) { const a0 = (i + .5) / 12 * Math.PI * 2, a1 = (i + 1.5) / 12 * Math.PI * 2, p0 = new V3(Math.cos(a0) * CR, 8.3, Math.sin(a0) * CR), p1 = new V3(Math.cos(a1) * CR, 8.3, Math.sin(a1) * CR), N = 10;
+      for (let k = 0; k <= 16; k++) { const t = k / 16, q = p0.clone().lerp(p1, t); q.y -= Math.sin(t * Math.PI) * 1.6; line.push(q); }
+      for (let k = 1; k < N; k++) { const t = k / N, q = p0.clone().lerp(p1, t); q.y -= Math.sin(t * Math.PI) * 1.6; const dir = p1.clone().sub(p0).normalize(), rad = new V3(q.x, 0, q.z).normalize(), w = .38, h = .55, c = FC[(i * N + k) % 5], base = pos.length / 3;
+        for (const [u, v] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { pos.push(q.x + dir.x * u * w / 2, q.y - v * h, q.z + dir.z * u * w / 2); col.push(c.r, c.g, c.b); fl.push(v); rn.push(rad.x, 0, rad.z); }
+        idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3); } }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fg.setAttribute('fl', new THREE.Float32BufferAttribute(fl, 1)); fg.setAttribute('rn', new THREE.Float32BufferAttribute(rn, 3)); fg.setIndex(idx); fg.computeVertexNormals();
+    const fm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide });
+    fm.onBeforeCompile = sh => { sh.uniforms.uT = GT; sh.vertexShader = 'uniform float uT;attribute float fl;attribute vec3 rn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += rn * fl * (sin(uT * 7. + position.x * .9 + position.z * .7) * .22 + .18);'); };
+    fm.customProgramCacheKey = () => 'flags';
+    const flags = new THREE.Mesh(fg, fm); flags.frustumCulled = false; g.add(flags);
+    const lg = new THREE.BufferGeometry().setFromPoints(line.flatMap((q, k) => k % 17 === 16 ? [] : [q, line[k + 1]])); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x6a5a48 }))); }
   g.userData.pads = UPDRAFTS.map(([x, z]) => { const r = new THREE.Mesh(new THREE.TorusGeometry(2, .18, 8, 32).rotateX(Math.PI / 2), gm); r.position.set(x, .12, z); g.add(r); return glowDisk(g, x, z, 1.9, 0x7ae8ff); });
 }
 
