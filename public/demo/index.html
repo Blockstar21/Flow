@@ -3166,7 +3166,8 @@ class F {
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
     gearTick(this, dt, speedNow);
-    if (this.launched > 0) { this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; } else this.root = Math.max(this.root, .05); }
+    if (this.launched > 0) { this.launchT = (this.launchT || 0) + dt; this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; } else { this.root = Math.max(this.root, .05); if (this.kind === 'bot' && this.auth && !this.techUsed && this.launchT > .45 && Math.random() < dt * 1.4) airTech(this); } } else this.launchT = 0;
+    if (this.grounded) this.techUsed = false;
     if (this.wetT > 0) this.wetT -= dt;
     if (this.haste > 0) { this.haste -= dt; if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, .2)).setY(.3), new V3(0, .6, 0), C(0x9dff7a), R(.1, .18), .4, 0, .7); }
     if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
@@ -5029,6 +5030,18 @@ function wallSplat(f, w) {
   shock(p.clone(), 0xffd8a0, 1.6, .3); if (w.hp) crackWall(w, 10); if (typeof sfxWall === 'function') sfxWall(f.pos);
   if (typeof shakeAt === 'function') shakeAt(f.pos, .45, 12); if (src && locals.some(L => L.f === src || L.f === f)) hitstop(.12, .3);
 }
+// air recovery: press Jump while launched or juggled to flip out of it, once per trip into the air
+function airTech(f) {
+  if (!f.alive || state !== 'play' || f.techUsed || (f.launchT || 0) < .3 || f.flow < 12 || f.burrow > 0) { if (f.kind === 'local' && f.flow < 12) f.lowFlow = .4; return false; }
+  f.techUsed = true; f.launched = 0; f.jug = 0; f.root = 0; f.launchT = 0; f.flow -= 12; f.flowT = .5;
+  const d = f.mv && f.mv.lengthSq() > .05 ? f.mv.clone().setY(0).normalize() : new V3(-Math.sin(f.yaw), 0, -Math.cos(f.yaw));
+  f.kb.multiplyScalar(.15).addScaledVector(d, 7); f.hv.multiplyScalar(.3); f.vy = Math.max(f.vy, 8); f.flipT = .5; f.airDash = false;
+  const p = f.pos.clone().setY(f.pos.y + 1); popNum(p.clone().setY(p.y + 1.6), 'Recovered!', '#bfe8ff', 1.05);
+  shock(p.clone(), 0xcfeaff, 1.3, .25); for (let k = 0; k < 14; k++) dust.emit(p.clone().add(rv(.3)), rv(3, 1), COL.air, R(.3, .6), .35, 0, .6, 2);
+  if (GHOSTS_ON && f.body && f.body.model) spawnGhost(f); sfxDodge(f);
+  if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) callout(L, 'Air recovery'); }
+  return true;
+}
 function perfectDodge(f) {
   f.pdUsed = true; f.flow = Math.min(100, f.flow + DODGE_COST + 6); f.aura = Math.min(100, f.aura + 12);
   popNum(f.pos.clone().add(new V3(0, 2.5, 0)), 'Perfect dodge!', '#9ef0ff', 1.3);
@@ -5833,7 +5846,7 @@ function pickLock(L, exclude) {
 }
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.launched > 0 && !f.grounded) { airTech(f); return; } const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
@@ -6720,7 +6733,8 @@ function helpHTML(el) {
   const lockR = [kind === 'pad' ? 'R3' : kind === 'touch' ? 'Lock on' : 'T / Tab / middle click', 'Lock on', 'Camera and aim stay on one enemy. Press again to release'];
   const es = escOf(el), escR = [jump[0] + ' in the air', es.n, `Costs ${es.c} Flow, every ${es.cd} seconds. ${es.d}`];
   const wallR = [jump[0] + ' at a wall', 'Wall jump', 'Jump again while touching a wall, pillar or the arena edge to kick off it (twice in the air)'];
-  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const techR = [jump[0] + ' when launched', 'Air recovery', 'Flip out of a launch or juggle and land on your feet. Costs 12 Flow, once per trip into the air'];
+  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, techR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
   return `<h3 style="color:${E.css}">${HERO[el]} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${HERO[el]} hits ${strongVs(el)} 50% harder and is weak to ${weakVs(el)}.</p>${layoutSVG(el, kind)}<div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
