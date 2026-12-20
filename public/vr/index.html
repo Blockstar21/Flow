@@ -2613,7 +2613,7 @@ class F {
     if (this.vanish > 0 && a.k !== 'vanish' && a.k !== 'sandstorm' && a.k !== 'escape' && a.k !== 'taunt') { this.vanish = 0; this.backstab = .8; }
     switch (a.k) {
       case 'proj': spawnProj(this, a, o, aim); break;
-      case 'spread': { const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
+      case 'spread': { if (a.ult && a.shape === 'fire' && !replay) ultFx(this, { vis: 'inferno', rad: 13 }); const ad = a.flat ? flat.clone() : aim; for (let j = 0; j < a.count; j++) spawnProj(this, a, o, ad.clone().applyAxisAngle(UP, (j / (a.count - 1) - .5) * a.arc * 2)); break; }
       case 'quake': quake(this, a); break;
       case 'tower': spawnTower(this, a); break;
       case 'chain': chainZap(this, a, o, aim); break;
@@ -2859,13 +2859,32 @@ class F {
 }
 
 // ---------- Projectiles and walls ----------
+// tornado skin: spiralling streaks of wind and dust, see-through between them, fading out at the foot and the top
+function tornMat(col, a0, dir) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: GT, c: { value: new THREE.Color(col) } },
+    vertexShader: 'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);vF=abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float t;uniform vec3 c;varying vec2 vU;varying float vF;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){float u=vU.x*6.2832,v=vU.y;
+        float sp=u*3.+v*${(9 * dir).toFixed(1)}-t*${(9 * Math.sign(dir)).toFixed(1)};
+        float n=vn(vec2(vU.x*18.,v*6.-t*2.));
+        float s1=smoothstep(.35,1.,.5+.5*sin(sp+n*2.5)),s2=smoothstep(.6,1.,.5+.5*sin(sp*2.3+1.7-n*3.));
+        float fade=smoothstep(0.,.12,v)*smoothstep(1.,.72,v);
+        float a=(s1*.75+s2*.5+n*.15)*fade*(.55+.45*(1.-vF))*${a0.toFixed(2)};
+        gl_FragColor=vec4(c*(.75+s2*.45+(1.-v)*.1),a);
+        #include <encodings_fragment>
+      }`
+  });
+}
 const projs = [], walls = [];
 const pGeo = {
   rock: (() => { const g = new THREE.DodecahedronGeometry(.75, 1); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const v = new V3().fromBufferAttribute(q, i); v.multiplyScalar(1 + noise(v.x * 12, v.y * 12 + v.z * 7) * .12); q.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; })(),
   fire: new THREE.SphereGeometry(.34, 12, 8),
   air: new THREE.TorusGeometry(.6, .07, 6, 18, Math.PI),
   ice: new THREE.ConeGeometry(.16, 1.1, 6).rotateX(Math.PI / 2),
-  tornado: new THREE.ConeGeometry(1.9, 4.8, 18, 1, true).rotateX(Math.PI).translate(0, 2.4, 0),
+  tornado: new THREE.LatheGeometry([...Array(14).keys()].map(i => { const y = i / 13 * 5; return new THREE.Vector2(.22 + Math.pow(y / 5, 1.7) * 1.85 + Math.sin(y * 2.3) * .08, y); }), 28),
   spikeline: new THREE.BoxGeometry(.05, .05, .05),
   spike: new THREE.ConeGeometry(.38, 1.7, 6).translate(0, .85, 0),
   gust: new THREE.TorusGeometry(1.6, .1, 6, 28, Math.PI * .8)
@@ -2883,7 +2902,7 @@ const pMat = {
   fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.7, .8), toneMapped: false }),
   air: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.45, 1.5), transparent: true, opacity: .8, side: THREE.DoubleSide, toneMapped: false }),
   ice: new THREE.MeshStandardMaterial({ color: 0xcff0ff, emissive: 0x4aa8e0, emissiveIntensity: 1.3, roughness: .05, metalness: .2, envMapIntensity: 1.5 }),
-  tornado: new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false }),
+  tornado: tornMat(0xf2ece2, .85, 1),
   gust: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.35, 1.4), transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
 };
 pMat.spikeline = pMat.rock;
@@ -2983,6 +3002,18 @@ function ultFx(o, a) {
       for (const q of sp) { const gk = Math.min(1, Math.max(0, (T - q.d) / .14)), e = gk < 1 ? gk * (2 - gk) * 1.15 : 1, sink = T > hold ? Math.min(1, (T - hold) / .4) : 0; q.m.scale.set(q.w, Math.max(.001, q.h * Math.min(e, 1.15 - (e > 1 ? 0 : 0)) * (1 - sink)), q.w);
         if (gk > 0 && !q.fx) { q.fx = 1; const p = q.m.getWorldPosition(new V3()); if (ice) { glow.emit(p.clone().setY(.4), rv(2, 3), COL.ice, R(.5, .9), .5); dust.emit(p.clone().setY(.3), rv(2, 2), COL.ice2, R(.4, .8), .6, 6); } else { debris(p.clone().setY(.2), 'rock', 2, 5); dust.emit(p.clone().setY(.3), rv(3, 3), COL.dirt, R(.8, 1.4), .8, 12); } } }
     } });
+  } else if (a.vis === 'inferno') { // inferno: a flame pillar erupts from the caster and a ring of fire rolls outward with the fireballs
+    const fm = energyMat(new THREE.Color(1.7, .55, .1), { c2: 0xff2a00, bands: 5, speed: 7, ns: 3, flow: 3, pow: .8, a: .95, core: .3 });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), fm); ring.geometry.translate(0, .5, 0); g.add(ring);
+    const pm = energyMat(new THREE.Color(1.9, .75, .15), { c2: 0xff3a00, bands: 10, speed: 10, ns: 2.5, flow: 4, pow: .9, a: .9, core: .35 });
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(.6, 1.3, 9, 24, 1, true), pm); pil.position.y = 4.5; g.add(pil);
+    decal(o.pos, 0x0c0604, a.rad * .55, 7, .7, false, 'scorch'); decal(o.pos, 0xff6a1a, a.rad * .5, 3, .55, true, 'embers');
+    ULTFX.push({ g, t: 0, life: 1.1, dispose() { ring.geometry.dispose(); fm.dispose(); pil.geometry.dispose(); pm.dispose(); }, up(u, k) {
+      const T = u.t, e = 1 - Math.pow(1 - Math.min(1, T / .75), 2), r = 1 + a.rad * e;
+      ring.scale.set(r, 2.2 * (1 - e * .6), r); fm.uniforms.op.value = Math.min(1, T / .08) * (1 - Math.max(0, (T - .55) / .55));
+      const pk = Math.min(1, T / .1), po = Math.max(0, (T - .3) / .5); pil.scale.set(1 + pk * .4 - po * .8, pk * (1 - po * .3), 1 + pk * .4 - po * .8); pm.uniforms.op.value = pk * (1 - Math.min(1, po));
+      for (let j = 0; j < 4; j++) { const ang = R(0, 6.283); glow.emit(new V3(o.pos.x + Math.cos(ang) * r, .3, o.pos.z + Math.sin(ang) * r), new V3(Math.cos(ang) * 3, R(2, 5), Math.sin(ang) * 3), Math.random() < .5 ? COL.fire : COL.fire2, R(.5, 1), .45); }
+    } });
   } else { scene.remove(g); }
 }
 const SPIREGEO = [0, 1, 2].map(v => { const g = new THREE.ConeGeometry(.5, 1, 5 + v, 3); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y < .49) { q.setX(i, q.getX(i) * R(.75, 1.25)); q.setZ(i, q.getZ(i) * R(.75, 1.25)); q.setY(i, y + R(-.06, .06)); } } g.translate(0, .45, 0); g.computeVertexNormals(); return g; });
@@ -3022,7 +3053,7 @@ const haloMat = {
   ice: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.4, .9, 1.4), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: .6 }),
   air: new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(.8, .85, .9), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true, opacity: .35 })
 };
-const tornInner = new THREE.MeshBasicMaterial({ color: 0xd8cbb4, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false });
+const tornInner = tornMat(0xb8a68a, .7, -1.4);
 function lash(o, a, flat) {
   const org = o.pos.clone().add(new V3(0, 1.2, 0)), side = new V3(flat.z, 0, -flat.x);
   for (let k = 0; k <= 24; k++) { const t = k / 24, ang = (t - .5) * 2 * a.arc, dir = flat.clone().applyAxisAngle(UP, -ang), q = org.clone().addScaledVector(dir, a.range * (.55 + .4 * Math.sin(t * Math.PI))); glow.emit(q, dir.clone().multiplyScalar(3).add(rv(.4)), COL.ice, R(.25, .45), R(.18, .3)); dust.emit(q, rv(1, 1), COL.ice2, R(.2, .4), .35, 8); }
