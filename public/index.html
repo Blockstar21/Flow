@@ -980,7 +980,7 @@ const FLOORS = {
     return { map, emi, bump, bs: .7, rough: .75, emiI: 1.6 }; },
   // Air: polished white marble with soft grey veins and gold seams between big slabs
   air() { const S = 512, G = 128;
-    const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; if (gx < 2 || gy < 2) return [214, 176, 92]; const w = Math.abs(Math.sin((x + y * .6) * .02 + fbm2(x * .012, y * .012) * 6)); const vein = Math.pow(1 - w, 14) * 70, n = fbm2(x * .03, y * .03) * 6; return [214 - vein + n, 211 - vein + n, 204 - vein * .9 + n]; }, true, 5);
+    const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; if (gx < 3 || gy < 3) return [222, 178, 86]; const alt = ((Math.floor(x / G) + Math.floor(y / G)) % 2) ? 1 : 0; const w = Math.abs(Math.sin((x + y * .6) * .02 + fbm2(x * .012, y * .012) * 6)); const vein = Math.pow(1 - w, 10) * 95, n = fbm2(x * .03, y * .03) * 8, b = alt ? [188, 196, 206] : [226, 222, 214]; return [b[0] - vein + n, b[1] - vein + n, b[2] - vein * .85 + n]; }, true, 5);
     const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; const h = gx < 3 || gy < 3 ? 0 : 200; return [h, h, h]; }, false, 5);
     return { map, bump, bs: .12, rough: .22, env: .9, metal: .05 }; },
   // Water: thick lake ice, deep blue under a frosted surface with white cracks and trapped bubbles
@@ -1225,6 +1225,7 @@ function setMap(k) {
   scene.fog.color.set(M.fog[0]); scene.fog.near = M.fog[1]; scene.fog.far = M.fog[2];
   renderer.toneMappingExposure = M.exp;
   ruinMat.color.set(M.ruin); runeMat.color.set(M.runeC); runeMat.emissive.set(M.rune);
+  { const t = ruinTexFor(k); if (t && ruinMat.map !== t) { ruinMat.map = t; } for (const w of walls) if (w.m && w.m.material && w.m.material.customProgramCacheKey && w.m.material.customProgramCacheKey() === 'triplanar' && t) w.m.material.map = t; }
   AMB.setRGB(...M.amb.col);
   regenEnv();
   for (const key of MAP_KEYS) MAPS[key].envDone = false; M.envDone = true;
@@ -1294,7 +1295,7 @@ Object.assign(FLOORS, {
     const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : 180; return [h, h, h]; }, false, 8);
     return { map, bump, bs: .2, rough: .62, metal: .55, env: .7 }; },
   // Plant: mossy old cobbles with grass between
-  plant() { return floorVor(256, 40, 10, (x, y, n, t) => { const moss = Math.max(0, fbm2(x * .06, y * .06) - .15) * 1.6; return [(118 + n * 16) * t * (1 - moss * .35), (116 + n * 16) * t * (1 - moss * .1), (104 + n * 12) * t * (1 - moss * .45)]; }, (x, y, n) => [40 + n * 10, 70 + n * 16, 30]); },
+  plant() { return floorVor(256, 40, 10, (x, y, n, t) => { const f = fbm2(x * .05 + 3, y * .05), m = Math.min(1, Math.max(0, (f - .25) / .35)) * .55, st = [(124 + n * 14) * t, (120 + n * 14) * t, (110 + n * 12) * t]; return [st[0] * (1 - m) + 74 * m, st[1] * (1 - m) + 96 * m, st[2] * (1 - m) + 50 * m]; }, (x, y, n) => [48 + n * 8, 58 + n * 12, 34]); },
   // Shadow: cracked black slate with faint violet glow in the cracks
   shadow() { const o = floorVor(256, 28, 7, (x, y, n, t) => [(38 + n * 10) * t, (34 + n * 8) * t, (46 + n * 10) * t], () => [120, 70, 220], 1.8, [140, 80, 255]); o.emiI = .9; o.rough = .55; return o; },
   // Light: white and gold crystal-marble tiles
@@ -1415,11 +1416,11 @@ Object.assign(MAPS, {
     build: genericRealm({ h: hillsH(18), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.22 + n * .08, .18 + n * .05, .15); c.lerp(new THREE.Color(.42, .24, .14), ss(.4, 1, n) * .5); }, inlay: 0xff8a30, curb: 0x4a4e56, floor: 'metal',
       deco: (g, hF) => { const st = pmat('stack', { color: 0x3a3634, roughness: .8 }); g.userData.stacks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + R(-.2, .2), d = R(90, 160), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(25, 50); cyl(g, R(2, 3.5), R(3, 4.5), h, st, x, hF(x, z) + h / 2, z, 12); g.userData.stacks.push(new V3(x, hF(x, z) + h, z)); }
         const gm2 = pmat('rust', { color: 0x8a5a3a, metalness: .8, roughness: .55 }); for (let i = 0; i < 6; i++) { const [x, z] = ring(R(0, 6.3), 70, 110); const gr = new THREE.Mesh(new THREE.TorusGeometry(R(5, 10), R(1, 2), 6, 20), gm2); gr.position.set(x, hF(x, z) + R(2, 6), z); gr.rotation.set(R(-.6, .6), R(0, 3), R(-.6, .6)); g.add(gr); } } }) },
-  plant: { name: 'Plant Realm: Overgrown Ruins', sky: { zen: [.18, .42, .55], hor: [.75, .9, .7], gnd: [.25, .35, .2], sunC: [1, .95, .8], cl: .55, cc0: [.6, .7, .6], cc1: [1, 1, .9], night: 0 },
-    sunDir: [-.4, .5, .7], sun: [0xfff0c0, 2.2], hemi: [0xc0e8b0, 0x2a4a20, .4], fog: [0x9ab89a, 60, 480], exp: .9, ruin: 0x7a8a6a, runeC: 0x4a5a3a, rune: 0x8aff6a,
+  plant: { name: 'Plant Realm: Overgrown Ruins', sky: { zen: [.14, .36, .62], hor: [.8, .88, .82], gnd: [.2, .26, .16], sunC: [1, .95, .8], cl: .55, cc0: [.6, .7, .6], cc1: [1, 1, .9], night: 0 },
+    sunDir: [-.4, .5, .7], sun: [0xfff0c8, 2.3], hemi: [0xcfe0ec, 0x34301e, .32], fog: [0x8aa3a0, 70, 520], exp: .9, ruin: 0x8a9478, runeC: 0x4a5a3a, rune: 0x8aff6a,
     amb: { col: [.9, 1, .6], rate: 40, y: [.3, 6], vy: [-.1, .2], size: [.05, .1], life: [3, 5], grav: 0 }, feature: 'Giant mushrooms and roots to hide behind',
-    build: genericRealm({ h: hillsH(14), c: (c, x, y, z, sl) => { const n = noise(x * 2.5, z * 2.5) * .5 + .5; c.setRGB(.18 + n * .1, .38 + n * .15, .12); c.lerp(new THREE.Color(.3, .24, .16), ss(.3, .6, sl)); }, inlay: 0x8aff6a, curb: 0x5a6a4a, floor: 'plant',
-      deco: (g, hF) => { const tr = pmat('trunk', { color: 0x4a3020, roughness: .95 }), lf = pmat('canopy', { color: 0x2f7a2a, roughness: .9, flatShading: true }); for (let i = 0; i < 26; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 14, 140), h = R(12, 26), y0 = hF(x, z); cyl(g, R(1, 1.8), R(1.6, 2.6), h, tr, x, y0 + h / 2, z, 8); const c = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(5, 9), 1), .2, .3), lf); c.position.set(x, y0 + h + 2, z); c.castShadow = true; g.add(c); }
+    build: genericRealm({ h: hillsH(14), c: (c, x, y, z, sl) => { const n = noise(x * 2.5, z * 2.5) * .5 + .5; c.setRGB(.06 + n * .04, .1 + n * .06, .04); c.lerp(new THREE.Color(.11, .085, .05), ss(.3, .6, sl)); c.lerp(new THREE.Color(.03, .06, .035), ss(30, 70, y) * .6); }, inlay: 0x8aff6a, curb: 0x5a6a4a, floor: 'plant',
+      deco: (g, hF) => { const tr = pmat('trunk', { color: 0x4a3020, roughness: .95 }), lfs = [0x1f5a22, 0x2a6a26, 0x356f2a, 0x24502a].map((c, i) => pmat('canopy' + i, { color: new THREE.Color(c).convertSRGBToLinear().lerp(new THREE.Color(c), .3), roughness: .9, flatShading: true })); for (let i = 0; i < 30; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 14, 140), h = R(12, 26), y0 = hF(x, z), lf = lfs[i % 4]; cyl(g, R(1, 1.8), R(1.6, 2.6), h, tr, x, y0 + h / 2, z, 8); const big = R(5, 8); for (let k = 0; k < 4; k++) { const rr = k ? big * R(.5, .7) : big, c = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(rr, 1), .22, .3), k % 2 ? lfs[(i + 1) % 4] : lf); const a = k * 2.1 + i; c.position.set(x + (k ? Math.cos(a) * big * .7 : 0), y0 + h + (k ? R(-1, 2.5) : 2), z + (k ? Math.sin(a) * big * .7 : 0)); c.scale.y = R(.7, .9); c.castShadow = true; g.add(c); } for (let k = 0; k < 3; k++) { const a = k * 2.1 + i * .7, rt = cyl(g, .35, .7, 4, tr, x + Math.cos(a) * 1.4, y0 + .6, z + Math.sin(a) * 1.4, 6); rt.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1); } }
         const vm = pmat('vine2', { color: 0x3a8a2a, roughness: .9 }); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28, r = ARENA + 3, v = new THREE.Mesh(new THREE.TorusGeometry(R(1.5, 3), .2, 5, 10, Math.PI), vm); v.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); v.rotation.y = -a + Math.PI / 2; v.castShadow = true; g.add(v); } } }) },
   shadow: { name: 'Shadow Realm: Dark Graveyard', sky: { zen: [.02, .01, .05], hor: [.16, .08, .22], gnd: [.03, .02, .05], sunC: [.7, .6, 1], cl: .5, cc0: [.05, .03, .08], cc1: [.3, .2, .4], night: 1 },
     sunDir: [.3, .5, .8], sun: [0xb8a8ff, 1.2], hemi: [0x5a4a8a, 0x100818, .5], fog: [0x140c20, 40, 360], exp: 1.05, ruin: 0x4a4658, runeC: 0x2a2638, rune: 0x9a6aff,
@@ -2713,6 +2714,12 @@ function triplanar(mat, tex, sc) {
   return mat;
 }
 const STONE_T = (() => { try { const t = stoneTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; } catch (e) { return null; } })();
+const RUINTEX = {};
+function ruinTexFor(k) {
+  const kind = k === 'metal' ? 'metal' : (k === 'air' || k === 'light' || k === 'zeus' || k === 'olympus') ? 'air' : 'stone';
+  if (!RUINTEX[kind]) { try { RUINTEX[kind] = kind === 'stone' ? STONE_T : FLOORS[kind]().map; RUINTEX[kind].wrapS = RUINTEX[kind].wrapT = THREE.RepeatWrapping; } catch (e) { RUINTEX[kind] = STONE_T; } }
+  return RUINTEX[kind];
+}
 const stoneUp = m => { if (STONE_T) { triplanar(m, STONE_T, .32); m.bumpMap = null; m.envMapIntensity = 1.4; } return m; };
 stoneUp(ruinMat); stoneUp(wallMat.stone);
 const runeMat = new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: .7, emissive: 0xffb050, emissiveIntensity: .0, flatShading: true });
@@ -2728,7 +2735,7 @@ function spawnArena() {
   if (tut) return;
   for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
   spawnProps();
-  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
+  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
 function arenaWallTick(w, dt) {
   if (!w.shift && w.shift !== 0) return;
