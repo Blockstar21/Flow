@@ -4314,6 +4314,24 @@ function recordFrame() {
   while (REC.casts.length && REC.casts[0].t < roundClock - 7) REC.casts.shift();
 }
 function recCast(f, i, o, aim, mods) { if (REPLAY || state !== 'play' || tut) return; REC.casts.push({ t: roundClock, fi: fighters.indexOf(f), i, o: o.clone(), aim: aim.clone(), mods }); }
+// match winner showcase: once the knockout replay is done, the camera circles the winner up close while confetti in their element's colours rains down
+let WINSHOW = null, OVERAT = null;
+function winShowTick(dt) {
+  if (state !== 'over' || tut || PRACTICE || STG || XR.on) { OVERAT = null; if (WINSHOW) { if (CINE && CINE.win) CINE = null; WINSHOW = null; } return; }
+  if (OVERAT == null) OVERAT = performance.now();
+  if (!WINSHOW) {
+    if (performance.now() - OVERAT < 2400 || REPLAY || CINE) return;
+    const al = fighters.filter(f => f.team === lastWin && f.alive), mine = al.find(f => f.kind === 'local'), w = mine || al.sort((a, b) => b.hp - a.hp)[0]; if (!w) return;
+    WINSHOW = { f: w, t: 0, cols: [new THREE.Color(w.E.col).multiplyScalar(1.5), new THREE.Color(1.6, 1.3, .5), new THREE.Color(1.4, 1.4, 1.4), new THREE.Color(w.E.col).offsetHSL(.08, 0, .1).multiplyScalar(1.3)] };
+    for (const L of locals) { L.cineA = w.body.g.rotation.y + Math.PI + .45; L.cineP = null; }
+    CINE = { p: w.pos.clone(), start: performance.now(), dur: 1e7, follow: w, slow: 1, win: 1 };
+    shock(w.pos.clone().setY(.08), w.E.col, 3, .6); shock(w.pos.clone().setY(.08), 0xffe08a, 2, .45);
+    for (let k = 0; k < 40; k++) glow.emit(w.pos.clone().add(new V3(R(-.4, .4), R(0, .4), R(-.4, .4))), new V3(R(-3, 3), R(5, 10), R(-3, 3)), WINSHOW.cols[k % 4], R(.06, .12), R(1, 1.6), 6);
+  }
+  const W = WINSHOW; W.t += dt; if (!(CINE && CINE.win)) return; const p = W.f.pos;
+  const n = FXK < .6 ? 2 : 5; for (let k = 0; k < n; k++) glow.emit(new V3(p.x + R(-2.6, 2.6), p.y + R(3.5, 5), p.z + R(-2.6, 2.6)), new V3(R(-.4, .4), R(-1.4, -.7), R(-.4, .4)), W.cols[Math.floor(Math.random() * 4)], R(.08, .14), R(2.4, 3.2), .5, .95);
+  if (Math.random() < dt * 1.2) for (let k = 0; k < 14; k++) glow.emit(new V3(p.x + R(-2, 2), p.y + R(2.5, 4), p.z + R(-2, 2)), rv(3, 1), W.cols[k % 4], R(.05, .09), R(.5, .9), 3);
+}
 function onRoundEnd(w) {
   if (tut || CINE || REPLAY) return;
   for (const f of fighters) { if (f._wasAlive !== false && !f.alive && f.deadAt == null) { f.deadAt = roundClock; f.deadPos = f.pos.clone(); } f._wasAlive = f.alive; }
@@ -5376,6 +5394,7 @@ function checkRound() {
     state = over ? 'over' : 'between'; timer = tut ? (over ? 4.5 : 3.2) : over ? (STG && w === myTeam() && STG.st < STG.n - 1 ? 6.5 : 8.5) : 7.4;
     banner(roundText(w, over), `${score[0]} – ${score[1]}`);
     if (over) { recordMatch(w); storyEnd(w === myTeam()); }
+    if (over && !tut && !STG && !PRACTICE) timer += 3;
     if (NET.on && G) { G.ph = state; G.sc = score.slice(); G.w = w; }
     onRoundEnd(w);
     return;
@@ -6146,6 +6165,7 @@ function frame(now) {
       if (!REPLAY) for (const f of fighters) if (f.kind === 'bot') brain(f, dt);
       for (const f of fighters) f.step(dt);
       if (REPLAY) replayTick(dt); else recordFrame();
+      winShowTick(dt);
       if (state === 'play') roundClock += dt;
       mapTick(dt);
       updateProjs(dt); ribbonsTick(dt, locals[0] && locals[0].cam.position); updateSpikes(dt); ultFxTick(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt); ghostTick(dt);
