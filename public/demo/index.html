@@ -81,6 +81,8 @@ canvas{display:block;position:fixed;inset:0}
 #feed{position:fixed;top:max(60px,calc(env(safe-area-inset-top) + 50px));right:12px;display:grid;gap:4px;justify-items:end;font-size:13px}
 #feed div{background:#1d140cb0;padding:4px 10px;border-radius:6px;animation:fade 4s forwards}
 @keyframes fade{80%{opacity:1}to{opacity:0}}
+#ready{position:fixed;left:50%;top:32%;transform:translateX(-50%);z-index:30;text-align:center;background:#0b0e18cc;border:1px solid #ffffff22;border-radius:16px;padding:14px 20px;min-width:260px}
+#ready .go{font-size:22px;padding:12px 34px;margin-top:8px}#ready .who{font-size:14px;line-height:1.6;margin-top:8px;opacity:.9}#ready .who b{color:#7dff9a}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(36px,8vw,72px);text-shadow:0 4px 20px #000a;line-height:1.05;pointer-events:none}
 #banner small{display:block;font-size:18px;font-weight:500;margin-top:8px}
 #quit{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
@@ -210,6 +212,7 @@ body.touchplay #lockbtn{display:block}
   <div id="help" class="hide"><div class="box" id="helpbox"></div></div>
   <div id="feed"></div>
   <div id="banner"></div>
+  <div id="ready" class="hide"><div class="who"></div><button class="go" id="readyBtn">Ready</button></div>
   <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"></div></div>
 </div>
 <div id="menu">
@@ -3601,6 +3604,7 @@ function renderStory() {
   $('storynote').textContent = done >= STORY.length ? 'You conquered every realm. Replay any chapter.' : STORY[storySel].t;
 }
 function startStory(ch) {
+  READYQ = true;
   const C = STORY[ch]; STORYCH = ch; diff = +$('diff').value; score = [0, 0];
   setMap(C.m);
   const nm = botNamer(), rnd = () => ELK[Math.floor(Math.random() * ELK.length)], ally = rnd();
@@ -3717,7 +3721,49 @@ function startTutorial() {
   $('tut').classList.remove('hide'); $('top').classList.add('hide'); $('help').classList.add('hide');
   tutRender();
 }
+// ---------- Ready check: the first countdown of a match waits until every human player presses Ready ----------
+let READYQ = false;
+function enterReady() {
+  state = 'ready'; banner('');
+  for (const L of locals) { L.ready = false; L.rdPrev = null; }
+  $('ready').classList.remove('hide'); readyShow();
+  if (XR.on) banner('Ready?', 'Press A');
+}
+function leaveReady() { $('ready').classList.add('hide'); if (state === 'ready') { state = 'count'; timer = 3; tickN = -1; } }
+function setReady(L) { if (!L || L.ready || state !== 'ready') return; L.ready = true; unlockAudio(); sfxRank(0); readyShow(); }
+function readyHumans() {
+  // [name, ready] for everyone who has to press Ready
+  const GG = NET.host ? G : GF;
+  if (NET.on && GG && Array.isArray(GG.ro)) { const ps = netPeers(); return GG.ro.filter(e => e && !e.b).map(e => { const p = ps.find(q => q.peer === e.id); const me = p && p.isMe; return [String(e.n || 'Player'), me ? locals.every(L => L.ready) : !!(p && p.presence.rd && p.presence.rd === GG.mid)]; }); }
+  return locals.map((L, i) => [locals.length > 1 ? 'Player ' + (i + 1) : 'You', !!L.ready]);
+}
+function readyShow() {
+  const hs = readyHumans(), me = locals.every(L => L.ready), pad = getPads().length > 0;
+  const who = $('ready').querySelector('.who'); who.textContent = '';
+  const head = document.createElement('div'); head.style.cssText = 'font-weight:800;font-size:20px'; head.textContent = me ? (hs.length > 1 ? 'Waiting for the others…' : 'Get ready…') : (hs.length > 1 ? 'Press Ready when you are set' : 'Press Start when you are ready'); who.append(head);
+  if (hs.length > 1) for (const [n, r] of hs) { const d = document.createElement('div'); d.append(n + ' '); const m = document.createElement(r ? 'b' : 'span'); m.textContent = r ? '✓ Ready' : '… waiting'; d.append(m); who.append(d); }
+  const hint = document.createElement('div'); hint.style.opacity = .7; hint.textContent = pad ? 'Enter / Space, or A / Start on a controller' : touchy ? 'Tap Ready' : 'Click or press Enter / Space'; who.append(hint);
+  const b = $('readyBtn'); b.style.display = me ? 'none' : ''; b.textContent = hs.length > 1 ? 'Ready' : 'Start';
+}
+function readyTick() {
+  const pads = getPads();
+  for (const L of locals) {
+    if (L.ready) continue;
+    const pi = L.src === 'kbm' ? (locals.length === 1 ? 0 : -1) : L.src.pad, p = pi >= 0 ? pads[pi] : null; if (!p) continue;
+    const now = [0, 7, 9].map(i => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5)), prev = L.rdPrev || now; L.rdPrev = now;
+    if (now.some((v, i) => v && !prev[i])) setReady(L);
+  }
+  READYT = (READYT || 0) + 1; if (READYT % 15 === 0) readyShow();
+  const all = readyHumans().every(h => h[1]);
+  if (!all) return;
+  if (!NET.on) leaveReady();
+  else if (NET.host && G) { G.ph = 'count'; leaveReady(); }
+}
+let READYT = 0;
+$('ready').addEventListener('pointerdown', e => { e.preventDefault(); setReady(kbmLocal() || locals[0]); });
+addEventListener('keydown', e => { if (state === 'ready' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) { e.preventDefault(); setReady(kbmLocal() || locals[0]); } });
 function startOffline() {
+  READYQ = true;
   diff = +$('diff').value; score = [0, 0];
   setMap(pickMap($('map').value));
   buildFromRoster(offlineRoster());
@@ -3742,6 +3788,7 @@ function startRound() {
   for (const f of fighters) f.reset(spawnFor(f), f.team ? Math.PI : 0);
   for (const L of locals) { L.yaw = L.f.team ? Math.PI : 0; L.pitch = .22; L.camPos.copy(L.f.pos).add(new V3(0, 4, L.f.team ? 8 : -8)); }
   state = 'count'; timer = 3; warmShaders();
+  if (READYQ || (NET.on && NET.host && G && G.ph === 'ready')) { READYQ = false; enterReady(); }
   updatePips();
 }
 function updatePips() { [0, 1].forEach(t => [...$('pip' + t).children].forEach((s, i) => s.classList.toggle('on', i < score[t]))); }
@@ -3783,7 +3830,7 @@ function toMenu() {
   document.body.classList.remove('touchplay');
   stopReplay(); recReset(); slowT = 0; STORYCH = null; PRACTICE = null; $('pmeter').classList.add('hide');
   tut = null; $('tut').classList.add('hide'); $('top').classList.remove('hide');
-  state = 'menu'; banner('');
+  state = 'menu'; banner(''); $('ready').classList.add('hide');
   fighters.forEach(f => f.destroy()); fighters.length = 0; locals = []; $('views').innerHTML = '';
   clearArena(); previewMap($('map').value); resetAtmos();
   $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('help').classList.add('hide');
@@ -3889,6 +3936,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHel
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 function lockMouse() { if (touchy) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 canvas.addEventListener('mousedown', e => {
+  if (state === 'ready') { setReady(kbmLocal() || locals[0]); return; }
   if (touchy || state === 'menu') return;
   unlockAudio();
   if (!locked) lockMouse();
@@ -4194,7 +4242,7 @@ function hostStart() {
   const nm = botNamer(); let k = 0;
   for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * ELK.length)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
   diff = +$('diff').value;
-  G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
+  G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'ready', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
 function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0), Math.round(f.mash || 0)]; }
 const _nv = new V3(), _np = new V3();
@@ -4268,19 +4316,22 @@ function netTick(dt) {
     const me = fighters.find(f => f.kind === 'local');
     // casts are resent for 1.5s (covers lost or late updates), then dropped from the payload
     { const tn = performance.now(); while (NET.castAt.length && tn - NET.castAt[0] > 1500) { NET.castAt.shift(); NET.casts.shift(); } }
-    const pr = { m: NET.mid || null, c: NET.casts.slice(), s: me && state !== 'menu' ? fState(me) : null };
+    const pr = { m: NET.mid || null, rd: state === 'ready' && locals.length && locals.every(L => L.ready) ? NET.mid : null, c: NET.casts.slice(), s: me && state !== 'menu' ? fState(me) : null };
     if (NET.host && G) { pr.g = G; pr.b = fighters.filter(f => f.kind === 'bot').map(f => [f.id, ...fState(f)]); } else { pr.g = null; pr.b = null; }
     NET.r.presence(pr).catch(() => {});
   }
 }
+let GF = null;
 function followG(g) {
+  GF = g;
   if (g.ph === 'lobby') { if (state !== 'menu') toMenu(); return; }
   if (!Array.isArray(g.ro)) return;
   if (g.mid !== NET.mid) {
     if (!g.ro.some(e => e && e.id === NET.me)) { if (state === 'menu') $('lobnote').textContent = 'A match is in progress. You will be in the next one.'; return; }
     NET.mid = g.mid; NET.rid = -1; NET.last = {}; setMap(typeof g.map === 'string' && MAPS[g.map] ? g.map : 'temple'); buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0, sk: typeof e.sk === 'string' ? e.sk.slice(0, 12) : 'team' })));
   }
-  if (g.rid !== NET.rid) { WXNET = typeof g.wx === 'string' ? g.wx : null; NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
+  if (state === 'ready' && g.ph !== 'ready' && g.rid === NET.rid) leaveReady();
+  if (g.rid !== NET.rid) { READYQ = g.ph === 'ready'; WXNET = typeof g.wx === 'string' ? g.wx : null; NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
   if ((g.ph === 'between' || g.ph === 'over') && (state === 'play' || state === 'count')) {
     score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : score; updatePips(); state = 'between'; lastWin = g.w === 0 || g.w === 1 ? g.w : -1;
     banner(roundText(g.w, g.ph === 'over'), `${score[0]} – ${score[1]}`);
@@ -4464,6 +4515,7 @@ function frame(now) {
     updateFx(dt, menuCam.position); precipTick(dt, menuCam.position);
     reflRender(menuCam); drawViews([{ cam: menuCam, x: 0, w: innerWidth }]);
   } else {
+    if (state === 'ready') readyTick();
     if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') toMenu(); else startRound(); } }
     if (state !== 'menu') {
@@ -4677,7 +4729,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { XR, xrInit: () => xrInit(), xrLoop: on => renderer.setAnimationLoop(on ? frame : null), get rtt() { return NET.rtt; }, get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { get rdbg() { return JSON.stringify([locals.map(L => L.ready), readyHumans(), netPeers().map(p => [p.peer, p.isMe, p.presence.rd])]); }, XR, xrInit: () => xrInit(), xrLoop: on => renderer.setAnimationLoop(on ? frame : null), get rtt() { return NET.rtt; }, get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
