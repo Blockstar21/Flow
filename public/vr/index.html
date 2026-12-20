@@ -1539,8 +1539,13 @@ function floorVor(S, n, rep, plate, gap, gapW = 2.2, emi = null) {
 }
 Object.assign(FLOORS, {
   // Metal: riveted steel deck plates with rust
-  metal() { const S = 256, G = 64; const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, n = fbm2(x * .05, y * .05), rust = Math.max(0, fbm2(x * .03 + 7, y * .03)) * .6; if (gx < 2 || gy < 2) return [30, 32, 36]; const rv2 = ((gx - 6) ** 2 + (gy - 6) ** 2 < 5 || (gx - G + 6) ** 2 + (gy - 6) ** 2 < 5 || (gx - 6) ** 2 + (gy - G + 6) ** 2 < 5 || (gx - G + 6) ** 2 + (gy - G + 6) ** 2 < 5) ? 40 : 0; const b = 120 + n * 18 + rv2; return [b + rust * 70, b - rust * 10, b - rust * 40 + 8]; }, true, 8);
-    const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : 180; return [h, h, h]; }, false, 8);
+  // Metal: steel tread plates with raised diamond grip, rivets, rust creeping in from the seams and a few oil stains
+  metal() { const S = 256, G = 64;
+    const tread = (gx, gy) => { const cx = Math.floor(gx / 8), cy = Math.floor(gy / 8), lx = gx % 8 - 3.5, ly = gy % 8 - 3.5, o = (cx + cy) % 2, d = o ? Math.abs(lx + ly) * .28 + Math.abs(lx - ly) : Math.abs(lx - ly) * .28 + Math.abs(lx + ly); return d < 2.4 ? 1 : 0; };
+    const rivet = (gx, gy) => (gx - 6) ** 2 + (gy - 6) ** 2 < 6 || (gx - G + 6) ** 2 + (gy - 6) ** 2 < 6 || (gx - 6) ** 2 + (gy - G + 6) ** 2 < 6 || (gx - G + 6) ** 2 + (gy - G + 6) ** 2 < 6;
+    const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, pl = (Math.floor(x / G) * 3 + Math.floor(y / G) * 5) % 4, n = fbm2(x * .05, y * .05), edge = Math.min(gx, gy, G - gx, G - gy), rust = Math.max(0, fbm2(x * .03 + 7, y * .03) * .7 + (edge < 8 ? (8 - edge) / 8 * .45 : 0) - .15), oil = Math.max(0, fbm2(x * .02 + 31, y * .02 + 5) - .32) * 2.2;
+      if (gx < 2 || gy < 2) return [22, 24, 28]; const b = 104 + pl * 9 + n * 16 + (rivet(gx, gy) ? 46 : 0) + (tread(gx, gy) ? 11 : 0); const k = 1 - Math.min(.6, oil); return [(b + rust * 80) * k, (b + 2 - rust * 8) * k, (b + 8 - rust * 45) * k]; }, true, 8);
+    const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : rivet(gx, gy) ? 255 : tread(gx, gy) ? 188 : 150; return [h, h, h]; }, false, 8);
     return { map, bump, bs: .2, rough: .62, metal: .55, env: .7 }; },
   // Plant: mossy old cobbles with grass between
   plant() { return floorVor(256, 40, 10, (x, y, n, t) => { const f = fbm2(x * .05 + 3, y * .05), m = Math.min(1, Math.max(0, (f - .25) / .35)) * .55, st = [(124 + n * 14) * t, (120 + n * 14) * t, (110 + n * 12) * t]; return [st[0] * (1 - m) + 74 * m, st[1] * (1 - m) + 96 * m, st[2] * (1 - m) + 50 * m]; }, (x, y, n) => [48 + n * 8, 58 + n * 12, 34]); },
@@ -1563,6 +1568,7 @@ function propWall(x, z, yaw, w, h, d, vis, hp = 70) {
 }
 const PM = {};
 const pmat = (k, o) => PM[k] || (PM[k] = new THREE.MeshStandardMaterial(o));
+function gearGeo(r) { const parts = [new THREE.TorusGeometry(r, r * .17, 8, 32)], n = Math.round(r * 2.4) * 2; for (let i = 0; i < n; i++) { const a = i / n * 6.283, t = new THREE.BoxGeometry(r * .2, r * .26, r * .3); t.rotateZ(a); t.translate(Math.cos(a) * r * 1.17, Math.sin(a) * r * 1.17, 0); parts.push(t); } for (let k = 0; k < 4; k++) { const sp = new THREE.BoxGeometry(r * 2, r * .1, r * .14); sp.rotateZ(k * Math.PI / 4); parts.push(sp); } parts.push(new THREE.CylinderGeometry(r * .22, r * .22, r * .32, 16).rotateX(Math.PI / 2)); return mergeGeos(parts); }
 function box(g, w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
 function cyl(g, r0, r1, h, mat, x, y, z, seg = 10) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
 // Each prop: a visual group plus a box you can hide behind. Props crack and break when hit enough.
@@ -1665,7 +1671,15 @@ Object.assign(MAPS, {
     amb: { col: [1, .6, .25], rate: 35, y: [.2, 5], vy: [.4, 1.2], size: [.04, .09], life: [1.5, 3], grav: -.2 }, feature: 'Scrap piles and giant gears to hide behind',
     build: genericRealm({ h: hillsH(18), c: (c, x, y, z, sl) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.22 + n * .08, .18 + n * .05, .15); c.lerp(new THREE.Color(.42, .24, .14), ss(.4, 1, n) * .5); }, inlay: 0xff8a30, curb: 0x4a4e56, floor: 'metal',
       deco: (g, hF) => { const st = pmat('stack', { color: 0x3a3634, roughness: .8 }); g.userData.stacks = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + R(-.2, .2), d = R(90, 160), x = Math.cos(a) * d, z = Math.sin(a) * d, h = R(25, 50); cyl(g, R(2, 3.5), R(3, 4.5), h, st, x, hF(x, z) + h / 2, z, 12); g.userData.stacks.push(new V3(x, hF(x, z) + h, z)); }
-        const gm2 = pmat('rust', { color: 0x8a5a3a, metalness: .8, roughness: .55 }); for (let i = 0; i < 6; i++) { const [x, z] = ring(R(0, 6.3), 70, 110); const gr = new THREE.Mesh(new THREE.TorusGeometry(R(5, 10), R(1, 2), 6, 20), gm2); gr.position.set(x, hF(x, z) + R(2, 6), z); gr.rotation.set(R(-.6, .6), R(0, 3), R(-.6, .6)); g.add(gr); } } }) },
+        const gm2 = pmat('rust', { color: 0x8a5a3a, metalness: .8, roughness: .55 }); for (let i = 0; i < 6; i++) { const [x, z] = ring(R(0, 6.3), 70, 110), gr = new THREE.Mesh(gearGeo(R(5, 10)), gm2); gr.position.set(x, hF(x, z) + R(2, 6), z); gr.rotation.set(R(-.6, .6), R(0, 3), R(-.6, .6)); g.add(gr); }
+        // steel girder towers with furnace light in their windows, and a glowing slag channel at the foot of each
+        const gir = pmat('girder', { color: 0x4a4440, metalness: .7, roughness: .6 }), fur = pmat('furnace', { color: 0x1a0800, emissive: 0xff6a18, emissiveIntensity: 2.2 });
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + .4 + R(-.2, .2), d = R(85, 135), x = Math.cos(a) * d, z = Math.sin(a) * d, y0 = hF(x, z), h = R(26, 44), w = R(6, 9);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, .9, h, .9, gir, x + sx * w / 2, y0 + h / 2, z + sz * w / 2);
+          for (let k = 1; k < 6; k++) { const yy = y0 + h * k / 6; for (const [dx, dz, ry] of [[0, -w / 2, 0], [0, w / 2, 0], [-w / 2, 0, Math.PI / 2], [w / 2, 0, Math.PI / 2]]) { box(g, w, .5, .5, gir, x + dx, yy, z + dz, ry); box(g, Math.hypot(w, h / 6), .35, .35, gir, x + dx, yy - h / 12, z + dz, ry, 0, Math.atan2(h / 6, w) * (k % 2 ? 1 : -1)); } }
+          box(g, w * .8, h * .22, w * .8, gir, x, y0 + h * .62, z); for (let k = 0; k < 3; k++) box(g, w * .82, 1, w * .2, fur, x, y0 + h * .56 + k * 1.6, z, k * .9);
+          box(g, w * 1.4, .3, 2.2, fur, x, y0 + .2, z + w); }
+      } }) },
   plant: { name: 'Plant Realm: Overgrown Ruins', sky: { zen: [.14, .36, .62], hor: [.8, .88, .82], gnd: [.2, .26, .16], sunC: [1, .95, .8], cl: .55, cc0: [.6, .7, .6], cc1: [1, 1, .9], night: 0 },
     sunDir: [-.4, .5, .7], sun: [0xfff0c8, 2.3], hemi: [0xcfe0ec, 0x34301e, .32], fog: [0x8aa3a0, 70, 520], exp: .9, ruin: 0x8a9478, runeC: 0x4a5a3a, rune: 0x8aff6a,
     amb: { col: [.9, 1, .6], rate: 40, y: [.3, 6], vy: [-.1, .2], size: [.05, .1], life: [3, 5], grav: 0 }, feature: 'Giant mushrooms and roots to hide behind',
