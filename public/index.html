@@ -269,7 +269,7 @@ body.touchplay #lockbtn{display:block}
       <p class="note" id="mapnote"></p>
       <p class="note" id="padnote"></p>
     </div>
-    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack · hold right click or V to block (time it to parry) · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · keep running to sprint (uses a little Flow) · dodge while sprinting to slide under shots · dodge in the air to air dash · block in the air to ground pound · jump at a low wall to climb onto it · G to taunt · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack · hold L3 to block · R3 lock on · D-pad up taunt · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack (hold to charge) · hold right click or V to block (time it to parry and counter) · attack while blocking to grab and throw · pull back while attacking to launch, then juggle in the air · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · keep running to sprint (uses a little Flow) · dodge while sprinting to slide under shots · dodge in the air to air dash · block in the air to ground pound · jump at a low wall to climb onto it · G to taunt · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack (hold to charge) · hold L3 to block (perfect block counters) · RT while blocking to grab · R3 lock on · D-pad up taunt · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
     <div id="lb" class="hide"><div class="lbbox"><h3>Online leaderboard</h3><p class="note">Wins from online matches with friends.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
   </div>
@@ -526,7 +526,7 @@ ESC.zeus = { n: 'Sky flash', d: 'Flash through the air in a bolt of lightning, t
 ESC.poseidon = { n: 'Geyser dive', d: 'Dive into the sea floor, race underwater, then erupt in a geyser that launches you and splashes enemies', k: 'escape', c: 10, cd: 6, mode: 'water', dmg: 8, rad: 3.5, geyser: 1 };
 const escOf = el => ESC[el] || ESC[ELS[el].type === 'lightning' ? 'air' : ELS[el].type] || ESC.air;
 const POUND = { n: 'Ground pound', d: 'Slam down from the air and knock nearby enemies away', k: 'pound', c: 10, cd: 1.2, dmg: 7, rad: 3.8, kb: 12 };
-function abil(el, i) { return i < 5 ? ELS[el].ab[i] : i < 7 ? COMBO[el][i - 5] : i < 9 ? heavyOf(el, i === 8) : i === 10 ? POUND : i === 11 ? TAUNT : escOf(el); }
+function abil(el, i) { return i < 5 ? ELS[el].ab[i] : i < 7 ? COMBO[el][i - 5] : i < 9 ? heavyOf(el, i === 8) : i === 10 ? POUND : i === 11 ? TAUNT : i === 12 ? counterOf(el) : i === 13 ? GRAB : escOf(el); }
 const ICON = { fire: '🔥', water: '💧', air: '🌪️', earth: '🪨', zeus: '⚡', poseidon: '🔱' };
 const HERO = { earth: 'Terra', fire: 'Blaze', air: 'Zephyr', water: 'Marina', zeus: 'Zeus', poseidon: 'Poseidon' };
 const ENAMES = { fire: ['Ember', 'Cinder', 'Scorch', 'Ash', 'Pyra', 'Flare', 'Sol'], water: ['Brook', 'Tide', 'Rain', 'Coral', 'Frost', 'Misty', 'Delta'], air: ['Gale', 'Skye', 'Breeze', 'Aero', 'Wren', 'Nimbus', 'Gust'], earth: ['Flint', 'Boulder', 'Moss', 'Clay', 'Rocky', 'Granite', 'Basalt'], zeus: ['Zeus', 'Volt', 'Bolt', 'Storm', 'Thunder'], poseidon: ['Poseidon', 'Triton', 'Nereus', 'Kraken', 'Abyss'] };
@@ -1653,7 +1653,7 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
@@ -1701,11 +1701,12 @@ class F {
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     const tc = src && src.team !== this.team && dmg >= 1 && !this.blocking && !(a && a.tcombo) ? teamComboCheck(this, src) : null;
     if (!this.auth) return; // the owning device decides damage for puppets
-    if (this.blocking && dmg > 0) {
+    if (this.blocking && dmg > 0 && !(a && a.grab)) {
       const hp = this.pos.clone().add(new V3(0, 1.3, 0));
       if (GT.value - this.blockStart < .22) {
         popNum(hp, 'Parry!', '#ffe66b'); if (this.kind === 'local') dailyEvent('parry'); this.flow = Math.min(100, this.flow + 20); this.aura = Math.min(100, this.aura + 10);
         burst(hp, 'bolt', 18); shock(this.pos.clone().setY(.08), 0xffe66b, 3, .35); sfxParry(this.pos); if (this.kind === 'local') hitstop(.16);
+        if (src && src.alive && src.team !== this.team && !(a && a.counter)) { const to = src.pos.clone().sub(this.pos).setY(0); if (to.lengthSq() > .01) { to.normalize(); this.cd[12] = 0; const bl = this.blocking; this.blocking = false; if (this.cast(12, to)) popNum(hp.clone().setY(hp.y + .8), 'Counter!', '#ffb347'); this.blocking = bl; } }
         return;
       }
       dmg *= .25; kb *= .2; this.flow = Math.max(0, this.flow - 6 - dmg); this.flowT = .7; sfxBlock(this.pos);
@@ -1781,6 +1782,7 @@ class F {
       case 'wall': spawnWall(this, a, flat, o); break;
       case 'armor': this.armor = a.dur; this.armorA = a; break;
       case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); break;
+      case 'grab': doGrab(this, a, flat); break;
       case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
       case 'whip': whip(this, a, o, aim); break;
       case 'vanish': case 'aegis': case 'quicksand': case 'sandstorm': newKinds(this, a, flat, o, aim, replay); break;
@@ -1844,7 +1846,7 @@ class F {
     if (this.auth) {
       if (this.vy <= 0) this.jumpCut = false;
       const frozen = state !== 'play';
-      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1);
+      const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? 1.35 : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1) * (this.charging > 0 ? .55 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
@@ -2402,7 +2404,7 @@ function updateBlind(dt) {
 const MODC = new Map();
 function attackMods(f, i, aim) {
   if (!(i === 0 || i === 7 || i === 8)) return 0;
-  let m = 0;
+  let m = (i === 7 || i === 8) ? (f.nextMods || 0) : 0;
   if (f.sprint || f.slideT > 0 || f.vy < -7 || f.dashT > 0) m |= 1;
   const mv = f.mv, l = Math.hypot(mv.x, mv.z);
   if (l > .5 && i !== 8) { const ax = aim.x, az = aim.z, al = Math.hypot(ax, az) || 1, d = (mv.x * ax + mv.z * az) / (l * al); if (d < -.55) m |= 2; else if (Math.abs(d) < .45) m |= 4; }
@@ -2416,9 +2418,10 @@ function modAb(a, m) {
   if (m & 2) { dm *= .9; b.launch = 1; }
   if (m & 4) { dm *= .85; if (b.r) b.r = a.r * 1.5; if (b.arc) b.arc = a.arc * 1.4; b.sweep = 1; }
   if (m & 8) { dm *= 1.1; b.airS = 1; }
+  if (m & 48) { const c2 = m & 32 ? 2 : 1; dm *= c2 === 2 ? 1.7 : 1.35; b.kb = (b.kb || 4) * (c2 === 2 ? 1.6 : 1.3); b.big = (a.big || 1.6) * (c2 === 2 ? 1.5 : 1.25); if (b.r) b.r *= c2 === 2 ? 1.35 : 1.15; b.charged = c2; }
   b.dmg = (a.dmg || 0) * dm; MODC.set(k, b); return b;
 }
-const MODNAME = m => [(m & 1) && 'Momentum', (m & 2) && 'Launcher', (m & 4) && 'Sweep', (m & 8) && 'Air strike'].filter(Boolean).join(' + ');
+const MODNAME = m => [(m & 32) && 'Max charge', (m & 16) && 'Charged', (m & 1) && 'Momentum', (m & 2) && 'Launcher', (m & 4) && 'Sweep', (m & 8) && 'Air strike'].filter(Boolean).join(' + ');
 const PLANTY = () => CUR === MAPS.plant || CUR === MAPS.temple || CUR === MAPS.earth;
 let envT = 0;
 function envReact(p) {
@@ -2438,6 +2441,89 @@ function envHit(v, src, a) {
   if (t === 'lightning' && (CUR === MAPS.water || WX === 'storm' || v.wetT > 0)) { v.root = Math.max(v.root, .5); v.slow = Math.max(v.slow, 1.2); }
   if (t === 'water') v.wetT = 3;
   if (t === 'fire' && v.wetT > 0) v.burn = Math.min(v.burn, .6);
+}
+// ---------- Counters, charged heavies, grabs and throws, beam clashes ----------
+const COUNTERC = {};
+function counterOf(el) { if (!COUNTERC[el]) { const h = heavyOf(el, false); COUNTERC[el] = { ...h, n: 'Counter', c: 0, cd: .4, dmg: h.dmg * .7, counter: 1 }; } return COUNTERC[el]; }
+const GRAB = { n: 'Grab', d: 'Grab a close enemy and throw them. Goes through blocks', k: 'grab', c: 14, cd: 2.2, range: 2.6, dmg: 9 };
+const THROW = {
+  earth: { n: 'Ground slam', up: 6, kb: 10, dmg: 4, root: .6, fx: 'rock' }, fire: { n: 'Flame toss', up: 5, kb: 22, fx: 'fire', burn: 1 },
+  air: { n: 'Sky toss', up: 17, kb: 6, fx: 'air' }, water: { n: 'Frost throw', up: 4, kb: 14, fx: 'ice', root: 1.1 },
+  lightning: { n: 'Shock throw', up: 6, kb: 14, fx: 'bolt', root: .7 }, metal: { n: 'Iron suplex', up: 8, kb: 8, dmg: 6, fx: 'metal' },
+  plant: { n: 'Vine bind', up: 3, kb: 10, fx: 'thorn', root: 1.4 }, shadow: { n: 'Shadow toss', up: 6, kb: 18, fx: 'shade', blink: 1 },
+  light: { n: 'Flash throw', up: 6, kb: 14, fx: 'light', blind: 1 }, sand: { n: 'Sand bury', up: 2, kb: 6, fx: 'sand', root: 1.3 }
+};
+function doGrab(o, a, flat) {
+  let best = null, bd = 1e9;
+  for (const f of fighters) { if (f.team === o.team || !f.alive || f.burrow > 0) continue; const v = f.pos.clone().sub(o.pos); const d = Math.hypot(v.x, v.z); if (d < a.range && Math.abs(v.y) < 1.8 && (v.x * flat.x + v.z * flat.z) / (d || 1) > .2 && d < bd) { bd = d; best = f; } }
+  const hp = o.pos.clone().addScaledVector(flat, 1).setY(o.pos.y + 1.2);
+  if (!best) { popNum(hp.clone().setY(hp.y + 1.4), 'Missed grab', '#bbb'); return; }
+  const T = THROW[tp(o.el)] || THROW.earth;
+  if (best.dodgeT > 0) return;
+  popNum(best.pos.clone().add(new V3(0, 2.8, 0)), T.n + '!', '#' + new THREE.Color(o.E.col).getHexString());
+  burst(best.pos.clone().setY(best.pos.y + 1), T.fx, 20); shock(best.pos.clone().setY(.08), o.E.col, 3, .4);
+  if (T.blink) { o.pos.set(best.pos.x - flat.x * 1.4, o.pos.y, best.pos.z - flat.z * 1.4); }
+  const dir = flat.clone(); if (T.blink) dir.negate();
+  best.hurt(a.dmg + (T.dmg || 0), dir, T.kb, o, { grab: 1, fx: T.burn ? 'burn' : T.blind ? 'blind' : undefined, heavy: 1 });
+  if (best.auth) { best.vy = Math.max(best.vy, T.up); if (T.root) best.root = Math.max(best.root, T.root); if (T.up >= 10) { best.launched = 1.2; best.jug = 0; } }
+}
+// Beam clash: two streams meet head-on and both sides mash to win the push.
+let CLASH = null;
+function clashCheck(dt) {
+  if (state !== 'play' || REPLAY) { if (CLASH && state !== 'play') endClash(null); return; }
+  if (CLASH) return clashTick(dt);
+  for (const a of fighters) {
+    if (!(a.streamT > 0) || !a.alive || a.streamA && a.streamA.clashOff) continue;
+    for (const b of fighters) {
+      if (b.team === a.team || !(b.streamT > 0) || !b.alive) continue;
+      const v = b.pos.clone().sub(a.pos); v.y = 0; const d = v.length(); if (d > 26 || d < 2) continue; v.divideScalar(d);
+      if (a.aim.x * v.x + a.aim.z * v.z > .8 && -(b.aim.x * v.x + b.aim.z * v.z) > .8) { startClash(a, b); return; }
+    }
+  }
+}
+function startClash(a, b) {
+  CLASH = { a, b, t: 2.8, s: .5, fx: 0 }; a.mash = 0; b.mash = 0; a.streamT = b.streamT = 99;
+  banner('CLASH!', 'Mash attack to win the push'); sfxClash(a.pos.clone().lerp(b.pos, .5));
+  for (const f of [a, b]) { const L = locals.find(l => l.f === f); if (L) rumble(L, .5, .5, 300); }
+}
+function clashTick(dt) {
+  const C = CLASH, a = C.a, b = C.b;
+  if (!a.alive || !b.alive) return endClash(null);
+  for (const f of [a, b]) { f.root = Math.max(f.root, .1); f.streamT = 99; f.castT = .1; if (f.kind === 'bot') f.mash = (f.mash || 0) + dt * (3 + diff * 2.2) * R(.6, 1.4); if (f.kind === 'puppet') f.mash = Math.max(f.mash || 0, f.mashNet || 0); }
+  const ma = a.mash || 0, mb = b.mash || 0, tgt = .5 + Math.max(-.42, Math.min(.42, (ma - mb) * .05));
+  C.s += (tgt - C.s) * Math.min(1, dt * 4); C.t -= dt;
+  const p = a.pos.clone().lerp(b.pos, C.s).setY(1.4); C.p = p;
+  for (let k = 0; k < 6; k++) { glow.emit(p.clone().add(rv(.4, .4)), rv(6, 3), Math.random() < .5 ? C2(a) : C2(b), R(.3, .7), R(.2, .4), 0, .9); }
+  if ((C.fx -= dt) <= 0) { C.fx = .12; flashAt(p, 0xffffff, 3, .12, 12); }
+  if (C.t <= 0) endClash(ma >= mb ? a : b);
+}
+const C2 = f => new THREE.Color(f.E.col);
+function endClash(w) {
+  const C = CLASH; CLASH = null; if (!C) return;
+  C.a.streamT = 0; C.b.streamT = 0; C.a.castT = 0; C.b.castT = 0;
+  banner('');
+  if (!w) return;
+  const l = w === C.a ? C.b : C.a, dir = l.pos.clone().sub(w.pos).setY(0).normalize();
+  burst((C.p || l.pos).clone(), srcShape(w), 30); shock(l.pos.clone().setY(.08), w.E.col, 5, .5); sfxThunder(l.pos, .5);
+  popNum(l.pos.clone().add(new V3(0, 3, 0)), w.name + ' wins the clash!', '#ffd27a');
+  l.hurt(20, dir, 18, w, { heavy: 1, fx: w.streamA && w.streamA.fx });
+}
+function clashMash(L) {
+  if (!CLASH || (CLASH.a !== L.f && CLASH.b !== L.f)) return false;
+  const now = performance.now(); if (now - (L.mashLast || 0) > 70) { L.f.mash = (L.f.mash || 0) + 1; rumble(L, .1, .3, 40); } L.mashLast = now; return true;
+}
+// Charged heavy: hold heavy to charge, release to fire
+function pHeavyDown(L) { if (!L || !L.f.alive || state !== 'play' || L.chgOn) return; L.chgOn = true; L.chg = 0; }
+function pHeavyUp(L) {
+  if (!L || !L.chgOn) return; L.chgOn = false; const c = L.chg || 0; L.chg = 0; L.f.charging = 0;
+  L.f.nextMods = c > 1.05 ? 32 : c > .45 ? 16 : 0; pHeavy(L); L.f.nextMods = 0;
+}
+function chargeTick(L, dt) {
+  if (!L.chgOn) return; const f = L.f;
+  if (!f.alive || state !== 'play') { L.chgOn = false; f.charging = 0; return; }
+  const was = L.chg; L.chg = Math.min(1.4, L.chg + dt); f.charging = L.chg;
+  if ((was <= .45 && L.chg > .45) || (was <= 1.05 && L.chg > 1.05)) { popNum(f.pos.clone().add(new V3(0, 2.8, 0)), L.chg > 1.05 ? 'Max charge!' : 'Charged', '#ffd27a'); rumble(L, .3, .5, 90); shock(f.pos.clone().setY(.08), f.E.col, L.chg > 1.05 ? 3 : 2, .3); }
+  if (Math.random() < dt * 30) { const hp = f.pos.clone().add(new V3(R(-.6, .6), R(.6, 1.8), R(-.6, .6))); glow.emit(hp, f.pos.clone().add(new V3(0, 1.3, 0)).sub(hp).multiplyScalar(2.5), C2(f), R(.1, .2) * (1 + L.chg), .4, 0, .9); }
 }
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
@@ -3259,10 +3345,12 @@ function readPad(p, L) {
   const edge = i => now[i] && !prev[i];
   const ms = dz2(p.axes[0] || 0, p.axes[1] || 0);
   return { mx: ms[0], mz: -ms[1], lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0),
-    fire: [now[7], edge(3), edge(5), edge(4), false], jump: edge(0), jumpHeld: now[0], moveHeld: now[4], dodge: edge(1), heavy: edge(2), block: now[10] || now[13], lock: edge(11), taunt: edge(12), auraDown: edge(6), auraUp: !now[6] && prev[6] };
+    fire: [now[7], edge(3), edge(5), edge(4), false], jump: edge(0), jumpHeld: now[0], moveHeld: now[4], dodge: edge(1), heavy: edge(2), heavyUp: !now[2] && prev[2], block: now[10] || now[13], lock: edge(11), taunt: edge(12), auraDown: edge(6), auraUp: !now[6] && prev[6] };
 }
 const kbmLocal = () => locals.find(l => l.src === 'kbm' || l.src.kbm);
 function pCast(L, i) {
+  if (L && clashMash(L)) return;
+  if (L && i === 0 && L.f.blocking && L.f.alive && state === 'play') { const bl = L.f.blocking; L.f.blocking = false; const ok = L.f.cast(13, L.aimDir()); L.f.blocking = bl; if (ok) return; }
   if (!L || !L.f.alive || state !== 'play') return;
   if (i === 0 && L.auraHold && L.f.aura >= 25 && L.f.cd[6] <= 0) { L.comboUsed = true; if (L.f.cast(6, L.aimDir())) return; }
   const ok = L.f.cast(i, L.aimDir());
@@ -3293,12 +3381,12 @@ addEventListener('keydown', e => {
   if (m !== undefined) pCast(L, m);
   if (e.code === 'Space') { pJump(L); e.preventDefault(); }
   if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') { pDodge(L); e.preventDefault(); }
-  if (e.code === 'KeyX' && !e.repeat) pHeavy(L);
+  if (e.code === 'KeyX' && !e.repeat) pHeavyDown(L);
   if (e.code === 'KeyT' && !e.repeat) pLock(L);
   if (e.code === 'KeyG' && !e.repeat && L && L.f.alive && state === 'play') L.f.cast(11, new V3(Math.sin(L.f.yaw), 0, Math.cos(L.f.yaw)));
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) pLock(L); }
 });
-addEventListener('keyup', e => { keys[e.code] = false; if ((e.code === 'KeyR' || e.code === 'Digit5') && state !== 'menu') auraRelease(kbmLocal()); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyX' && state !== 'menu') pHeavyUp(kbmLocal()); if ((e.code === 'KeyR' || e.code === 'Digit5') && state !== 'menu') auraRelease(kbmLocal()); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHeld = false; rmbHeld = false; });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 function lockMouse() { if (touchy) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -3340,13 +3428,14 @@ addEventListener('touchend', e => {
 });
 addEventListener('touchcancel', () => { joy.id = look.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; });
 let touchFire = null;
-$('tbtns').addEventListener('touchstart', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); unlockAudio(); if (b.dataset.i === '0') touchFire = e.changedTouches[0].identifier; if (b.dataset.i === '4') { auraTouch = e.changedTouches[0].identifier; auraPress(locals[0]); return; } if (b.dataset.i === 'b') { blockTouch = e.changedTouches[0].identifier; return; } if (b.dataset.i === 'j') jumpTouch = e.changedTouches[0].identifier; if (b.dataset.i === '3') moveTouch = e.changedTouches[0].identifier; if (b.dataset.i === 'h') { pHeavy(locals[0]); return; } b.dataset.i === 'j' ? pJump(locals[0]) : b.dataset.i === 'd' ? pDodge(locals[0]) : pCast(locals[0], +b.dataset.i); }, { passive: false });
-let auraTouch = null, blockTouch = null, jumpTouch = null, moveTouch = null;
-addEventListener('touchend', e => { for (const t of e.changedTouches) { if (t.identifier === touchFire) touchFire = null; if (t.identifier === auraTouch) { auraTouch = null; auraRelease(locals[0]); } if (t.identifier === blockTouch) blockTouch = null; if (t.identifier === jumpTouch) jumpTouch = null; if (t.identifier === moveTouch) moveTouch = null; } });
+$('tbtns').addEventListener('touchstart', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); unlockAudio(); if (b.dataset.i === '0') touchFire = e.changedTouches[0].identifier; if (b.dataset.i === '4') { auraTouch = e.changedTouches[0].identifier; auraPress(locals[0]); return; } if (b.dataset.i === 'b') { blockTouch = e.changedTouches[0].identifier; return; } if (b.dataset.i === 'j') jumpTouch = e.changedTouches[0].identifier; if (b.dataset.i === '3') moveTouch = e.changedTouches[0].identifier; if (b.dataset.i === 'h') { heavyTouch = e.changedTouches[0].identifier; pHeavyDown(locals[0]); return; } b.dataset.i === 'j' ? pJump(locals[0]) : b.dataset.i === 'd' ? pDodge(locals[0]) : pCast(locals[0], +b.dataset.i); }, { passive: false });
+let auraTouch = null, blockTouch = null, jumpTouch = null, moveTouch = null, heavyTouch = null;
+addEventListener('touchend', e => { for (const t of e.changedTouches) { if (t.identifier === touchFire) touchFire = null; if (t.identifier === auraTouch) { auraTouch = null; auraRelease(locals[0]); } if (t.identifier === blockTouch) blockTouch = null; if (t.identifier === jumpTouch) jumpTouch = null; if (t.identifier === moveTouch) moveTouch = null; if (t.identifier === heavyTouch) { heavyTouch = null; pHeavyUp(locals[0]); } } });
 $('tbtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b && (b.dataset.i === 'b' || b.dataset.i === 'h')) { if (b.dataset.i === 'h') pHeavy(locals[0]); return; } if (b) b.dataset.i === 'j' ? pJump(locals[0]) : b.dataset.i === 'd' ? pDodge(locals[0]) : pCast(locals[0], +b.dataset.i); });
 
 function controlLocal(L, dt) {
   const f = L.f;
+  chargeTick(L, dt);
   const fwd = new V3(Math.sin(L.yaw), 0, Math.cos(L.yaw)), right = new V3(-Math.cos(L.yaw), 0, Math.sin(L.yaw));
   let ix = 0, iz = 0;
   if (L.src === 'kbm' || L.src.kbm) {
@@ -3364,7 +3453,8 @@ function controlLocal(L, dt) {
     if (s.mx || s.mz) { ix = s.mx; iz = s.mz; }
     L.yaw -= (s.lx * Math.abs(s.lx) * 4 * dt + s.lx * 1.2 * dt) * SET.padSens; L.pitch = Math.max(-.3, Math.min(1.05, L.pitch + s.ly * 1.9 * dt * SET.padSens * (SET.invY ? -1 : 1)));
     if (s.auraDown) auraPress(L);
-    if (s.heavy) pHeavy(L);
+    if (s.heavy) pHeavyDown(L);
+    if (s.heavyUp) pHeavyUp(L);
     if (s.lock) pLock(L);
     if (s.taunt && f.alive && state === 'play') f.cast(11, new V3(Math.sin(f.yaw), 0, Math.cos(f.yaw)));
     padBlock = s.block; padJump = s.jumpHeld; padMove = s.moveHeld;
@@ -3455,6 +3545,7 @@ function brain(f, dt) {
   if (th && diff > 0 && f.dodgeCd <= 0 && Math.random() < .25 * rate) { f.dodge(perp.clone().multiplyScalar(f.strafe)); f.botCd = R(.4, .8); return; }
   if (f.aura >= 100) { const u = E.ab[4]; const near = u.k === 'quake' ? d < u.rad * .8 : d < 22; if (near && f.cast(4, u.k === 'quake' ? to : to.clone().add(new V3(0, 0, 0)))) { f.botCd = R(.5, 1); return; } }
   if (diff > 0 && f.aura >= 55 && f.aura < 100 && d < 26 && Math.random() < .25 && f.cast(6, to)) { f.botCd = R(.6, 1.1); return; }
+  if (diff > 0 && d < 2.5 && t.blocking && f.cd[13] <= 0 && f.flow > 20 && Math.random() < dt * 4 * rate) { f.cast(13, t.pos.clone().sub(f.pos).setY(0).normalize()); f.botCd = R(.5, .9); return; }
   if (diff > 0 && d < 24 && f.cd[7] <= 0 && f.flow > 50 && Math.random() < dt * 1.5 * rate) { const lead0 = t.pos.clone().add(new V3(0, 1, 0)).sub(f.pos.clone().add(new V3(0, 1.4, 0))).normalize(); if (f.cast(7, lead0)) { f.botCd = R(.5, 1); return; } }
   for (const i of [3, 2, 1, 0]) {
     const a = E.ab[i]; if (f.cd[i] > 0 || f.flow < a.c + 5) continue;
@@ -3602,10 +3693,11 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0), Math.round(f.mash || 0)]; }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
   if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
+  f.mashNet = +s[7] || 0;
   f.net.p.set(+s[0] || 0, +s[1] || 0, +s[2] || 0); f.net.yaw = +s[3] || 0;
   if (state !== 'play') return;
   const wasAlive = f.alive;
@@ -3647,9 +3739,9 @@ function netTick(dt) {
         const of = fighters.find(x => x.id === c[1]);
         if (!of || of.auth || !of.alive) continue;
         if (!(c[1] === p.peer || (fromHost && String(c[1]).startsWith('bot')))) continue;
-        const i = c[2] | 0; if (i < 0 || i > 11) continue;
+        const i = c[2] | 0; if (i < 0 || i > 13) continue;
         const aim = new V3(+c[6] || 0, +c[7] || 0, +c[8] || 0); if (aim.lengthSq() < 1e-6) continue;
-        of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0), (c[9] | 0) & 15);
+        of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0), (c[9] | 0) & 63);
       }
       NET.last[p.peer] = mx;
     }
@@ -3738,7 +3830,7 @@ function frame(now) {
       if (REPLAY) replayTick(dt); else recordFrame();
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
