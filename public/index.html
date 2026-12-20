@@ -38,6 +38,11 @@ canvas{display:block;position:fixed;inset:0}
 #views{position:fixed;inset:0;pointer-events:none}
 .phud{position:absolute;top:0;bottom:0;overflow:hidden}
 .phud+.phud{border-left:3px solid #1d140c}
+.phud .vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 75% 70% at center,transparent 50%,rgba(150,0,0,.45) 80%,rgba(90,0,0,.85) 100%);mix-blend-mode:multiply}
+.phud .vig2{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 80% 75% at center,transparent 60%,rgba(255,40,30,.5) 100%)}
+.phud .dmgd{position:absolute;left:50%;top:50%;width:min(56vh,60%);aspect-ratio:1;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a));animation:dmgd 1.1s ease-out forwards}
+.phud .dmgd::before{content:'';position:absolute;left:50%;top:0;width:44%;height:16%;transform:translateX(-50%);border-top:6px solid #ff3a2a;border-radius:50% 50% 0 0;filter:drop-shadow(0 0 8px #ff2a1a) drop-shadow(0 0 2px #000);opacity:calc(.5 + var(--k) * .5)}
+@keyframes dmgd{0%{opacity:0;scale:1.08}10%{opacity:1;scale:1}70%{opacity:.9}100%{opacity:0}}
 .tagz div{position:absolute;transform:translate(-50%,-100%);text-align:center;font-size:12px;font-weight:500;text-shadow:0 1px 2px #0008;white-space:nowrap}
 .tagz i{display:block;width:56px;height:6px;margin:2px auto 0;background:#0007;border-radius:3px;overflow:hidden}
 .tagz b{display:block;height:100%;background:var(--c)}
@@ -2805,6 +2810,7 @@ class F {
       const ls = locals.find(l => l.f === src); if (ls) { ls.shake = Math.min(1, (ls.shake || 0) + Math.min(.45, dmg / 60) * (big ? 1.6 : 1)); rumble(ls, big ? .6 : .2, Math.min(1, .3 + dmg / 30), big ? 160 : 70); }
       const lv = locals.find(l => l.f === this); if (lv) rumble(lv, Math.min(1, .35 + dmg / 25), .4, big ? 260 : 120);
     }
+    if (dmg >= 1 && this.kind === 'local' && !REPLAY) { const L = locals.find(l => l.f === this); if (L) { L.hurtK = Math.min(1, (L.hurtK || 0) + .3 + dmg / 35); if (src && src !== this && src.pos) dmgDir(L, src.pos, dmg); } }
     this.flash = .12; if (dmg >= 1) { const bigH = a && (a.fin || a.ult || a.heavy) || dmg >= 14; this.flinchMax = this.flinch = bigH ? .42 : .25; this.flinchK = bigH ? .5 : Math.min(.38, .2 + dmg * .012); if (bigH && dmg >= 16 && this.alive && !this.blocking) { this.knockT = this.knockMax = .85; this.knockHit = false; } if (dir && dir.lengthSq && dir.lengthSq() > .01) { this.hitDir = this.hitDir || new V3(); this.hitDir.set(dir.x, 0, dir.z).normalize(); } else this.hitDir = null; }
     if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
@@ -4775,6 +4781,21 @@ function sfxImpact(p, sh) {
   else if (sh === 'ice') { chimes(o, t, 7, .2, 2400); nz(o, t, .25, { type: 'highpass', f0: 3000, f1: 1500, peak: .5 }); }
   else nz(o, t, .3, { type: 'bandpass', f0: 1500, f1: 500, q: .8, peak: .35 });
 }
+// danger feedback: a red edge flash when you're hit, an arc pointing at whoever hit you, and a pulsing red edge and heartbeat when your health is low
+function dmgDir(L, p, dmg) {
+  if (!L.el || !L.cam) return; const z = L.el.querySelectorAll('.dmgd'); if (z.length > 3) z[0].remove();
+  const dx = p.x - L.f.pos.x, dz = p.z - L.f.pos.z; if (dx * dx + dz * dz < .5) return;
+  const fw = L.cam.getWorldDirection(new V3()), fl = Math.hypot(fw.x, fw.z) || 1, fx = fw.x / fl, fz = fw.z / fl, a = Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz);
+  const d = document.createElement('div'); d.className = 'dmgd'; d.style.setProperty('--a', (-a * 180 / Math.PI).toFixed(1) + 'deg'); d.style.setProperty('--k', Math.min(1, dmg / 20).toFixed(2)); L.el.append(d); setTimeout(() => d.remove(), 1150);
+}
+function dangerHud(L, dt) {
+  if (!L.vig) return; const f = L.f, live = f.alive && state === 'play' && !REPLAY, low = live && f.hp < 30 ? 1 - f.hp / 30 : 0;
+  L.hurtK = Math.max(0, (L.hurtK || 0) - dt * 2.2);
+  const beat = low ? Math.pow(Math.max(0, Math.sin(GT.value * (5 + low * 3))), 6) : 0;
+  L.vig.style.opacity = (low * (.55 + beat * .45)).toFixed(3); L.vig2.style.opacity = Math.min(1, L.hurtK * .9).toFixed(3);
+  if (low > 0 && L === locals[0]) { L.beatT -= dt; if (L.beatT <= 0) { L.beatT = 1.15 - low * .4; sfxBeat(.25 + low * .35); } } else L.beatT = 0;
+}
+function sfxBeat(v) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(null, v, 0); tone(o, t, .14, { f0: 62, f1: 38, peak: 1 }); tone(o, t + .17, .12, { f0: 54, f1: 34, peak: .7 }); }
 function sfxHit(p, dmg, tm) {
   if (!AU || dmg < 1) return;
   const t = AU.c.currentTime + .005, o = bus(p, Math.min(1.1, .35 + dmg / 25), .12);
@@ -4827,6 +4848,7 @@ class Local {
     const el = document.createElement('div'); el.className = 'phud';
     el.innerHTML = `<div class="tagz"></div><div class="popz"></div><div class="cross"></div><div class="hpbox"><span class="hpico"></span><span class="hpname"></span> · <span class="hpnum">100</span><div class="bar hpbar"><div class="hpchip" style="width:100%"></div><div class="hpfill" style="width:100%"></div></div><div class="lbl">Aura</div><div class="bar sm aura"><div class="aurafill"></div></div><div class="lbl">Flow</div><div class="bar sm flow"><div class="flowfill" style="width:100%"></div></div></div><div class="abil">${E.ab.map((a, i) => `<div class="slot${a.ult ? ' ult' : ''}" style="${a.ult ? '' : '--el:' + E.css}"><kbd>${pad ? PADKEYS[i] : touchy ? '' : KEYS[i]}</kbd>${a.n}</div>`).join('')}</div><div class="call"></div><div class="cmb"><b class="cn"></b><span class="cl">hits</span><i class="cr"></i></div>`;
     el.querySelector('.hpname').textContent = (idx ? 'P2 · ' : '') + HERO[f.el];
+    { const v = document.createElement('div'); v.className = 'vig'; const v2 = document.createElement('div'); v2.className = 'vig2'; el.prepend(v, v2); this.vig = v; this.vig2 = v2; this.hurtK = 0; this.beatT = 0; }
     $('views').append(el);
     this.el = el; this.call = el.querySelector('.call'); this.cmb = el.querySelector('.cmb'); this.combo = { n: 0, pts: 0, t: 0, used: new Set(), last: 0, best: 0, r: '' }; this.slots = [...el.querySelectorAll('.slot')]; this.hpfill = el.querySelector('.hpfill'); this.hpchip = el.querySelector('.hpchip'); this.hpbar = el.querySelector('.hpbar'); this.chipV = 100; this.chipT = 0; el.querySelector('.hpico').textContent = ICON[f.el] || ''; el.style.setProperty('--me', E.css); this.hpnum = el.querySelector('.hpnum'); this.aurafill = el.querySelector('.aurafill'); this.flowfill = el.querySelector('.flowfill'); this.flowbar = el.querySelector('.bar.flow'); this.aurabar = el.querySelector('.bar.aura');
   }
@@ -6218,7 +6240,7 @@ function frame(now) {
         cssPct(L.hpfill, f.hp); if (f.hp < L.chipV) { L.chipT += dt; if (L.chipT > .45) L.chipV = Math.max(f.hp, L.chipV - dt * 60); } else { L.chipV = f.hp; L.chipT = 0; } cssPct(L.hpchip, L.chipV); tog(L.hpbar, 'low', f.hp > 0 && f.hp < 30); { const hn = String(Math.ceil(f.hp)); if (L.hpnum.textContent !== hn) L.hpnum.textContent = hn; }
         f.E.ab.forEach((a, i) => { const ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(L.slots[i], '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[i] / a.cd).toFixed(2)); tog(L.slots[i], 'ready', f.cd[i] <= 0 && ok); tog(L.slots[i], 'low', !ok); });
         if (li === 0 && touchy && locals.length === 1) [...$('tbtns').children].forEach(btn => { const i = btn.dataset.i; if (i === 'b') return; if (i === 'j') { cssV(btn, '--p', (f.cd[9] / 6).toFixed(2)); return; } if (i === 'h') { tog(btn, 'low', f.flow < heavyOf(f.el, false).c); return; } if (i === 'd') { tog(btn, 'low', f.flow < DODGE_COST); cssV(btn, '--p', Math.max(0, f.dodgeCd / .7).toFixed(2)); return; } const a = f.E.ab[+i], ok = a.ult ? f.aura >= 100 : f.flow >= a.c; cssV(btn, '--p', a.ult ? (1 - f.aura / 100).toFixed(3) : (f.cd[+i] / a.cd).toFixed(2)); tog(btn, 'ready', f.cd[+i] <= 0 && ok); tog(btn, 'low', !ok); });
-        cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100);
+        cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100); dangerHud(L, dt);
         f.lowFlow = (f.lowFlow || 0) - dt; tog(L.flowbar, 'warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
         for (const o of fighters) {
