@@ -207,7 +207,7 @@ body.touchplay #lockbtn{display:block;position:fixed;top:max(12px,env(safe-area-
 #sbeat .sbbody{flex:1;min-width:0}#sbeat .sbstage{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#ffd27a;margin-bottom:3px}#sbeat .sbstage:empty{display:none}#sbeat .sbwho{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}#sbeat .sbname{color:var(--el);font-size:17px}#sbeat .sbsub{color:#fff9;font-size:12px}#sbeat .sbcount{margin-left:auto;color:#fff6;font-size:11px}
 #sbeat .sbtext{margin:6px 0 10px;font-size:16px;line-height:1.4;color:#fff;min-height:2.8em}
 #sbeat .sbbtns,#sbeat .sbchoice{display:flex;gap:8px;justify-content:flex-end}#sbeat .sbchoice{margin-bottom:6px}#sbeat button{padding:7px 16px;font-size:14px}#sbeat .padsel{outline:3px solid #ffd27a}
-@media (max-height:500px){#sbeat .sbbox{padding:10px 12px;gap:10px}#sbeat .sbpic{width:44px;height:44px;font-size:20px}#sbeat .sbtext{font-size:14px;margin:4px 0 6px;min-height:2.6em}#sbeat button{padding:5px 12px;font-size:13px}#stagebar{top:calc(max(8px,env(safe-area-inset-top)) + 40px);font-size:11px}}
+@media (max-height:500px){#sbeat .sbbox{padding:10px 12px;gap:10px}#sbeat .sbpic{width:44px;height:44px;font-size:20px}#sbeat .sbtext{font-size:14px;margin:4px 0 6px;min-height:2.6em}#sbeat button{padding:5px 12px;font-size:13px}#stagebar{top:calc(max(8px,env(safe-area-inset-top)) + 40px);font-size:11px}#stagebar .sbch{display:none}}
 @media (max-width:560px){#stagebar{left:auto;right:12px;transform:none;font-size:11px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}}
 #wx{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);background:#1d140c99;padding:5px 12px;border-radius:999px;font:600 13px Rubik;white-space:nowrap;backdrop-filter:blur(6px)}
 @media (max-width:560px){#wx{left:auto;right:12px;transform:none;font-size:11px}#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
@@ -4477,7 +4477,7 @@ function storyBar() {
   if (STG.k === 'waves') s += ` · Wave ${STG.wave + 1}/${STG.waves.length}`;
   if (STG.k === 'hold') { const t = Math.max(0, Math.ceil(STG.hold)); s += ` · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
   if (STG.k === 'waves' || STG.k === 'hold') { const left = fighters.filter(f => f.team === 1 && f.alive).length; if (STG.k === 'waves') s += ` · ${left} left`; }
-  if (s !== STG.sb) { STG.sb = s; el.textContent = s; }
+  if (s !== STG.sb) { STG.sb = s; el.textContent = ''; const i = s.indexOf(' · '), c = document.createElement('span'); c.className = 'sbch'; c.textContent = s.slice(0, i + 3); el.append(c, s.slice(i + 3)); }
   el.classList.remove('hide');
   if (STG.k === 'hold') el.style.setProperty('--p', (1 - STG.hold / Math.max(1, STG.holdMax)).toFixed(3)); else el.style.setProperty('--p', '0');
 }
