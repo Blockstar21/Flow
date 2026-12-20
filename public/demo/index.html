@@ -929,6 +929,58 @@ const FLOORS = {
     const bump = texFrom(S, (x, y) => { const e = v.edge[y * S + x], h = e < 1.2 ? 90 : 160 + fbm2(x * .1, y * .1) * 20; return [h, h, h]; }, false, 5);
     return { map, bump, bs: .08, rough: .12, env: 1.2, metal: .1 }; }
 };
+// ---------- Planar floor reflections (High graphics on desktop) ----------
+const REFL = (() => {
+  if (!HI || MOBILE) return null;
+  const rt = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType });
+  const cam = new THREE.PerspectiveCamera();
+  const U = { reflTex: { value: rt.texture }, reflMat: { value: new THREE.Matrix4() }, reflK: { value: 0 } };
+  return { rt, cam, U, frame: 0 };
+})();
+const REFLK = { temple: 0, earth: .07, fire: .12, air: .16, water: .38, metal: .26, plant: .06, shadow: .16, light: .2, sand: .04, zeus: .22 };
+function reflectify(mat) {
+  if (!REFL) return;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, REFL.U);
+    sh.vertexShader = 'uniform mat4 reflMat;\nvarying vec4 vRefl;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRefl = reflMat * modelMatrix * vec4(transformed, 1.0);');
+    sh.fragmentShader = 'uniform sampler2D reflTex;\nuniform float reflK;\nvarying vec4 vRefl;\n' + sh.fragmentShader.replace('#include <output_fragment>', `
+      { vec3 vd = normalize(vViewPosition); float fr = .35 + .65 * pow(1. - abs(dot(normalize(normal), -vd)), 3.);
+        vec2 ruv = vRefl.xy / vRefl.w; if (reflK > 0. && ruv.x > 0. && ruv.x < 1. && ruv.y > 0. && ruv.y < 1.) { vec3 rc = texture2D(reflTex, ruv + normal.xz * .012).rgb; outgoingLight = mix(outgoingLight, rc, reflK * fr); } }
+      #include <output_fragment>`);
+  };
+  mat.needsUpdate = true;
+}
+const _rv = { rp: new V3(), cp: new V3(), n: new V3(0, 1, 0), view: new V3(), rot: new THREE.Matrix4(), look: new V3(), tgt: new V3(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4() };
+function reflRender(camera) {
+  if (!REFL || !CUR || !CUR.g) return;
+  const key = Object.keys(MAPS).find(k => MAPS[k] === CUR) || 'temple', k = (REFLK[key] ?? .1) * (AQ.lvl >= 2 ? 0 : 1);
+  REFL.U.reflK.value = k; if (k <= 0) return;
+  const W = Math.max(128, Math.round(innerWidth / 3)), H = Math.max(96, Math.round(innerHeight / 3));
+  if (REFL.rt.width !== W || REFL.rt.height !== H) REFL.rt.setSize(W, H);
+  const v = _rv, vc = REFL.cam;
+  v.cp.setFromMatrixPosition(camera.matrixWorld); v.rp.set(0, .02, 0);
+  v.view.subVectors(v.rp, v.cp); if (v.view.dot(v.n) > 0) return;
+  v.view.reflect(v.n).negate(); v.view.add(v.rp);
+  v.rot.extractRotation(camera.matrixWorld);
+  v.look.set(0, 0, -1).applyMatrix4(v.rot).add(v.cp);
+  v.tgt.subVectors(v.rp, v.look); v.tgt.reflect(v.n).negate(); v.tgt.add(v.rp);
+  vc.position.copy(v.view); vc.up.set(0, 1, 0).applyMatrix4(v.rot).reflect(v.n); vc.lookAt(v.tgt);
+  vc.far = camera.far; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
+  REFL.U.reflMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+  v.plane.setFromNormalAndCoplanarPoint(v.n, v.rp); v.plane.applyMatrix4(vc.matrixWorldInverse);
+  v.clip.set(v.plane.normal.x, v.plane.normal.y, v.plane.normal.z, v.plane.constant);
+  const pm = vc.projectionMatrix.elements;
+  v.q.x = (Math.sign(v.clip.x) + pm[8]) / pm[0]; v.q.y = (Math.sign(v.clip.y) + pm[9]) / pm[5]; v.q.z = -1; v.q.w = (1 + pm[10]) / pm[14];
+  v.clip.multiplyScalar(2 / v.clip.dot(v.q)); pm[2] = v.clip.x; pm[6] = v.clip.y; pm[10] = v.clip.z + 1 - .003; pm[14] = v.clip.w;
+  const hide = CUR.g.userData.reflHide || [];
+  hide.forEach(m => m.visible = false);
+  const su = renderer.shadowMap.autoUpdate, prevRT = renderer.getRenderTarget(), vp = new THREE.Vector4(); renderer.getViewport(vp);
+  const sc = renderer.getScissorTest();
+  renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(false);
+  renderer.setRenderTarget(REFL.rt); renderer.clear(); renderer.render(scene, vc);
+  renderer.setRenderTarget(prevRT); renderer.setViewport(vp); renderer.setScissorTest(sc); renderer.shadowMap.autoUpdate = su;
+  hide.forEach(m => m.visible = true);
+}
 function realmPlaza(g, tint, inlay, opt = {}) {
   const FL = opt.floor ? FLOORS[opt.floor]() : null;
   const tex = FL ? FL.map : realmStone().clone(); if (!FL) { tex.needsUpdate = true; tex.repeat.set(17, 17); }
@@ -937,9 +989,9 @@ function realmPlaza(g, tint, inlay, opt = {}) {
   const plaza = new THREE.Mesh(PG, FL ? new THREE.MeshStandardMaterial({ map: FL.map, bumpMap: FL.bump, bumpScale: FL.bs, vertexColors: true, roughness: FL.rough, metalness: FL.metal || 0, envMapIntensity: FL.env ?? .5, emissiveMap: FL.emi || null, emissive: FL.emi ? 0xffffff : 0x000000, emissiveIntensity: FL.emiI || 0 })
     : new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: opt.bump ?? .35, vertexColors: true, roughness: opt.rough ?? .85, metalness: opt.metal || 0, envMapIntensity: opt.env ?? .45 }));
   if (FL) g.userData.floor = plaza.material;
-  plaza.position.y = .02; plaza.receiveShadow = true; g.add(plaza);
+  plaza.position.y = .02; plaza.receiveShadow = true; g.add(plaza); reflectify(plaza.material); (g.userData.reflHide = g.userData.reflHide || []).push(plaza);
   const im = new THREE.MeshStandardMaterial({ color: inlay, emissive: inlay, emissiveIntensity: opt.glow ?? .25, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  [[9, .45], [26, .6], [ARENA - 1.5, .7]].forEach(([r, w]) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 160).rotateX(-Math.PI / 2), im); m.position.y = .03; m.receiveShadow = true; g.add(m); });
+  [[9, .45], [26, .6], [ARENA - 1.5, .7]].forEach(([r, w]) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 160).rotateX(-Math.PI / 2), im); m.position.y = .03; m.receiveShadow = true; g.add(m); g.userData.reflHide.push(m); });
   const curbN = 84, curb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: opt.curb || tint, roughness: .85, map: FL ? realmStone() : tex }), curbN), o = new THREE.Object3D();
   for (let i = 0; i < curbN; i++) { const a = i / curbN * Math.PI * 2, r = ARENA + 1.9; o.position.set(Math.cos(a) * r, .22, Math.sin(a) * r); o.rotation.set(R(-.03, .03), -a, R(-.03, .03)); o.scale.set(1.3, .55 + R(-.06, .06), (2 * Math.PI * r / curbN) * .96); o.updateMatrix(); curb.setMatrixAt(i, o.matrix); }
   curb.castShadow = curb.receiveShadow = true; g.add(curb);
@@ -1908,7 +1960,7 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.flinch > 0) { this.flinch -= dt; b.g.rotation.x -= Math.sin(Math.max(0, this.flinch) / .25 * Math.PI) * .32; }
-    travTick(this, dt);
+    travTick(this, dt); surfaceTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow);
@@ -2629,12 +2681,54 @@ function specialCam(f, a) {
   CINE = { p: f.pos.clone(), start: performance.now(), dur: a.ult ? 900 : 600, sp: 1, follow: f };
   hitstop(a.ult ? .55 : .35, .35);
 }
+// ---------- Footprints and surfaces that react to fighters ----------
+const PRINTS = (() => {
+  const N = HI ? 220 : 90, g = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
+  const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(0)); }
+  m.frustumCulled = false; scene.add(m);
+  return { m, N, i: 0, life: new Float32Array(N), data: [], o };
+})();
+const PRINTCOL = { sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
+function addPrint(x, z, yaw, side, col) {
+  const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9;
+  P.data[i] = { x: x + Math.cos(yaw) * .16 * side, z: z - Math.sin(yaw) * .16 * side, yaw };
+  P.m.setColorAt(i, new THREE.Color(col)); P.m.instanceColor.needsUpdate = true;
+}
+function printsTick(dt) {
+  const P = PRINTS, o = P.o; let dirty = false;
+  for (let i = 0; i < P.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; const d = P.data[i], k = Math.max(0, Math.min(1, P.life[i] / 2.5)); o.position.set(d.x, .045, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(.14 * k, 1, .24 * k); o.updateMatrix(); P.m.setMatrixAt(i, o.matrix); dirty = true; }
+  if (dirty) P.m.instanceMatrix.needsUpdate = true;
+}
+function surfaceTick(f, dt) {
+  if (!f.alive || !f.grounded || f.burrow > 0 || (f.floor || 0) > .1) { f.stepD = 0; return; }
+  const sp = Math.hypot(f.v.x, f.v.z); if (sp < .5) return;
+  f.stepD = (f.stepD || 0) + sp * dt; if (f.stepD < .78) return; f.stepD = 0; f.stepSide = -(f.stepSide || 1);
+  const key = Object.keys(MAPS).find(k => MAPS[k] === CUR) || 'temple', foot = f.pos.clone().setY(.08);
+  // puddles from water attacks: splash and get wet
+  for (const d of DECALS) { const c = d.m.material.color; if (c.b > c.r + .2 && d.m.position.distanceTo(foot) < d.m.scale.x * .9) { f.wetT = 2.5; for (let k = 0; k < 10; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-2, 2), R(2, 4), R(-2, 2)), COL.ice, R(.08, .16), .45, 12); shock(foot.clone(), 0x9fdcff, 1.3, .5); break; }
+  }
+  const wet = f.wetT > 0, ice = onIce(f), col = wet ? 0x2a3440 : PRINTCOL[key];
+  if (col != null && !(ice && !wet) && !f.travK) addPrint(f.pos.x, f.pos.z, f.yaw, f.stepSide, col);
+  if (FXK < .6 && Math.random() > FXK) return;
+  if (key === 'sand') for (let k = 0; k < 5; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.sand, R(.15, .3), .5, 3, .6, 1.5);
+  else if (key === 'water') { if (ice) { for (let k = 0; k < 4; k++) glow.emit(foot.clone().add(rv(.3, 0)), rv(1.2, .6), COL.ice, R(.05, .1), .4, 4); if (f.stepSide > 0) shock(foot.clone(), 0xbfeaff, 1.1, .6); } else for (let k = 0; k < 4; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.8, .8), R(.6, 1.4), R(-.8, .8)), COL.air, R(.1, .22), .55, 3, .8, 1); }
+  else if (key === 'fire') for (let k = 0; k < 3; k++) glow.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.6, .6), R(1, 2.5), R(-.6, .6)), Math.random() < .5 ? COL.fire : COL.fire2, R(.05, .1), R(.4, .8), -1);
+  else if (key === 'plant') for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.6, .6), R(.6, 1.2), R(-.6, .6)), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.06, .12), .6, 3);
+  else if (key === 'earth' || key === 'air') for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.5, .5), R(.3, .8), R(-.5, .5)), COL.dirt2, R(.15, .3), .4, 0, .5, 1.5);
+}
+// Lava reacts to impacts in the Fire realm; ice cracks under heavy hits in the Water realm
+function surfaceImpact(p, big) {
+  if (p.y > 1.2) return;
+  if (CUR === MAPS.fire) { for (let k = 0; k < 10 * big; k++) glow.emit(p.clone().setY(.2), new V3(R(-3, 3), R(4, 8), R(-3, 3)), Math.random() < .5 ? COL.fire : COL.fire2, R(.1, .22), R(.6, 1), 14); }
+  else if (CUR === MAPS.water) { const f = { pos: p, grounded: true }; if (onIce(f) && big >= 1.5) { decal(p, 0xe8f8ff, 1.6 * big, 6, .5); for (let k = 0; k < 12; k++) dust.emit(p.clone().setY(.2), new V3(R(-4, 4), R(2, 5), R(-4, 4)), COL.ice, R(.1, .25), .7, 16); } }
+}
 function killProj(i) { const p = projs[i], sh = p.a.shape; burst(p.pos, sh, sh === 'rock' ? 18 : 12);
   if (sh === 'fire' || sh === 'ice' || sh === 'bolt') flashAt(p.pos, IMPACT[sh], sh === 'ice' ? 2.5 : 4, .3, 10);
   if (sh === 'dolphin') shakeAt(p.pos, .3, 9);
   if (p.pos.y < 2.5 && sh !== 'air') shock(p.pos.clone().setY(.08), IMPACT[sh], sh === 'rock' ? 3.2 : 2.2, .35);
   if (sh === 'rock') shakeAt(p.pos, .35, 10);
-  impactFx(p.pos, sh, p.a.big || 1); envReact(p);
+  impactFx(p.pos, sh, p.a.big || 1); envReact(p); surfaceImpact(p.pos, p.a.big || 1);
   sfxImpact(p.pos, sh); scene.remove(p.m); projs.splice(i, 1); }
 // ---------- Team combos, weather, day/night and power-up orbs ----------
 // Team combos: two teammates with different elements hit the same enemy within 1.6s.
@@ -2841,7 +2935,7 @@ function cineCam(L, dt) {
 }
 addEventListener('keydown', e => { if (REPLAY && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) stopReplay(); });
 addEventListener('pointerdown', () => { if (REPLAY) stopReplay(); });
-function clearArena() { clearOrbs(); zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
+function clearArena() { clearOrbs(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -3922,7 +4016,7 @@ function frame(now) {
     sun.position.copy(sunDir).multiplyScalar(100); sun.target.position.set(0, 0, 0);
     menuPad(); settingsPadTick(); mapTick(dt);
     updateFx(dt, menuCam.position); precipTick(dt, menuCam.position);
-    drawViews([{ cam: menuCam, x: 0, w: innerWidth }]);
+    reflRender(menuCam); drawViews([{ cam: menuCam, x: 0, w: innerWidth }]);
   } else {
     if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') toMenu(); else startRound(); } }
@@ -3935,7 +4029,7 @@ function frame(now) {
       if (REPLAY) replayTick(dt); else recordFrame();
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt);
+      updateProjs(dt); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt);
       for (const L of locals) updateCam(L, dt);
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
@@ -3958,6 +4052,7 @@ function frame(now) {
       });
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; const s = toView(p.L, p.p); p.d.style.left = s.x + 'px'; p.d.style.top = s.y + 'px'; if (p.t <= 0) { p.d.remove(); pops.splice(i, 1); } }
       updateFx(dt, locals[0] && locals[0].cam.position); precipTick(dt, locals[0] && locals[0].cam.position);
+      if (locals.length === 1) reflRender(locals[0].cam); else if (REFL) REFL.U.reflK.value = 0;
       drawViews(locals.map(L => ({ cam: L.cam, x: L.x, w: L.w })));
     }
   }
@@ -4136,7 +4231,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
