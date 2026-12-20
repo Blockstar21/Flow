@@ -3693,14 +3693,46 @@ function hedgeGeo(w, h, d) {
   }
   return mergeGeos(parts);
 }
+// Earth's wall: a packed row of six-sided basalt columns of different heights with slanted, broken tops, layered in earth tones
+const BASALT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: true });
+function basaltGeo(w, h, d) {
+  const parts = [], n = Math.max(4, Math.round(w / .72)), cw = w / n;
+  for (let row = 0; row < 2; row++) for (let i = 0; i < n + row; i++) {
+    const x = -w / 2 + (i + (row ? 0 : .5)) * cw + R(-.06, .06), z = (row ? .22 : -.22) * d, ch = h * (row ? R(.55, .9) : R(.8, 1.15)) * (1 - Math.abs(x) / w * .35), r = cw * R(.58, .7);
+    if (Math.abs(x) > w / 2 + .1) continue;
+    const g = new THREE.CylinderGeometry(r * .92, r, ch, 6, 3).translate(0, ch / 2, 0);
+    { const q = g.attributes.position, tilt = R(-.35, .35); for (let k = 0; k < q.count; k++) { const X = q.getX(k), Y = q.getY(k), Z = q.getZ(k); if (Y > ch - .01) q.setY(k, Y + X * tilt + Z * R(-.2, .2)); else q.setXYZ(k, X * (1 + noise(Y * 3 + i, X * 5) * .08), Y, Z * (1 + noise(Z * 5, Y * 3 + i) * .08)); } }
+    g.rotateY(R(0, 1)); g.rotateZ(R(-.05, .05)); g.rotateX(R(-.04, .04)); g.translate(x, 0, z);
+    const base = R(.85, 1.1);
+    paint(g, (c, X, Y, Z) => { const band = Math.floor(Y * 2.2 + noise(X * .5, Z * .5) * 1.2), t = ((band % 3) + 3) % 3; c.setRGB([.3, .22, .36][t] * base, [.24, .17, .28][t] * base, [.2, .14, .22][t] * base); if (Y > ch - .3) c.setRGB(.5 * base, .4 * base, .3 * base); if (Y < .35) c.multiplyScalar(.6); c.convertSRGBToLinear(); });
+    parts.push(g.index ? g.toNonIndexed() : g);
+  }
+  return mergeGeos(parts);
+}
+// Water's wall: a cluster of tall six-sided ice crystals with pointed tips, leaning a little, instead of a flat slab
+function mergeUV(list) {
+  let n = 0; list.forEach(g => n += g.attributes.position.count); const P = new Float32Array(n * 3), U = new Float32Array(n * 2), I = []; let off = 0;
+  list.forEach(g => { P.set(g.attributes.position.array, off * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, off * 2); const gi = g.index ? g.index.array : [...Array(g.attributes.position.count).keys()]; for (const i of gi) I.push(i + off); off += g.attributes.position.count; });
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('uv', new THREE.BufferAttribute(U, 2)); m.setIndex(I); m.computeVertexNormals(); return m;
+}
+function crystalGeo(w, h, d) {
+  const parts = [], n = Math.max(5, Math.round(w / .6));
+  for (let i = 0; i < n; i++) for (let row = 0; row < 2; row++) {
+    if (row && Math.random() < .35) continue;
+    const x = -w / 2 + (i + .5) * w / n + R(-.15, .15), z = (row ? R(.05, .3) : R(-.3, -.05)) * d, ch = h * (row ? R(.45, .8) : R(.75, 1.25)) * (1 - Math.abs(x) / w * .4), r = w / n * R(.45, .62);
+    const tip = r * R(1.3, 2), g = new THREE.CylinderGeometry(r, r * 1.1, ch, 6, 1, true).translate(0, ch / 2, 0), t = new THREE.ConeGeometry(r, tip, 6, 1, true).translate(0, ch + tip / 2, 0);
+    const rz = R(-.2, .2) + x / w * -.3, rx = R(-.12, .12), ry = R(0, 1); for (const gg of [g, t]) { gg.rotateY(ry); gg.rotateZ(rz); gg.rotateX(rx); gg.translate(x, 0, z); }
+    parts.push(g, t);
+  }
+  return mergeUV(parts);
+}
 function spawnWall(o, a, flat, origin) {
-  const g = a.mat === 'plant' ? hedgeGeo(a.w, a.h, a.d2) : new THREE.BoxGeometry(a.w, a.h, a.d2, a.mat === 'stone' || a.mat === 'ice' ? 8 : 1, a.mat === 'stone' || a.mat === 'ice' ? 4 : 1, 1);
-  if (a.mat === 'ice') { // crystal slab: jagged spiky crown, uneven faces
+  const g = a.mat === 'plant' ? hedgeGeo(a.w, a.h, a.d2) : a.mat === 'stone' ? basaltGeo(a.w, a.h, a.d2) : a.mat === 'ice' ? crystalGeo(a.w, a.h, a.d2) : new THREE.BoxGeometry(a.w, a.h, a.d2, a.mat === 'stone' || a.mat === 'ice' ? 8 : 1, a.mat === 'stone' || a.mat === 'ice' ? 4 : 1, 1);
+  if (a.mat === 'ice' && false) { // (old crystal slab, replaced by crystalGeo)
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) * (1 + R(-.25, .35))); if (y > a.h / 2 - .01) p.setY(i, y + Math.abs(Math.sin(x * 2.7 + 1.3)) * .9 + R(0, .35)); else if (y > -a.h / 2 + .01) p.setX(i, x + R(-.1, .1)); }
     g.computeVertexNormals(); }
-  if (a.mat === 'stone') { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) + R(-.12, .12)); p.setY(i, p.getY(i) + R(-.12, .12)); p.setZ(i, p.getZ(i) + R(-.18, .18)); } g.computeVertexNormals(); }
-  g.translate(0, a.h / 2, 0);
-  const m = new THREE.Mesh(g, wallMat[a.mat]);
+  if (a.mat !== 'stone' && a.mat !== 'ice') g.translate(0, a.h / 2, 0);
+  const m = new THREE.Mesh(g, a.mat === 'stone' ? BASALT : wallMat[a.mat]);
   m.castShadow = a.mat !== 'air'; m.receiveShadow = true;
   const p = origin.clone().addScaledVector(flat, 2.3).setY(0);
   const yaw = Math.atan2(flat.x, flat.z);
