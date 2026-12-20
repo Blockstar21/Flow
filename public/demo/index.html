@@ -1862,7 +1862,7 @@ function kitBuild(f, att) {
     both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('steel'), Math.PI, 0, 0, .75, 1, .75), [0, .14, 0]));
     ring('Hips', 6, .17, -.01, (i, a) => mesh(KGEO.tasset(), M('steel'), -.1, a, 0, 1.15, 1.1, 1));
   } else if (el === 'plant') {
-    both(s => att(s + 'Arm', mesh(KGEO.lump(), M('bark'), 0, 0, 0, 2, 1.4, 2), [0, .05, 0]));
+    both(s => att(s + 'Arm', mesh(KGEO.lump(), M('bark'), 0, 0, 0, 1.15, 1.3, 1.15), [0, .13, 0]));
     both((s, sd) => { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const l = mesh(KGEO.leafp(), i % 2 ? M('moss') : M('leaf'), -.9, (i - 1.5) * .7, 0, 1.2, 1.3, 1); l.position.set(0, .09, (i - 1.5) * .05); g.add(l); } att(s + 'Arm', g, [0, .02, 0], 1.2); });
     ring('Hips', 12, .155, -.02, (i, a) => mesh(KGEO.leafp(), i % 3 ? M('leaf') : M('moss'), -.45, a, 0, 1.4, 1.7, 1));
     ring('Neck', 10, .1, -.03, (i, a) => mesh(KGEO.leafp(), i % 2 ? M('leaf') : M('moss'), -1.1, a, 0, .9, .9, 1));
@@ -1891,7 +1891,7 @@ function gearUp(f) {
   const att = (bn, mesh, p, sc = 1) => { const bo = findBone(b.root, bn); if (!bo) return null; mesh.position.set(p[0] * S, p[1] * S, p[2] * S); mesh.scale.multiplyScalar(S * sc); mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); bo.add(mesh); return mesh; };
   b.root.scale.set(...O.build);
   const pads = SG.pads !== undefined ? SG.pads : O.pads;
-  if (pads) for (const side of ['Left', 'Right']) att(side + 'Arm', padMesh(pads), [0, .04, 0], pads === 'rock' ? 1.6 : 1.6);
+  if (pads) for (const side of ['Left', 'Right']) att(side + 'Arm', padMesh(pads), [0, .04, 0], pads === 'rock' ? 1.9 : 1.6);
   if (f.el === 'earth') for (const side of ['Left', 'Right']) att(side + 'ForeArm', padMesh('rock'), [0, .12, 0], 1.25);
   if (f.el === 'fire' || f.el === 'water' || f.el === 'air') att('Hips', new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 6, 20).rotateX(Math.PI / 2), f.el === 'fire' ? gm('ember', {}) : gm('sash' + f.el, { color: f.el === 'water' ? 0x5ec8d8 : 0xffffff, roughness: .6 })), [0, .08, 0]);
   if (f.el === 'air') att('Neck', new THREE.Mesh(new THREE.TorusGeometry(.1, .04, 6, 16).rotateX(Math.PI / 2), gm('scarf', { color: 0xdfe8ee, roughness: .9 })), [0, .02, 0]);
@@ -2896,7 +2896,7 @@ const IMPACT = { bolt: 0xffe14a, trident: 0x6fe8d0, dolphin: 0x6fe8d0, tsunami: 
 const TRAIL = { fire: C(0xffa040), ice: C(0x9fe0ff), rock: C(0xb08a60), air: C(0xffffff), gust: C(0xffffff) };
 // Physical debris chunks (pooled) and ground decals (scorch marks, puddles, frost)
 const DEBRIS = [], DECALS = [], debGeo = new THREE.DodecahedronGeometry(.16, 0), decGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
-const debMat = { rock: new THREE.MeshStandardMaterial({ color: 0x7a5e44, flatShading: true, roughness: .95 }), ice: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .5, flatShading: true, roughness: .1 }), ember: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .9, .3), toneMapped: false }) };
+const debMat = { rock: new THREE.MeshStandardMaterial({ color: 0x7a5e44, flatShading: true, roughness: .95 }), ice: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .5, flatShading: true, roughness: .1 }), ember: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .9, .3), toneMapped: false }), metal: new THREE.MeshStandardMaterial({ color: 0xc8d2dc, flatShading: true, roughness: .3, metalness: .7 }) };
 function debris(p, kind, n, spd = 6) {
   for (let k = 0; k < n; k++) {
     if (FXK < 1 && Math.random() > FXK) continue;
@@ -2904,17 +2904,49 @@ function debris(p, kind, n, spd = 6) {
     d.on = true; d.t = R(1.1, 1.8); d.m.material = debMat[kind]; d.m.visible = true; d.m.position.copy(p).add(rv(.25, .2)); d.m.scale.setScalar(R(.6, 1.5)); d.v.set(R(-1, 1), R(.6, 1.4), R(-1, 1)).multiplyScalar(spd); d.spin = R(4, 12);
   }
 }
-function decal(p, col, r, life, op = .55, add = false) {
-  if (p.y > 1.2) return;
-  const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
-  m.position.set(p.x, .05, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
-  if (DECALS.length > 24) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
+// Painted ground marks, one look per element: cracks, frost, scorch, wet splashes, ink, glyphs, ripples
+const DTEX = {};
+function decalTex(kind) {
+  if (DTEX[kind]) return DTEX[kind];
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), h = N / 2;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const blob = (r, pts, jit, a) => { x.beginPath(); for (let i = 0; i <= pts; i++) { const t = i / pts * Math.PI * 2, rr = r * rnd(1 - jit, 1 + jit); i ? x.lineTo(h + Math.cos(t) * rr, h + Math.sin(t) * rr) : x.moveTo(h + Math.cos(t) * rr, h + Math.sin(t) * rr); } x.closePath(); x.fillStyle = `rgba(255,255,255,${a})`; x.fill(); };
+  const soft = (r0, r1, a) => { const g = x.createRadialGradient(h, h, r0, h, h, r1); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, N, N); };
+  const fork = (x0, y0, ang, len, w, depth) => { let px = x0, py = y0; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); const st = 6; for (let i = 0; i < st; i++) { ang += rnd(-.5, .5); px += Math.cos(ang) * len / st; py += Math.sin(ang) * len / st; x.lineTo(px, py); if (depth > 0 && Math.random() < .35) fork(px, py, ang + rnd(-.9, .9), len * .45, w * .6, depth - 1); } x.stroke(); };
+  x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+  if (kind === 'crack') { soft(0, h * .5, .5); for (let i = 0; i < 7; i++) fork(h, h, i / 7 * 6.28 + rnd(-.3, .3), h * rnd(.6, .95), 3.2, 2); }
+  else if (kind === 'scorch') { soft(0, h * .95, .85); blob(h * .55, 22, .35, .6); for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), d = rnd(h * .5, h * .9); x.beginPath(); x.arc(h + Math.cos(a) * d, h + Math.sin(a) * d, rnd(2, 6), 0, 7); x.fillStyle = 'rgba(255,255,255,.5)'; x.fill(); } }
+  else if (kind === 'embers') { for (let i = 0; i < 9; i++) fork(h, h, rnd(0, 6.28), h * rnd(.3, .7), 2.2, 1); soft(0, h * .3, .9); }
+  else if (kind === 'frost') { soft(0, h * .7, .35); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + rnd(-.1, .1), L = h * rnd(.55, .95); x.lineWidth = 2.2; x.beginPath(); x.moveTo(h, h); x.lineTo(h + Math.cos(a) * L, h + Math.sin(a) * L); x.stroke(); for (let k = 1; k < 4; k++) { const d = L * k / 4, bx = h + Math.cos(a) * d, by = h + Math.sin(a) * d, bl = L * .22 * (1 - k / 5); x.lineWidth = 1.4; for (const sg of [-1, 1]) { x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + Math.cos(a + sg * .7) * bl, by + Math.sin(a + sg * .7) * bl); x.stroke(); } } } }
+  else if (kind === 'wet') { blob(h * .62, 26, .22, .55); for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), d = rnd(h * .65, h * .95); x.beginPath(); x.arc(h + Math.cos(a) * d, h + Math.sin(a) * d, rnd(1.5, 5), 0, 7); x.fillStyle = 'rgba(255,255,255,.6)'; x.fill(); } }
+  else if (kind === 'ring') { x.lineWidth = 5; x.beginPath(); x.arc(h, h, h * .8, 0, 7); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(h, h, h * .62, 0, 7); x.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; x.save(); x.translate(h + Math.cos(a) * h * .71, h + Math.sin(a) * h * .71); x.rotate(a); x.fillStyle = '#fff'; x.fillRect(-3, -6, 6, 12); x.restore(); } x.lineWidth = 2.5; for (const o of [0, Math.PI / 3]) { x.beginPath(); for (let i = 0; i < 3; i++) { const a = o + i / 3 * 6.283; const px = h + Math.cos(a) * h * .5, py = h + Math.sin(a) * h * .5; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.stroke(); } soft(0, h * .35, .6); }
+  else if (kind === 'ink') { blob(h * .48, 30, .45, .85); for (let i = 0; i < 10; i++) { const a = rnd(0, 6.28), d = rnd(h * .45, h * .9); x.beginPath(); x.arc(h + Math.cos(a) * d, h + Math.sin(a) * d, rnd(2, 7), 0, 7); x.fillStyle = 'rgba(255,255,255,.8)'; x.fill(); x.lineWidth = rnd(2, 4); x.beginPath(); x.moveTo(h + Math.cos(a) * h * .4, h + Math.sin(a) * h * .4); x.lineTo(h + Math.cos(a) * d, h + Math.sin(a) * d); x.stroke(); } }
+  else if (kind === 'ripple') { for (let r = h * .9; r > 6; r -= rnd(6, 10)) { x.lineWidth = rnd(1.5, 3.5); x.strokeStyle = `rgba(255,255,255,${.25 + (1 - r / h) * .5})`; x.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40 * 6.28, rr = r + Math.sin(t * 5 + r) * 2; i ? x.lineTo(h + Math.cos(t) * rr, h + Math.sin(t) * rr) : x.moveTo(h + Math.cos(t) * rr, h + Math.sin(t) * rr); } x.stroke(); } soft(0, h * .5, .4); }
+  else if (kind === 'leaves') { soft(0, h * .7, .35); for (let i = 0; i < 16; i++) { const a = rnd(0, 6.28), d = rnd(4, h * .85); x.save(); x.translate(h + Math.cos(a) * d, h + Math.sin(a) * d); x.rotate(rnd(0, 6.28)); x.beginPath(); x.ellipse(0, 0, rnd(3, 5), rnd(7, 11), 0, 0, 7); x.fillStyle = `rgba(255,255,255,${rnd(.6, 1)})`; x.fill(); x.restore(); } }
+  else if (kind === 'scratch') { for (let i = 0; i < 9; i++) { const a = rnd(-.4, .4) + (i % 2) * Math.PI, L = rnd(h * .5, h * .9), o = rnd(-h * .4, h * .4); x.lineWidth = rnd(1, 2.5); x.beginPath(); x.moveTo(h - Math.cos(a) * L * .5 - Math.sin(a) * o, h - Math.sin(a) * L * .5 + Math.cos(a) * o); x.lineTo(h + Math.cos(a) * L * .5 - Math.sin(a) * o, h + Math.sin(a) * L * .5 + Math.cos(a) * o); x.stroke(); } soft(0, h * .3, .5); }
+  else soft(0, h, 1);
+  const t = new THREE.CanvasTexture(c); return DTEX[kind] = t;
 }
+function decal(p, col, r, life, op = .55, add = false, kind) {
+  if (p.y > 1.2) return;
+  const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, map: kind ? decalTex(kind) : null, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
+  m.position.set(p.x, .05 + DECALS.length * .0005, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
+  if (DECALS.length > (MOBILE ? 18 : 30)) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
+}
+// Every element leaves its own mark where it lands
 function impactFx(p, sh, big) {
-  if (sh === 'rock' || sh === 'spikeline') debris(p, 'rock', Math.round(7 * big), 6);
-  else if (sh === 'ice') { debris(p, 'ice', Math.round(6 * big), 5); decal(p, 0xcfefff, 1.2 * big, 5, .45); }
-  else if (sh === 'fire') { debris(p, 'ember', Math.round(5 * big), 5); decal(p, 0x120a06, 1.1 * big, 5, .6); for (let k = 0; k < 6; k++) glow.emit(p.clone().add(rv(.4, 0)), new V3(R(-.3, .3), R(1.5, 3), R(-.3, .3)), COL.smoke, R(.5, .9), R(.6, 1), -.5, .25, 2); }
-  else if (sh === 'tsunami' || sh === 'water') { decal(p, 0x2a6a9a, 1.6 * big, 3, .5); for (let k = 0; k < 16; k++) glow.emit(p.clone().setY(.2), new V3(R(-3, 3), R(4, 8), R(-3, 3)), k % 2 ? COL.ice : COL.ice2, R(.15, .3), .7, 18, .9); }
+  const up = (n, c, sp, sz, life, grav, a = 1) => { for (let k = 0; k < n; k++) glow.emit(p.clone().setY(Math.max(.15, p.y)), new V3(R(-sp, sp), R(sp * .6, sp * 1.6), R(-sp, sp)), c, sz * R(.7, 1.3), life * R(.7, 1.2), grav, a); };
+  if (sh === 'rock' || sh === 'spikeline') { debris(p, 'rock', Math.round(7 * big), 6); decal(p, 0x1c140e, 1.3 * big, 7, .7, false, 'crack'); }
+  else if (sh === 'ice') { debris(p, 'ice', Math.round(6 * big), 5); decal(p, 0xdff6ff, 1.4 * big, 6, .75, false, 'frost'); decal(p, 0x3a90c0, .8 * big, 1.2, .5, true); }
+  else if (sh === 'fire') { debris(p, 'ember', Math.round(5 * big), 5); decal(p, 0x0e0805, 1.25 * big, 7, .75, false, 'scorch'); decal(p, 0xff5a10, 1.1 * big, 2.2, .9, true, 'embers'); for (let k = 0; k < 6; k++) glow.emit(p.clone().add(rv(.4, 0)), new V3(R(-.3, .3), R(1.5, 3), R(-.3, .3)), COL.smoke, R(.5, .9), R(.6, 1), -.5, .25, 2); }
+  else if (sh === 'tsunami' || sh === 'water' || sh === 'dolphin' || sh === 'trident' || sh === 'sea') { decal(p, 0x1d4a6a, 1.6 * big, 4, .55, false, 'wet'); for (let k = 0; k < 16; k++) glow.emit(p.clone().setY(.2), new V3(R(-3, 3), R(4, 8), R(-3, 3)), k % 2 ? COL.ice : COL.ice2, R(.15, .3), .7, 18, .9); }
+  else if (sh === 'bolt') { decal(p, 0x0c0a08, 1.2 * big, 6, .65, false, 'scorch'); decal(p, 0xffe14a, 1.5 * big, .9, 1, true, 'crack'); up(14, COL.bolt || C(0xffe14a), 6, .12, .35, 20); }
+  else if (sh === 'blade') { debris(p, 'metal', Math.round(4 * big), 6); decal(p, 0x2a2e34, 1 * big, 5, .6, false, 'scratch'); up(18, COL.metal, 7, .09, .45, 26); up(6, COL.light2, 4, .14, .25, 10); }
+  else if (sh === 'vine' || sh === 'thorn') { decal(p, 0x2f6a28, 1.3 * big, 6, .8, false, 'leaves'); for (let k = 0; k < 10; k++) dust.emit(p.clone().setY(.4), new V3(R(-2.5, 2.5), R(2, 4.5), R(-2.5, 2.5)), k % 2 ? COL.leaf : COL.leaf2, R(.12, .22), R(1, 1.6), 3, .9); }
+  else if (sh === 'shade') { decal(p, 0x0a0612, 1.4 * big, 6, .8, false, 'ink'); decal(p, 0x6a4ad0, 1.2 * big, 1.4, .7, true, 'ink'); up(10, COL.shade, 2.5, .25, .8, -2, .8); }
+  else if (sh === 'light') { decal(p, 0xffe9a0, 1.6 * big, 2.4, .9, true, 'ring'); up(14, COL.light, 3, .14, .7, -3); }
+  else if (sh === 'sand') { decal(p, 0x8a6a3a, 1.5 * big, 6, .6, false, 'ripple'); for (let k = 0; k < 14; k++) dust.emit(p.clone().setY(.3), new V3(R(-3, 3), R(2, 5), R(-3, 3)), k % 2 ? COL.sand : COL.sand2, R(.12, .25), R(.6, 1.1), 12, .9); }
+  else if (sh === 'tornado' || sh === 'gust' || sh === 'air') { if (p.y < 1.2) decal(p, 0xffffff, 1.6 * big, 1.6, .35, true, 'ripple'); }
 }
 function updateDebris(dt) {
   for (const d of DEBRIS) { if (!d.on) continue; d.t -= dt; d.v.y -= 22 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += d.spin * dt; d.m.rotation.z += d.spin * .7 * dt;
@@ -2970,8 +3002,8 @@ Object.assign(ESC, {
 });
 Object.assign(TAUNT_LINES, { metal: ['Forged for this', 'Steel never bends'], plant: ['Watch me grow', 'Rooted and ready'], shadow: ['You never saw me', 'Fear the dark'], light: ['Too bright?', 'Shine on'], sand: ['Lost in the dunes', 'Time runs out'] });
 Object.assign(OUTFIT, {
-  metal: { build: [1.12, 1.03, 1.12], pads: null, chest: 'rock', head: null, cape: null, aura: 'sparks' },
-  plant: { build: [.98, 1.02, .98], pads: null, head: null, cape: { col: 0x2f7a3a, w: .44, h: .75 }, aura: 'leaves' },
+  metal: { build: [1.12, 1.03, 1.12], pads: null, chest: 'rock', head: 'crest', cape: null, aura: 'sparks' },
+  plant: { build: [.98, 1.02, .98], pads: 'jade', head: 'laurel', cape: { col: 0x2f7a3a, w: .44, h: .75 }, aura: 'leaves' },
   shadow: { build: [.96, 1.03, .96], pads: null, head: 'hood', hood: 0x1a1428, cape: { col: 0x14101e, em: 0x1a0a3a, w: .5, h: .9 }, aura: 'shade' },
   light: { build: [1, 1.02, 1], pads: 'gold', head: 'halo', cape: { col: 0xf8f2dc, em: 0x3a3010, w: .48, h: .85, robe: 1 }, aura: 'motes' },
   sand: { build: [1, 1, 1], pads: null, head: 'hood', hood: 0xc8a060, cape: { col: 0xc8a060, w: .44, h: .7 }, aura: 'sandgrains' }
