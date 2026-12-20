@@ -3073,6 +3073,13 @@ class F {
       const frozen = state !== 'play';
       const spd = frozen || this.root > 0 ? 0 : 8.5 * (this.E.spd || 1) * (this.sprint ? (this.trav ? 1.55 : 1.35) : 1) * (this.slideT > 0 ? .5 : 1) * (this.slow > 0 ? .5 : 1) * (this.burrow > 0 ? 1.6 : 1) * (this.streamT > 0 ? .45 : 1) * (this.blocking ? .35 : 1) * (this.haste > 0 ? 1.3 : 1) * (this.charging > 0 ? .55 : 1);
       // Movement feel: quick but smooth acceleration on the ground, momentum in the air
+      // pivot: reverse hard while sprinting and you plant a foot and spin around, keeping most of your speed instead of slowing to a stop first
+      { this.pivotCd = (this.pivotCd || 0) - dt; if (this.pivotT > 0) this.pivotT -= dt;
+        const hs = Math.hypot(this.hv.x, this.hv.z), ml = this.mv.length();
+        if (this.grounded && spd > 0 && this.sprint && hs > 8 && ml > .7 && this.pivotCd <= 0 && this.slideT <= 0 && this.dodgeT <= 0 && (this.hv.x * this.mv.x + this.hv.z * this.mv.z) / (hs * ml) < -.55) {
+          const ox = this.hv.x / hs, oz = this.hv.z / hs; this.hv.set(this.mv.x / ml, 0, this.mv.z / ml).multiplyScalar(hs * .72); this.pivotT = .24; this.pivotCd = .45; this.pivotS = Math.sign(ox * this.mv.z - oz * this.mv.x) || 1;
+          for (let k = 0; k < 12; k++) dust.emit(this.pos.clone().setY(.12).add(rv(.3, 0)), new V3(ox, 0, oz).multiplyScalar(R(2, 4)).add(new V3(0, R(.5, 1.4), 0)), COL.dirt2, R(.3, .55), R(.35, .55), 0, .6, 1);
+          if (typeof sfxLand === 'function') sfxLand(this); } }
       if (spd === 0 || this.burrow > 0) this.hv.set(this.mv.x * spd, 0, this.mv.z * spd);
       else { const g = this.grounded, acc = g ? (this.slideT > 0 ? 1.2 : (this.mv.lengthSq() > .01 ? 16 : 22)) * (onIce(this) ? .16 : 1) : 6; this.hv.lerp(tmpMv.set(this.mv.x * spd, 0, this.mv.z * spd), 1 - Math.exp(-acc * dt)); }
       this.pos.x += (this.hv.x + this.kb.x) * dt;
@@ -3159,6 +3166,7 @@ class F {
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); const u = this.shield.material.uniforms; if (u) { u.op.value = .9 + Math.sin(GT.value * 10) * .1; u.hit.value = Math.max(0, u.hit.value - 1 / 60 * 2.5); } } }
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
+    if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .16; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
     if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
     // knockdown: a heavy hit throws the fighter flat, a thud of dust when they land, then they spring back up
@@ -5863,7 +5871,8 @@ function pickLock(L, exclude) {
 }
 function pLock(L) { if (!L || state === 'menu') return; L.lock = L.lock ? null : pickLock(L); if (L.lock) callout(L, 'Locked on ' + L.lock.name); }
 function pDodge(L) { if (!L) return; const f = L.f; const dir = f.mv.lengthSq() > .01 ? f.mv : new V3(-Math.sin(L.yaw), 0, -Math.cos(L.yaw)); f.dodge(dir); }
-function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.launched > 0 && !f.grounded) { airTech(f); return; } const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { hopChain(f, L); f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
+const _jr = new V3();
+function pJump(L) { if (!L || !L.f.alive || state !== 'play') return; if (L.auraHold && L.f.aura >= 35) { L.comboUsed = true; if (L.f.cast(5, L.aimDir())) return; } const f = L.f; if (f.launched > 0 && !f.grounded) { airTech(f); return; } const nearGround = f.vy < 0 && f.pos.y - (f.floor || 0) < .7; if (f.grounded || (f.coyote > 0 && f.vy <= 0)) { { const hs = Math.hypot(f.hv.x, f.hv.z), ml = f.mv.length(); if (hs > 1 && ml > .3) { f.hv.lerp(_jr.set(f.mv.x / ml * hs, 0, f.mv.z / ml * hs), .65); } } hopChain(f, L); f.vy = 11.5; f.coyote = 0; f.jumpCut = true; L.jumpBuf = 0; if (f.slideT > 0) { f.slideT = 0; f.kb.addScaledVector(f.hv.clone().setY(0).normalize(), 8); callout(L, 'Slide jump'); } } else if (nearGround && f.wallT <= 0) { L.jumpBuf = .15; } else if (f.wallT > 0 && f.wallJ < 2 && f.root <= 0) { f.wallJ++; f.vy = 12.5; f.kb.copy(f.wallN).multiplyScalar(15); for (let k = 0; k < 10; k++) dust.emit(f.pos.clone().add(new V3(0, 1, 0)).addScaledVector(f.wallN, -.4), rv(2, 1), COL.dirt2, R(.3, .6), .4, 0, .6, 1); sfxLand(f); f.flipT = .5; f.wallRun = 0; callout(L, 'Wall jump'); } else if (f.cd[9] <= 0) { const dir = f.mv.lengthSq() > .01 ? f.mv.clone() : L.aimDir(); f.cast(9, dir); } }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'menu' || !locals.length) return;
