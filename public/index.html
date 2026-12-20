@@ -89,6 +89,25 @@ canvas{display:block;position:fixed;inset:0}
 #ready .go{font-size:22px;padding:12px 34px;margin-top:8px}#ready .who{font-size:14px;line-height:1.6;margin-top:8px;opacity:.9}#ready .who b{color:#7dff9a}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(36px,8vw,72px);text-shadow:0 4px 20px #000a;line-height:1.05;pointer-events:none}
 #banner small{display:block;font-size:18px;font-weight:500;margin-top:8px}
+#banner .bt{display:inline-block;position:relative;padding:0 .12em;font-style:italic;background:linear-gradient(180deg,#fff 0%,#fff 38%,#ffd88a 62%,#ff9a3c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #0008) drop-shadow(0 0 18px #ff9a3c66);animation:banIn .45s cubic-bezier(.2,1.4,.4,1) both}
+#banner .bt.k-cd{font-size:1.5em;font-style:normal;animation:banSlam .5s cubic-bezier(.15,1.5,.4,1) both}
+#banner .bt.k-fight{font-size:1.35em;letter-spacing:.06em;background:linear-gradient(180deg,#fff7d6 0%,#ffe066 35%,#ff7a1a 70%,#c81d1d 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #000a) drop-shadow(0 0 22px #ff6a1aaa);animation:banFight .6s cubic-bezier(.2,1.6,.4,1) both}
+#banner .bt.k-win{background:linear-gradient(180deg,#fffbe6 0%,#ffe9a0 40%,#f5b83d 70%,#b8741a 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #0009) drop-shadow(0 0 24px #ffc84a88)}
+#banner .bt.k-lose{background:linear-gradient(180deg,#f2f6ff 0%,#c9d6ee 45%,#7d8fb3 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #000a) drop-shadow(0 0 18px #6d8cff55)}
+#banner .bt.k-msg{background:linear-gradient(180deg,#fff,#dfe8ff);-webkit-background-clip:text;background-clip:text}
+#banner .bt.k-fight::after,#banner .bt.k-win::after{content:'';position:absolute;inset:-10% -20%;background:linear-gradient(105deg,transparent 40%,#fff9 50%,transparent 60%);mix-blend-mode:overlay;animation:banSheen .9s .15s ease-out both;pointer-events:none}
+#banner .band{position:absolute;left:0;right:0;top:50%;height:1.25em;transform:translateY(-62%);z-index:-1;opacity:0;pointer-events:none}
+#banner .band.k-fight{background:linear-gradient(90deg,transparent,#7a1a0acc 18%,#c2410ce6 50%,#7a1a0acc 82%,transparent);box-shadow:0 0 40px #ff6a1a66;animation:banBand .6s ease-out both}
+#banner .band.k-win{background:linear-gradient(90deg,transparent,#5a3a08cc 20%,#8a5a10e0 50%,#5a3a08cc 80%,transparent);animation:banBand .6s ease-out both}
+#banner .band.k-lose{background:linear-gradient(90deg,transparent,#141c30cc 20%,#24304ee6 50%,#141c30cc 80%,transparent);animation:banBand .6s ease-out both}
+#banner .band.k-cd{inset:auto;left:50%;top:50%;width:2.2em;height:2.2em;border-radius:50%;border:4px solid #ffd27a;transform:translate(-50%,-55%);animation:banRing .7s ease-out both}
+#banner small.k-cd{font-size:16px;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
+@keyframes banIn{0%{transform:scale(1.6);opacity:0;filter:blur(6px)}100%{transform:none;opacity:1}}
+@keyframes banSlam{0%{transform:scale(3);opacity:0}55%{transform:scale(.9);opacity:1}75%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes banFight{0%{transform:scale(2.6) skewX(-8deg);opacity:0}50%{transform:scale(.94) skewX(-8deg);opacity:1}100%{transform:scale(1) skewX(-8deg)}}
+@keyframes banSheen{0%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
+@keyframes banBand{0%{transform:translateY(-62%) scaleX(0);opacity:0}100%{transform:translateY(-62%) scaleX(1);opacity:1}}
+@keyframes banRing{0%{transform:translate(-50%,-55%) scale(.4);opacity:1}100%{transform:translate(-50%,-55%) scale(1.6);opacity:0}}
 #quit{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;pointer-events:auto;font:500 14px Rubik;background:#1d140c99;color:#fff;border:1px solid #fff3;border-radius:999px;padding:10px 16px;min-height:40px;cursor:pointer}
 #menu{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(180deg,#1d140c55,#1d140cdd 70%);pointer-events:auto;user-select:text}
 #menu .wrap{max-width:980px;width:100%}
@@ -4688,7 +4707,17 @@ function popNum(p, n, c, k) {
 }
 function feed(t) { if (REPLAY) return; const d = document.createElement('div'); d.textContent = t; $('feed').prepend(d); setTimeout(() => d.remove(), 4000); }
 function callout(L, t) { L.call.textContent = t; L.call.style.opacity = 1; L.callT = 1.1; }
-function banner(t, s = '') { const b = $('banner'); b.textContent = t || ''; if (s) { const sm = document.createElement('small'); sm.textContent = s; b.append(sm); } }
+// banners animate: countdown numbers slam in, "Fight!" bursts on a fiery strip, wins shine gold and losses go cool
+const BANWIN = /^(Victory|Round won|Stage cleared|Chapter cleared|Player \d)/, BANLOSE = /^(Defeat|Defeated|Round lost)/;
+function banner(t, s = '') {
+  const b = $('banner'), key = (t || '') + '|' + s; if (b.dataset.k === key) return; b.dataset.k = key; b.textContent = '';
+  if (!t) return;
+  const kind = /^\d+$/.test(t) ? 'cd' : t === 'Fight!' ? 'fight' : BANWIN.test(t) ? 'win' : BANLOSE.test(t) ? 'lose' : t === 'CLASH!' ? 'fight' : 'msg';
+  const band = document.createElement('i'); band.className = 'band k-' + kind; b.append(band);
+  const sp = document.createElement('span'); sp.className = 'bt k-' + kind; sp.textContent = t; b.append(sp);
+  if (s) { const sm = document.createElement('small'); sm.className = 'k-' + kind; sm.textContent = s; b.append(sm); }
+}
+
 const proj2 = new V3();
 function toView(L, p) { proj2.copy(p).project(L.cam); return { x: (proj2.x * .5 + .5) * L.w, y: (-proj2.y * .5 + .5) * innerHeight, on: proj2.z < 1 && proj2.z > -1 }; }
 const touchy = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -5940,7 +5969,7 @@ function xrTick(L, dt) {
   if (R) { R.c.updateMatrixWorld(true); XR.aimPos.setFromMatrixPosition(R.c.matrixWorld); R.c.getWorldQuaternion(_xq); XR.aimDir.set(0, 0, -1).applyQuaternion(_xq).normalize(); }
   if (f.alive && f.castT <= 0 && f.mv.lengthSq() < .01) f.yaw = L.yaw;
   XR.hudT -= dt; if (XR.hudT <= 0) { XR.hudT = .12; xrHud(L); }
-  const bt = $('banner').firstChild ? $('banner').textContent : ''; xrBanner(state === 'play' && !bt ? '' : bt.replace(/(\d+\s*–\s*\d+)$/, '\n$1'));
+  const bt = $('banner').firstChild ? [...$('banner').children].map(e => e.textContent).filter(Boolean).join(' ') : ''; xrBanner(state === 'play' && !bt ? '' : bt.replace(/(\d+\s*–\s*\d+)$/, '\n$1'));
 }
 function xrPulse(strong, ms) {
   if (!XR.session) return;
@@ -6058,7 +6087,7 @@ function frame(now) {
     if (MHERO) { menuHeroDrop(); MHERO_K = ''; }
     if (BEAT) beatTick();
     if (state === 'ready') readyTick();
-    if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!'); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
+    if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); if (n === 0) for (const f of fighters) if (f.alive) { shock(f.pos.clone().setY(.08), f.E.col, 2.4, .4); for (let k = 0; k < 14; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(0, .3), R(-.5, .5))), new V3(R(-1, 1), R(2, 5), R(-1, 1)), new THREE.Color(f.E.col).multiplyScalar(1.4), R(.07, .14), R(.35, .6)); } } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!', timer > .5 && !STG ? 'Round ' + (score[0] + score[1] + 1) : ''); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') { if (!storyAdvance()) toMenu(); } else startRound(); } }
     if (state !== 'menu') {
       helpPad(); tutTick(dt); practiceTick(dt); storyTick(dt);
