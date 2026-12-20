@@ -232,6 +232,20 @@ select,input{background:#140d08d0;border-color:#ffffff30}
 @keyframes hplow{from{filter:brightness(1)}to{filter:brightness(1.35)}}
 .phud.split .hpbox{width:min(230px,44%);padding:6px 10px 8px}
 @media (prefers-reduced-motion:reduce){.hpbar.low .hpfill{animation:none}}
+#reward{position:fixed;left:50%;bottom:clamp(90px,20vh,200px);transform:translate(-50%,20px);z-index:15;min-width:min(340px,90vw);max-width:92vw;padding:14px 18px;border-radius:18px;background:linear-gradient(160deg,#2a1d12f2,#160f0af2);border:1px solid #ffd27a55;box-shadow:0 12px 40px #000a,0 0 0 1px #0006 inset,0 0 30px #ffb34722;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s}
+#reward.in{opacity:1;transform:translate(-50%,0)}#reward.out{opacity:0;transform:translate(-50%,10px)}#reward.hide{display:none}
+#reward .rwh{display:flex;align-items:baseline;gap:10px}#reward .rwh b{font-size:26px;font-weight:800;background:linear-gradient(90deg,#ffe08a,#ff9a3c);-webkit-background-clip:text;background-clip:text;color:transparent}#reward .rwh span{opacity:.8}
+#reward .rwl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:6px;font-size:14px}#reward .rwl em{font-style:normal}#reward .rwl em b{color:#ffd27a}#reward .rwl small{opacity:.7}
+#reward .rwl i{grid-column:1/-1;height:10px;border-radius:9px;background:#fff2;overflow:hidden}#reward .rwl u{display:block;height:100%;background:linear-gradient(90deg,var(--sun,#ffb347),#d97bff);transition:width 1.2s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 10px #ffb347aa}
+#reward .rwm{margin-top:8px;color:#9fe2ff;font-weight:600}#reward .rwu{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#reward .rwu span{display:flex;flex-direction:column;padding:6px 10px;border-radius:10px;background:#ffd27a1f;border:1px solid #ffd27a66;font-weight:600;animation:rwpop .5s .3s both}#reward .rwu small{font-size:10px;text-transform:uppercase;letter-spacing:.08em;opacity:.7;font-weight:500}#reward .rwn{margin-top:6px;font-size:12px;opacity:.65}
+@keyframes rwpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.tagz small.ti{display:block;font-size:10px;font-weight:500;color:#ffd27a;opacity:.85;margin-top:-1px}
+.skins button.mst{border-style:dashed}.skins button.mst[aria-pressed=true]{border-style:solid}
+.ptitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0 2px}.ptitle b{color:#ffd27a}.ptitle span{font-size:13px;opacity:.75}
+.rtrack{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-behavior:smooth;scrollbar-width:thin}.rc{flex:0 0 96px;display:grid;justify-items:center;gap:3px;padding:8px 6px;border-radius:12px;background:#ffffff0a;border:1px solid #fff2;text-align:center;opacity:.5}.rc.got{opacity:1;background:#ffd27a14;border-color:#ffd27a55}.rc.nx{opacity:1;border-color:#9fe2ff;box-shadow:0 0 12px #9fe2ff44}
+.rc small{font-size:11px;opacity:.75}.rc b{font-size:12px;line-height:1.15}.rc em{font-size:10px;font-style:normal;text-transform:uppercase;letter-spacing:.06em;opacity:.6}.rc i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px}.rc i.sw{background:var(--c);box-shadow:0 0 0 2px #0006 inset}.rc i.tt{background:#ffd27a33;color:#ffd27a}.rc i.fxi{background:#9a7cff33;color:#cdb8ff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:6px 11px;border-radius:999px;background:#0006;border:1.5px solid #fff3;color:#fff;font:500 13px Rubik;cursor:pointer;min-height:0}.chips button[aria-pressed=true]{border-color:#ffd27a;background:#ffd27a22}.chips button:disabled{opacity:.42;cursor:default}.chips small{opacity:.8}
+.mast{display:grid;gap:6px}.mr{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;align-items:center;padding:7px 10px;border-radius:10px;background:#ffffff0a;border-left:3px solid var(--el)}.mr .mi{grid-row:span 3;font-size:20px;text-align:center}.mr em{font-style:normal;font-size:12px;color:var(--el);font-weight:600}.mr i{grid-column:2/-1;height:6px;border-radius:6px;background:#fff2;overflow:hidden}.mr u{display:block;height:100%;background:var(--el)}.mr small{grid-column:2/-1;font-size:11px;opacity:.7}
 </style>
 </head>
 <body>
@@ -249,6 +263,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
   <div id="help" class="hide"><div class="box" id="helpbox"></div></div>
   <div id="feed"></div>
   <div id="banner"></div>
+  <div id="reward" class="hide" aria-live="polite"></div>
   <div id="ready" class="hide"><div class="who"></div><button class="go" id="readyBtn">Ready</button></div>
   <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"></div></div>
 </div>
@@ -447,29 +462,115 @@ const COMBO = {
   poseidon: [{ n: 'Coral tower', d: 'Raises a coral pillar of the deep under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'poseidon' },
          { n: 'Leviathan', d: 'A giant sea beast that leaps out and crushes enemies', k: 'proj', ac: 25, cd: 1, shape: 'dolphin', big: 2.6, dmg: 22, spd: 30, r: 1.6, kb: 20, splash: 4.5, grav: 6, life: 2.2 }]
 };
+// ---------- Progression: levels unlock skins, titles and effects; playing an element earns its mastery ----------
 const SKINS = [
-  { id: 'team', n: 'Team colors', need: 0 },
-  { id: 'shadow', n: 'Shadow', need: 1, col: 0x1c1c24, rough: .6 },
-  { id: 'frost', n: 'Frost', need: 3, col: 0xeaf6ff, rough: .2, metal: .1 },
-  { id: 'magma', n: 'Magma', need: 5, col: 0x3a1008, em: 0xff3a00, emI: .55 },
-  { id: 'jade', n: 'Jade', need: 8, col: 0x2f9e6a, rough: .25, metal: .2 },
-  { id: 'gold', n: 'Gold', need: 12, col: 0xe8b84a, rough: .22, metal: 1 },
-  { id: 'galaxy', n: 'Galaxy', need: 16, col: 0x2a1450, em: 0x8a4aff, emI: .5 },
-  { id: 'chrome', n: 'Chrome', need: 25, col: 0xdfe6ee, rough: .08, metal: 1 }];
+  { id: 'team', n: 'Team colors', need: 0, lv: 1 },
+  { id: 'shadow', n: 'Shadow', need: 1, lv: 3, col: 0x1c1c24, rough: .6 },
+  { id: 'frost', n: 'Frost', need: 3, lv: 5, col: 0xeaf6ff, rough: .2, metal: .1 },
+  { id: 'magma', n: 'Magma', need: 5, lv: 8, col: 0x3a1008, em: 0xff3a00, emI: .55 },
+  { id: 'jade', n: 'Jade', need: 8, lv: 10, col: 0x2f9e6a, rough: .25, metal: .2 },
+  { id: 'gold', n: 'Gold', need: 12, lv: 13, col: 0xe8b84a, rough: .22, metal: 1 },
+  { id: 'galaxy', n: 'Galaxy', need: 16, lv: 16, col: 0x2a1450, em: 0x8a4aff, emI: .5 },
+  { id: 'chrome', n: 'Chrome', need: 25, lv: 20, col: 0xdfe6ee, rough: .08, metal: 1 },
+  { id: 'obsidian', n: 'Obsidian', lv: 24, col: 0x17141e, rough: .12, metal: .7, em: 0x8a3aff, emI: .35 },
+  { id: 'aurora', n: 'Aurora', lv: 30, col: 0x1fae94, rough: .2, metal: .45, em: 0x3affd0, emI: .5 }];
+// one mastery skin per element: a full new colorway for that element's own armor kit (P main, S second, D dark, T trim, G glow)
+const MSKIN = {
+  earth: ['Amethyst Golem', { P: 0x5a4a6e, S: 0x3a3048, D: 0x1a1622, T: 0xc79aff, am: .5, G: 0xb070ff }],
+  fire: ['Blue Inferno', { P: 0x1d3c9c, S: 0x111a2c, D: 0x0a0c14, T: 0x8ad8ff, am: .6, G: 0x3ab0ff }],
+  air: ['Storm Monk', { P: 0x3c4c60, S: 0x9ad8ff, D: 0x1a222c, T: 0xe8f4ff, am: .25, G: 0xbfeaff }],
+  water: ['Abyssal Tide', { P: 0x0c1c40, S: 0x6a2aa0, D: 0x05070e, T: 0x40ffd0, am: .55, G: 0x40ffd0 }],
+  zeus: ['Storm King', { P: 0x1e2030, S: 0x5a4ac0, D: 0x0c0c14, T: 0xbfe2ff, am: .9, G: 0x9ad0ff }],
+  poseidon: ['Golden Leviathan', { P: 0xd8a83a, S: 0x0f5a5c, D: 0x2a1a08, T: 0xfff0b0, am: .9, G: 0x5affd8 }],
+  metal: ['Rose Gold', { P: 0xd89a86, S: 0x5a3a3a, D: 0x221616, T: 0xffe0c8, am: 1, G: 0xffb0a0 }],
+  plant: ['Autumn Grove', { P: 0xb8541c, S: 0x6a3a1a, D: 0x2a1a0c, T: 0xffc040, am: .15, G: 0xffa030 }],
+  shadow: ['Blood Moon', { P: 0x5a0c14, S: 0x1a0a0e, D: 0x080406, T: 0xff3a4a, am: .45, G: 0xff2a3a }],
+  light: ['Dawnbreaker', { P: 0xffd2b8, S: 0xff8a5a, D: 0x6a3a40, T: 0xffffff, am: .7, G: 0xffb080 }],
+  sand: ['Desert Night', { P: 0x2a2440, S: 0xd7ae74, D: 0x14101c, T: 0x6ad8ff, am: .4, G: 0x6ad8ff }]
+};
+for (const el in MSKIN) SKINS.push({ id: 'm-' + el, n: MSKIN[el][0], el, r: 2, pal: MSKIN[el][1], col: MSKIN[el][1].P });
+SKINS.forEach(k => k.ty = 'Skin');
 const SKIN = id => SKINS.find(k => k.id === id) || SKINS[0];
+const TITLES = [
+  { id: 'newcomer', n: 'Newcomer', lv: 1 }, { id: 'brawler', n: 'Brawler', lv: 4 }, { id: 'elementalist', n: 'Elementalist', lv: 7 },
+  { id: 'veteran', n: 'Veteran', lv: 10 }, { id: 'champion', n: 'Champion', lv: 14 }, { id: 'stormcaller', n: 'Storm Caller', lv: 18 },
+  { id: 'avatar', n: 'Avatar', lv: 22 }, { id: 'legend', n: 'Legend', lv: 26 }, { id: 'auramaster', n: 'Aura Master', lv: 30 }];
+for (const el in MSKIN) TITLES.push({ id: 'a-' + el, n: ELS[el].name + ' Adept', el, r: 1 }, { id: 'x-' + el, n: ELS[el].name + ' Master', el, r: 3 });
+TITLES.forEach(k => k.ty = 'Title');
+const FLAIR = [
+  { id: 'none', n: 'None', lv: 1 }, { id: 'sparks', n: 'Golden sparks', lv: 2 }, { id: 'embers', n: 'Rising embers', lv: 6 },
+  { id: 'petals', n: 'Falling petals', lv: 9 }, { id: 'snow', n: 'Snowfall', lv: 12 }, { id: 'stardust', n: 'Stardust orbit', lv: 17 },
+  { id: 'thunder', n: 'Static crackle', lv: 20 }, { id: 'void', n: 'Void smoke', lv: 25 }, { id: 'prism', n: 'Prism glow', lv: 28 }];
+FLAIR.forEach(k => k.ty = 'Effect');
+const MAST_XP = [0, 300, 900, 2000], MAST_N = ['Novice', 'Adept', 'Expert', 'Master'];
 function loadStats() { try { return Object.assign({ wins: 0, matches: 0, kos: 0, online: 0 }, JSON.parse(localStorage.getItem('flow-stats') || '{}')); } catch (e) { return { wins: 0, matches: 0, kos: 0, online: 0 }; } }
 let STATS = loadStats();
+if (!STATS.mast || typeof STATS.mast !== 'object') STATS.mast = {};
 function saveStats() { try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {} scheduleSync(); }
-function mySkin() { const id = localStorage.getItem('flow-skin') || 'team', k = SKIN(id); return STATS.wins >= k.need ? k.id : 'team'; }
+const mastXP = el => +(STATS.mast && STATS.mast[el]) || 0;
+const mastRank = el => { const x = mastXP(el); return x >= MAST_XP[3] ? 3 : x >= MAST_XP[2] ? 2 : x >= MAST_XP[1] ? 1 : 0; };
+function itemOK(it) { if (!it) return false; if (it.el) return mastRank(it.el) >= (it.r || 2); return lvlOf(STATS.xp || 0) >= (it.lv || 1) || (it.need !== undefined && STATS.wins >= it.need); }
+const unlockedKeys = () => [...SKINS, ...TITLES, ...FLAIR].filter(itemOK).map(k => k.ty + ':' + k.id);
+const ITEM = key => { const [ty, id] = key.split(':'); return (ty === 'Skin' ? SKINS : ty === 'Title' ? TITLES : FLAIR).find(k => k.id === id); };
+function lockText(it) { return it.el ? `${MAST_N[it.r || 2]} ${ELS[it.el].name} mastery` : `Level ${it.lv}${it.need ? ` or ${it.need} win${it.need > 1 ? 's' : ''}` : ''}`; }
+// what you have equipped: a default skin, a skin per element (mastery skins), a title and an effect
+let EQ = (() => { try { return JSON.parse(localStorage.getItem('flow-eq') || '{}') || {}; } catch (e) { return {}; } })();
+if (!EQ.sk || typeof EQ.sk !== 'object') EQ.sk = {};
+if (!EQ.def) EQ.def = localStorage.getItem('flow-skin') || 'team';
+function saveEQ() { EQ.t = Date.now(); try { localStorage.setItem('flow-eq', JSON.stringify(EQ)); localStorage.setItem('flow-skin', EQ.def); } catch (e) {} scheduleSync(); }
+function mySkin(el = sel[0]) { const id = EQ.sk[el] || EQ.def || 'team', k = SKIN(id); return k.id === id && (!k.el || k.el === el) && itemOK(k) ? k.id : (EQ.def && SKIN(EQ.def).id === EQ.def && !SKIN(EQ.def).el && itemOK(SKIN(EQ.def)) ? EQ.def : 'team'); }
+function myTitle() { const t = TITLES.find(k => k.id === EQ.ti); return t && itemOK(t) ? t.id : 'newcomer'; }
+function myFx() { const t = FLAIR.find(k => k.id === EQ.fx); return t && itemOK(t) ? t.id : 'none'; }
+const titleName = id => { const t = TITLES.find(k => k.id === id); return t ? t.n : ''; };
+const fxId = v => FLAIR.some(k => k.id === v) ? v : 'none';
+const tiId = v => TITLES.some(k => k.id === v) ? v : undefined;
+// cosmetic effects drift around the fighter who wears them (everyone in the match sees them)
+let FLC = null;
+function flairFx(f, dt) { for (let n = dt * (MOBILE ? 14 : 28); n > 0; n--) if (Math.random() < n) flair1(f); }
+function flair1(f) {
+  if (!FLC) FLC = { gold: C(0xffd05a), ember: C(0xff7a20), ember2: C(0xffc060), petal: C(0xff8fb8), petal2: C(0xffd0e0), snow: C(0xeaf6ff), star: C(0xc0a0ff), star2: C(0xffffff), volt: C(0x9ad8ff), voidc: C(0x2a1048), tmp: C(0xffffff) };
+  const p = f.pos, t = GT.value, k = f.fx, F = FLC;
+  if (k === 'sparks') { const a = t * 3 + Math.random() * 6.28; glow.emit(new V3(p.x + Math.cos(a) * .55, p.y + R(.05, .3), p.z + Math.sin(a) * .55), new V3(0, R(.6, 1.4), 0), F.gold, R(0.075, 0.135), R(.4, .7), 1.5, 1); }
+  else if (k === 'embers') glow.emit(p.clone().add(new V3(R(-.4, .4), R(0, .4), R(-.4, .4))), new V3(R(-.3, .3), R(1, 2), R(-.3, .3)), Math.random() < .5 ? F.ember : F.ember2, R(0.075, 0.15), R(.6, 1.1), -.6, 1);
+  else if (k === 'petals') dust.emit(p.clone().add(new V3(R(-.6, .6), R(1.6, 2.2), R(-.6, .6))), new V3(R(-.5, .5), R(-.7, -.4), R(-.5, .5)), Math.random() < .5 ? F.petal : F.petal2, R(0.105, 0.18), R(1, 1.6), .2, .95);
+  else if (k === 'snow') glow.emit(p.clone().add(new V3(R(-.7, .7), R(1.8, 2.4), R(-.7, .7))), new V3(R(-.2, .2), R(-.8, -.5), R(-.2, .2)), F.snow, R(0.06, 0.12), R(1.2, 1.8), .1, .9);
+  else if (k === 'stardust') { const a = t * 2 + Math.random() * 6.28, h = R(.3, 1.8); glow.emit(new V3(p.x + Math.cos(a) * .75, p.y + h, p.z + Math.sin(a) * .75), new V3(-Math.sin(a) * 1.2, .2, Math.cos(a) * 1.2), Math.random() < .6 ? F.star : F.star2, R(.09, .16), R(.6, 1), 0, 1); }
+  else if (k === 'thunder') { const q = p.clone().add(new V3(R(-.4, .4), R(.2, 1.8), R(-.4, .4))); for (let i = 0; i < 3; i++) glow.emit(q, rv(2.5), F.volt, R(0.045, 0.09), R(.08, .16), 0, 1); }
+  else if (k === 'void') dust.emit(p.clone().add(new V3(R(-.35, .35), R(0, .3), R(-.35, .35))), new V3(R(-.15, .15), R(.4, .8), R(-.15, .15)), F.voidc, R(.3, .55), R(.7, 1.1), -.2, .55, .6);
+  else if (k === 'prism') { F.tmp.setHSL((t * .25 + Math.random() * .2) % 1, .9, .6); glow.emit(p.clone().add(new V3(R(-.3, .3), R(.1, 1.6), R(-.3, .3))), new V3(R(-.5, .5), R(.4, .9), R(-.5, .5)), F.tmp, R(.1, .17), R(.6, 1), 0, 1); }
+}
+// end-of-match reward card: XP gained, the level bar filling, anything new you unlocked
+let RW = null;
+function rewardToast(gain, why, l0, x0, unlocks, mast) {
+  const el = $('reward'); if (!el || REPLAY) return;
+  if (RW && RW.on) { RW.gain += gain; RW.why = why || RW.why; RW.un.push(...unlocks); if (mast) RW.mast = mast; }
+  else RW = { on: 1, gain, why, l0, x0, un: unlocks.slice(), mast };
+  const l = lvlOf(STATS.xp || 0), a = xpFor(l), b = xpFor(l + 1), pct = Math.round(((STATS.xp || 0) - a) / (b - a) * 100);
+  const up = l > RW.l0, p0 = up ? 0 : Math.round((RW.x0 - xpFor(RW.l0)) / (xpFor(RW.l0 + 1) - xpFor(RW.l0)) * 100);
+  el.innerHTML = `<div class="rwh"><b>+${RW.gain} XP</b><span>${escH(RW.why || '')}</span></div>
+    <div class="rwl"><em>${up ? `Level up! <b>Level ${l}</b>` : `Level ${l}`}</em><small>${(STATS.xp || 0) - a} / ${b - a}</small><i><u style="width:${p0}%"></u></i></div>
+    ${RW.mast ? `<div class="rwm">${escH(RW.mast)}</div>` : ''}
+    ${RW.un.length ? `<div class="rwu">${RW.un.map(k => `<span><small>${k.ty}</small>${escH(k.n)}</span>`).join('')}</div><div class="rwn">Equip it from your Profile${RW.un.some(k => k.ty === 'Skin') ? ' or skin picker' : ''}</div>` : ''}`;
+  el.classList.remove('hide', 'out'); void el.offsetWidth; el.classList.add('in');
+  setTimeout(() => { const u = el.querySelector('.rwl u'); if (u) u.style.width = pct + '%'; }, 60);
+  clearTimeout(RW.tm); RW.tm = setTimeout(() => { el.classList.add('out'); RW.on = 0; setTimeout(() => { if (!RW.on) el.classList.add('hide'); }, 450); }, RW.un.length ? 6500 : 4500);
+}
 const CLIENT_ID = (() => { let v = localStorage.getItem('flow-id'); if (!v || !/^[a-z0-9]{12,32}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''); try { localStorage.setItem('flow-id', v); } catch (e) {} } return v; })();
 // ---------- Accounts, XP levels, daily challenges, friends, quick match ----------
 let ACCT = (() => { try { return JSON.parse(localStorage.getItem('flow-acct') || 'null'); } catch (e) { return null; } })();
 const lvlOf = xp => Math.floor((Math.sqrt(1 + 8 * (xp || 0) / 100) - 1) / 2) + 1;
 const xpFor = l => 100 * (l - 1) * l / 2;
-function addXP(n, why) {
-  if (tut || !n) return; const before = lvlOf(STATS.xp); STATS.xp = (STATS.xp || 0) + n; saveStats();
+function addXP(n, why, pre, show) {
+  if (tut || !n) return; const had = pre || unlockedKeys(), x0 = STATS.xp || 0, before = lvlOf(x0); STATS.xp = x0 + n;
+  // everything you earn while fighting also counts toward the mastery of the element you are playing
+  const me = typeof locals !== 'undefined' && locals[0] && locals[0].f, el = state !== 'menu' && me && MSKIN[me.el] ? me.el : null, r0 = el ? mastRank(el) : 0;
+  if (el) STATS.mast[el] = mastXP(el) + n;
+  saveStats();
   setTimeout(() => feed(`+${n} XP${why ? ' · ' + why : ''}`), 250);
   const after = lvlOf(STATS.xp); if (after > before) setTimeout(() => feed(`Level up! You are level ${after}`), 900);
+  const got = unlockedKeys().filter(k => !had.includes(k)).map(ITEM).filter(Boolean), r1 = el ? mastRank(el) : 0;
+  got.forEach((k, i) => setTimeout(() => feed(`Unlocked ${k.ty.toLowerCase()}: ${k.n}`), 1300 + i * 350));
+  if (show || after > before || got.length || r1 > r0) rewardToast(n, why, before, x0, got, r1 > r0 ? `${HERO[el]} mastery: ${MAST_N[r1]}` : '');
   renderAcctBtn();
 }
 const DAILY_POOL = [
@@ -494,10 +595,12 @@ function dailyEvent(k, n = 1) {
 }
 let syncT = 0;
 function scheduleSync() { if (!ACCT || syncT) return; syncT = setTimeout(() => { syncT = 0; acctApi('/api/sync', { prof: profOut() }).then(d => d.ok && profIn(d)).catch(() => {}); }, 2500); }
-function profOut() { return { wins: STATS.wins, matches: STATS.matches, kos: STATS.kos, online: STATS.online, xp: STATS.xp || 0, story: storyProg(), combos: STATS.combos || 0, orbs: STATS.orbs || 0, daily: STATS.daily }; }
+function profOut() { return { wins: STATS.wins, matches: STATS.matches, kos: STATS.kos, online: STATS.online, xp: STATS.xp || 0, story: storyProg(), combos: STATS.combos || 0, orbs: STATS.orbs || 0, daily: STATS.daily, mast: STATS.mast, eq: EQ }; }
 function profIn(d) {
   const p = d.prof || {};
   for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'combos', 'orbs']) STATS[k] = Math.max(STATS[k] || 0, p[k] || 0);
+  if (p.mast && typeof p.mast === 'object') for (const k in p.mast) if (MSKIN[k]) STATS.mast[k] = Math.max(mastXP(k), +p.mast[k] || 0);
+  if (p.eq && typeof p.eq === 'object' && (+p.eq.t || 0) > (+EQ.t || 0)) { EQ = Object.assign({}, p.eq, { sk: Object.assign({}, p.eq.sk || {}) }); try { localStorage.setItem('flow-eq', JSON.stringify(EQ)); } catch (e) {} }
   if (p.daily && (!STATS.daily || p.daily.d >= STATS.daily.d)) { if (STATS.daily && p.daily.d === STATS.daily.d) { for (const k in p.daily.p) STATS.daily.p[k] = Math.max(STATS.daily.p[k] || 0, p.daily.p[k]); STATS.daily.done = [...new Set([...STATS.daily.done, ...(p.daily.done || [])])]; } else STATS.daily = p.daily; }
   if ((p.story || 0) > storyProg()) try { localStorage.setItem('flow-story', String(p.story)); } catch (e) {}
   try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {}
@@ -585,12 +688,31 @@ function renderAcctBtn() {
   const l = lvlOf(STATS.xp || 0);
   b.textContent = ACCT ? `Lv ${l} · ${ACCT.name}` : `Lv ${l} · Profile`;
 }
+// profile: title, level rewards track, effects, element mastery
+function progHTML(l) {
+  const track = [...SKINS, ...TITLES, ...FLAIR].filter(k => !k.el && k.lv > 1).sort((a, b) => a.lv - b.lv);
+  const next = track.find(k => k.lv > l), ti = myTitle(), fx = myFx();
+  const tag = k => k.ty === 'Skin' ? `<i class="sw" style="--c:#${(k.col || 0x888888).toString(16).padStart(6, '0')}"></i>` : k.ty === 'Title' ? '<i class="tt">T</i>' : '<i class="fxi">✦</i>';
+  return `<div class="ptitle">Title: <b>${escH(titleName(ti))}</b>${next ? `<span>Next reward at level ${next.lv}: ${escH(next.n)} (${next.ty.toLowerCase()})</span>` : '<span>Every level reward unlocked</span>'}</div>
+    <h4>Level rewards</h4><div class="rtrack" id="rtrack">${track.map(k => `<div class="rc${l >= k.lv ? ' got' : ''}${next === k ? ' nx' : ''}"><small>Lv ${k.lv}</small>${tag(k)}<b>${escH(k.n)}</b><em>${k.ty}</em></div>`).join('')}</div>
+    <h4>Your title</h4><div class="chips" id="tiChips">${TITLES.map(k => { const ok = itemOK(k); return `<button data-ti="${k.id}" aria-pressed="${k.id === ti}" ${ok ? '' : 'disabled'} title="${ok ? '' : escH(lockText(k))}">${escH(k.n)}${ok ? '' : ' <small>🔒</small>'}</button>`; }).join('')}</div>
+    <h4>Your effect</h4><div class="chips" id="fxChips">${FLAIR.map(k => { const ok = itemOK(k); return `<button data-fx="${k.id}" aria-pressed="${k.id === fx}" ${ok ? '' : 'disabled'}>${escH(k.n)}${ok ? '' : ` <small>🔒 Lv ${k.lv}</small>`}</button>`; }).join('')}</div>
+    <h4>Element mastery</h4><p class="note">Every XP you earn with an element counts toward its mastery: Adept unlocks a title, Expert its mastery skin, Master a second title.</p>
+    <div class="mast">${['zeus', 'poseidon', ...Object.keys(MSKIN).filter(k => !ELS[k].god)].map(el => { const r = mastRank(el), x = mastXP(el), a = MAST_XP[r], b = MAST_XP[Math.min(3, r + 1)], pc = r >= 3 ? 100 : Math.round((x - a) / (b - a) * 100); return `<div class="mr" style="--el:${ELS[el].css}"><span class="mi">${ICON[el]}</span><b>${HERO[el]}</b><em>${MAST_N[r]}</em><i><u style="width:${pc}%"></u></i><small>${r >= 3 ? 'Mastered' : `${x - a} / ${b - a} to ${MAST_N[r + 1]}`}${r < 2 ? ` · skin: ${escH(MSKIN[el][0])}` : r === 2 ? ' · skin unlocked' : ''}</small></div>`; }).join('')}</div>`;
+}
+function progWire() {
+  const t = $('tiChips'), f = $('fxChips');
+  if (t) t.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; EQ.ti = b.dataset.ti; saveEQ(); renderAcct(); if (NET.on) lobbyPresence(); };
+  if (f) f.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; EQ.fx = b.dataset.fx; saveEQ(); renderAcct(); if (NET.on) lobbyPresence(); };
+  const rt = $('rtrack'), nx = rt && rt.querySelector('.nx'); if (nx) rt.scrollLeft = Math.max(0, nx.offsetLeft - rt.clientWidth / 2 + nx.clientWidth / 2);
+}
 async function renderAcct() {
   const box = $('acctbox'); const l = lvlOf(STATS.xp || 0), x0 = xpFor(l), x1 = xpFor(l + 1);
   const daily = dailyToday(), D = STATS.daily;
   let html = `<h3>${ACCT ? escH(ACCT.name) : 'Your profile'}</h3>
     <div class="lvl"><b>Level ${l}</b><span>${(STATS.xp || 0) - x0} / ${x1 - x0} XP</span><i><em style="width:${Math.round(((STATS.xp || 0) - x0) / (x1 - x0) * 100)}%"></em></i></div>
     <p class="note">${STATS.wins} wins · ${STATS.matches} matches · ${STATS.kos} takedowns · story ${storyProg()}/${STORY.length}</p>${rkCard()}
+    ${progHTML(l)}
     <h4>Daily challenges</h4><div class="daily">${daily.map(c => { const v = Math.min(c.n, D.p[c.k] || 0), done = D.done.includes(c.k); return `<div class="dch${done ? ' done' : ''}"><span>${c.t}</span><b>${done ? 'Done' : v + ' / ' + c.n}</b><small>+${c.xp} XP</small></div>`; }).join('')}</div>`;
   if (!ACCT) html += `<h4>Account</h4><p class="note">Sign in to keep your level, skins and story progress on every device, climb the Ranked seasons, and add friends.</p>
     <div class="row"><input id="aName" maxlength="16" placeholder="Name" autocomplete="username"><input id="aPass" type="password" maxlength="64" placeholder="Password" autocomplete="current-password"></div>
@@ -599,6 +721,7 @@ async function renderAcct() {
   html += `<div class="row"><button class="go" id="aClose">Done</button></div>`;
   box.innerHTML = html;
   $('aClose').onclick = () => $('acct').classList.add('hide');
+  progWire();
   if (!ACCT) {
     const go = async u => { $('aNote').textContent = '…'; const d = await acctApi(u, { name: $('aName').value, pass: $('aPass').value, prof: profOut() }).catch(() => ({ ok: false, err: 'Could not reach the server' })); if (!d.ok) { $('aNote').textContent = d.err || 'Something went wrong'; return; } ACCT = { token: d.token, name: d.name }; profIn(d); acctHello(); renderAcct(); };
     $('aLogin').onclick = () => go('/api/login'); $('aReg').onclick = () => go('/api/register');
@@ -1809,8 +1932,14 @@ const SKIN_GEAR = {
   jade: { pads: 'jade', cape: 0x1f7a52 },
   gold: { head: 'crown', pads: 'gold', cape: 0xb8862a },
   galaxy: { head: 'halo', cape: 0x1a0a3a, capeEm: 0x4a2aaa, stars: 1 },
-  chrome: { pads: 'chrome', cape: 0x9aa4ae, head: 'crest' }
+  chrome: { pads: 'chrome', cape: 0x9aa4ae, head: 'crest' },
+  obsidian: { head: 'horns', cape: 0x0c0a12, capeEm: 0x5a1aaa },
+  aurora: { head: 'halo', pads: 'chrome', cape: 0x0a3a40, capeEm: 0x1affc0 }
 };
+// mastery skins keep the element's own silhouette and recolor its cape
+for (const el in MSKIN) if (!OUTFIT[el] || OUTFIT[el].cape) SKIN_GEAR['m-' + el] = { cape: MSKIN[el][1].P, capeEm: new THREE.Color(MSKIN[el][1].G).multiplyScalar(.25).getHex() };
+SKIN_GEAR['m-earth'] = { rock: [0x8a5ac8, 0x6a2ad0] };
+if (SKIN_GEAR['m-fire']) Object.assign(SKIN_GEAR['m-fire'], { flame: [.35, 1.2, 2.8] });
 function padMesh(kind) {
   const geo = kind === 'rock' ? lumpy(new THREE.DodecahedronGeometry(.12, 0), .15, 9) : new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const m = { rock: gm('rock', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), flatShading: true, roughness: .95 }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
@@ -1834,9 +1963,10 @@ function headMesh(kind, elCol) {
 }
 // ---------- Element armor kits: every element gets its own silhouette (helmets, shoulders, chest, waist, arms, back) ----------
 const KITM = {};
-function kitMat(el, k) {
-  const key = el + ':' + k; if (KITM[key]) return KITM[key];
-  const H = HPAL[el] || HPAL.air, L = h => new THREE.Color(h).convertSRGBToLinear(), ec = L(ELS[el] ? ELS[el].col : 0xffffff);
+function kitMat(el, k, sk) {
+  const SKp = sk ? SKIN(sk) : null, pal = SKp && SKp.pal && SKp.el === el ? SKp.pal : null;
+  const key = el + ':' + k + (pal ? ':' + sk : ''); if (KITM[key]) return KITM[key];
+  const H = pal || HPAL[el] || HPAL.air, L = h => new THREE.Color(h).convertSRGBToLinear(), ec = L(pal && pal.G || (ELS[el] ? ELS[el].col : 0xffffff));
   const o = {
     P: { color: L(H.P), roughness: .45, metalness: H.am * .7 }, S: { color: L(H.S), roughness: .6, metalness: H.am * .3 }, D: { color: L(H.D), roughness: .5, metalness: .4 },
     T: { color: L(H.T), roughness: .36, metalness: .75 }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
@@ -1846,6 +1976,12 @@ function kitMat(el, k) {
     gold: { color: L(0xe8b84a), roughness: .36, metalness: .78 }, steel: { color: L(0xc8d2dc), roughness: .34, metalness: .72 }, dark: { color: L(0x15121c), roughness: .45, metalness: .3 },
     feather: { color: L(0xf2e8cc), emissive: L(0xffe2a0), emissiveIntensity: .1, roughness: .5, side: THREE.DoubleSide }, petal: { color: L(0xff8fb1), roughness: .6, side: THREE.DoubleSide }
   }[k] || { color: 0xffffff };
+  if (pal) { // mastery skins recolor the natural pieces too (crystal rocks, autumn leaves, blue embers)
+    const pc = L(pal.P), sc = L(pal.S), tc = L(pal.T), gc = L(pal.G || pal.T);
+    if (k === 'rock' || k === 'bark') { o.color = sc.clone().lerp(pc, .45); if (k === 'rock') { o.emissive = gc.clone().multiplyScalar(.12); o.roughness = .5; o.metalness = .2; } }
+    else if (k === 'moss' || k === 'leaf' || k === 'feather' || k === 'petal') o.color = tc.clone().lerp(pc, .25);
+    else if (k === 'ember' || k === 'pearl') { o.emissive = gc; o.color = (k === 'ember' ? sc : tc).clone(); }
+  }
   return KITM[key] = new THREE.MeshStandardMaterial(o);
 }
 const KG = {};
@@ -1903,7 +2039,7 @@ function kitUp(f, att0) {
   try { kitBuild(f, (...a) => { const m = att0(...a); if (m) made.push(m); return m; }); } finally { kitMerge(f.body.root, made); }
 }
 function kitBuild(f, att) {
-  const el = f.el, M = k => kitMat(el, k), mesh = (g, m, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); return o; };
+  const el = f.el, M = k => kitMat(el, k, f.sk), mesh = (g, m, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); return o; };
   const both = fn => { for (const sd of [-1, 1]) fn(sd < 0 ? 'Left' : 'Right', sd); };
   const ring = (bone, n, r, y, mk) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, o = mk(i, a); o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.add(o); } att(bone, g, [0, y, 0]); return g; };
   const T = ELS[el] ? (ELS[el].type || el) : el;
@@ -1975,6 +2111,7 @@ function gearUp(f) {
   if (bracers) for (const side of ['Left', 'Right']) att(side + 'ForeArm', new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .17, 10), gm('ember', { color: 0x2a1008, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: .5 })), [0, .14, 0]);
   const head = SG.head !== undefined ? SG.head : O.head;
   if (head) { const h = att('Head', headMesh(head, SG.cape === 0x14141a ? 0x14141a : O.hood || 0xe8eef2), [0, 0, 0]); if (h) b.headGear = h; }
+  if (SG.flame && b.headGear && b.headGear.userData.flame) b.headGear.userData.flame.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(...SG.flame), toneMapped: false });
   // eyes glow with Aura
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(elCol), toneMapped: false, transparent: true, opacity: .0 });
   b.eyes = eyeM;
@@ -1988,6 +2125,7 @@ function gearUp(f) {
     const cape = att('Spine2', new THREE.Mesh(geo, mat), [0, .16, -.13]);
     if (cape) { cape.castShadow = true; b.cape = cape; b.capeW = 0; }
   }
+  if (SG.rock) { const rm = gm('rock-' + f.sk, { color: new THREE.Color(SG.rock[0]).convertSRGBToLinear(), emissive: new THREE.Color(SG.rock[1]).convertSRGBToLinear(), emissiveIntensity: .35, flatShading: true, roughness: .35, metalness: .25 }); b.root.traverse(o => { if (o.isMesh && o.material === GEARM.rock) o.material = rm; }); }
   try { kitUp(f, att); } catch (e) { console.warn('kit', e); }
   b.auraKind = O.aura;
 }
@@ -2138,6 +2276,7 @@ function gearTick(f, dt, speed) {
     else if (k === 'sandgrains') dust.emit(p, new V3(R(-.4, .4), R(-.2, .2), R(-.4, .4)), COL.sand, R(.05, .1), R(.5, .9), 1, .8);
     else dust.emit(p, new V3(R(-.6, .6), R(.2, .6), R(-.6, .6)), COL.air, R(.12, .25), R(.4, .7), 0, .3, 1);
   }
+  if (f.fx && f.fx !== 'none' && f.alive) flairFx(f, dt);
 }
 const TAUNT = { n: 'Taunt', d: 'Show off', k: 'taunt', c: 0, cd: 2.5 };
 const TAUNT_LINES = { earth: ['Unbreakable!', 'Solid as stone'], fire: ['Too hot?', 'Feel the heat'], air: ['Catch me!', 'Too slow!'], water: ['Go with the flow', 'Stay fluid'], zeus: ['Bow to the sky!', 'Thunder answers me'], poseidon: ['The sea obeys!', 'Drown in my tide'] };
@@ -2159,10 +2298,10 @@ const HPAL = {
   poseidon: { P: 0x14807c, S: 0x0f3b5c, D: 0x0a1a22, T: 0xe8c66a, am: .8 }
 };
 function heroPalette(el, teamCol, SK) {
-  const H = HPAL[el] || HPAL[ELS[el] && ELS[el].type] || HPAL.air, C3 = h => new THREE.Color(h).convertSRGBToLinear();
+  const H = (SK && SK.pal && SK.el === el && SK.pal) || HPAL[el] || HPAL[ELS[el] && ELS[el].type] || HPAL.air, C3 = h => new THREE.Color(h).convertSRGBToLinear();
   let P = C3(H.P), S = C3(H.S), D = C3(H.D), T = C3(H.T), am = H.am;
   const team = C3(teamCol);
-  if (SK && SK.col !== undefined) { const k = C3(SK.col); P = k.clone(); S = k.clone().multiplyScalar(.72); if (SK.metal !== undefined && SK.metal > .5) { T = k.clone(); am = 1; } }
+  if (SK && SK.col !== undefined && !SK.pal) { const k = C3(SK.col); P = k.clone(); S = k.clone().multiplyScalar(.72); if (SK.metal !== undefined && SK.metal > .5) { T = k.clone(); am = 1; } }
   // order: suit, chest, shoulders, sleeves, bracers, gloves, hips, thighs, shins, boots, head
   const col = [S, P, team.clone().lerp(T, .18), S, T, D, D.clone().lerp(T, .25), P.clone().multiplyScalar(.82), S.clone().multiplyScalar(.9), D, P];
   const rough = SK && SK.rough !== undefined ? SK.rough : null, metal = SK && SK.metal !== undefined ? SK.metal : null;
@@ -3992,7 +4131,7 @@ function buildViews(specs) {
     L.layout(i, locals.length);
     for (const f of fighters) {
       if (f === L.f) continue;
-      const t = document.createElement('div'); t.innerHTML = '<em class="eb"></em><span></span><i><b></b></i>'; t.style.setProperty('--c', TEAMCSS[f.team]); t.children[1].textContent = f.name;
+      const t = document.createElement('div'); t.innerHTML = '<em class="eb"></em><span></span><i><b></b></i>'; t.style.setProperty('--c', TEAMCSS[f.team]); t.children[1].textContent = f.name; if (f.ti) { const s = document.createElement('small'); s.className = 'ti'; s.textContent = f.ti; t.children[1].append(s); }
       const eb = t.firstChild, foe = f.team !== L.f.team; eb.textContent = ICON[f.el]; eb.style.setProperty('--el', ELS[f.el].css);
       if (foe && typeMult(L.f.el, f.el) > 1) { eb.classList.add('strong'); eb.dataset.h = 'Strong'; } else if (foe && typeMult(L.f.el, f.el) < 1) { eb.classList.add('weak'); eb.dataset.h = 'Weak'; }
       eb.title = ELS[f.el].name;
@@ -4022,7 +4161,7 @@ function buildFromRoster(ro) {
     let kind;
     if (NET.on) kind = e.id === NET.me ? 'local' : (e.b && NET.host ? 'bot' : 'puppet');
     else kind = e.b ? 'bot' : 'local';
-    fighters.push(new F(e.id, e.t, ELS[e.el] ? e.el : 'earth', e.n, kind, e.sk));
+    { const nf = new F(e.id, e.t, ELS[e.el] ? e.el : 'earth', e.n, kind, e.sk); nf.fx = fxId(e.fx); nf.ti = e.ti === 'newcomer' ? '' : titleName(tiId(e.ti)); fighters.push(nf); }
   }
   const ls = fighters.filter(f => f.kind === 'local');
   const pads = getPads().length;
@@ -4037,7 +4176,7 @@ function offlineRoster() {
   const rnd = () => ELK[Math.floor(Math.random() * ELK.length)];
   const foe = i => { const v = $('foe' + i).value; return ELS[v] ? v : rnd(); };
   const bot = (id, t, el) => ({ id, n: nm(el), el, t, b: 1 });
-  const P1 = t => ({ id: 'p1', n: mode === 'local' ? 'P1' : 'You', el: sel[0], t, sk }), P2 = t => ({ id: 'p2', n: 'P2', el: sel[1], t, sk: 'team' });
+  const P1 = t => ({ id: 'p1', n: mode === 'local' ? 'P1' : 'You', el: sel[0], t, sk, fx: myFx(), ti: myTitle() }), P2 = t => ({ id: 'p2', n: 'P2', el: sel[1], t, sk: 'team' });
   if (mode === 'local' && $('vs').value === 'versus') return size === 1 ? [P1(0), P2(1)] : [P1(0), bot('b1', 0, rnd()), P2(1), bot('b2', 1, rnd())];
   if (mode === 'local') return [P1(0), P2(0), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
   return size === 1 ? [P1(0), bot('b1', 1, foe(0))] : [P1(0), bot('b0', 0, rnd()), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
@@ -4070,7 +4209,7 @@ function startStory(ch) {
   const C = STORY[ch]; STORYCH = ch; diff = +$('diff').value; score = [0, 0];
   setMap(C.m);
   const nm = botNamer(), rnd = () => ELK[Math.floor(Math.random() * ELK.length)], ally = rnd();
-  const ro = [{ id: 'p1', n: 'You', el: sel[0], t: 0, sk: mySkin() }, { id: 'b0', n: nm(ally), el: ally, t: 0, b: 1 }, { id: 'boss', n: C.n.split(',')[0], el: C.boss, t: 1, b: 1 }];
+  const ro = [{ id: 'p1', n: 'You', el: sel[0], t: 0, sk: mySkin(), fx: myFx(), ti: myTitle() }, { id: 'b0', n: nm(ally), el: ally, t: 0, b: 1 }, { id: 'boss', n: C.n.split(',')[0], el: C.boss, t: 1, b: 1 }];
   if (C.minion) { const me = C.boss === 'poseidon' ? 'water' : C.boss === 'zeus' ? 'zeus' : C.boss; ro.push({ id: 'b2', n: nm(me), el: me, t: 1, b: 1 }); }
   buildFromRoster(ro);
   const b = fighters.find(f => f.id === 'boss');
@@ -4089,7 +4228,7 @@ function startPractice() {
   diff = +$('diff').value; score = [0, 0];
   setMap(pickMap($('map').value));
   const del = ELS[$('foe0').value] ? $('foe0').value : ELK[Math.floor(Math.random() * ELK.length)];
-  buildFromRoster([{ id: 'p1', n: 'You', el: sel[0], t: 0, sk: mySkin() }, { id: 'dummy', n: 'Training dummy', el: del, t: 1, b: 1 }]);
+  buildFromRoster([{ id: 'p1', n: 'You', el: sel[0], t: 0, sk: mySkin(), fx: myFx(), ti: myTitle() }, { id: 'dummy', n: 'Training dummy', el: del, t: 1, b: 1 }]);
   const d = fighters[1], beh = $('pbeh').value; d.dummy = beh !== 'fight'; d.pwalk = beh === 'walk';
   PRACTICE = { log: [], beh, d, best: 0 };
   startRound();
@@ -4281,11 +4420,9 @@ let matchRecorded = false;
 function recordMatch(w) {
   if (matchRecorded || tut || !locals.length) return; matchRecorded = true;
   if (!NET.on && mode === 'local' && $('vs').value === 'versus') return;
-  const before = SKINS.filter(k => STATS.wins >= k.need).length, won = w === myTeam();
+  const had = unlockedKeys(), won = w === myTeam();
   STATS.matches++; if (won) STATS.wins++; if (won && NET.on) STATS.online++; saveStats();
-  addXP(won ? 100 : 40, won ? 'victory' : 'match played'); dailyEvent('match'); if (won) dailyEvent('win'); if (NET.on) dailyEvent('online');
-  const now = SKINS.filter(k => STATS.wins >= k.need);
-  if (now.length > before) setTimeout(() => feed(`New skin unlocked: ${now[now.length - 1].n}`), 600);
+  addXP(won ? 100 : 40, won ? 'Victory' : 'Match played', had, true); dailyEvent('match'); if (won) dailyEvent('win'); if (NET.on) dailyEvent('online');
   if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {}), body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won }) }).catch(() => {}); } catch (e) {} if (inRanked()) NET.rkDone = true; }
 }
 function toMenu() {
@@ -4660,7 +4797,7 @@ function netCast(f, i, o, d, mods) {
 }
 function netPeers() { return NET.r ? NET.r.peers().filter(p => p.presence && typeof p.presence.n === 'string') : []; }
 function hostPeer() { const ps = netPeers().slice().sort((a, b) => ((a.presence.j || 0) - (b.presence.j || 0)) || (a.peer < b.peer ? -1 : 1)); return ps[0] || null; }
-function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt, sk: mySkin(), rk: ACCT && ACCT.tier ? String(ACCT.tier).slice(0, 16) : null }).catch(() => {}); setTimeout(renderLobby, 50); } }
+function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt, sk: mySkin(), ti: myTitle(), fx: myFx(), rk: ACCT && ACCT.tier ? String(ACCT.tier).slice(0, 16) : null }).catch(() => {}); setTimeout(renderLobby, 50); } }
 async function joinRoom(code) {
   code = String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
   if (!code) { $('onnote').textContent = 'Type the room code your friend gave you.'; return; }
@@ -4695,7 +4832,7 @@ function renderLobby() {
     const d = document.createElement('div'); const t = p.presence.t ? 1 : 0;
     d.style.setProperty('--c', TEAMCSS[t]);
     const nm = document.createElement('b'); nm.textContent = String(p.presence.n).slice(0, 16) + (p.isMe && p.sameTab ? ' (you)' : '');
-    const em = document.createElement('em'); em.textContent = (ELS[p.presence.el] ? ELS[p.presence.el].name : '?') + ' · ' + (t ? 'Red' : 'Blue') + (typeof p.presence.rk === 'string' && p.presence.rk ? ' · ' + p.presence.rk.slice(0, 16) : '') + (h && p.peer === h.peer ? ' · host' : '');
+    const em = document.createElement('em'); em.textContent = (ELS[p.presence.el] ? ELS[p.presence.el].name : '?') + ' · ' + (t ? 'Red' : 'Blue') + (typeof p.presence.rk === 'string' && p.presence.rk ? ' · ' + p.presence.rk.slice(0, 16) : '') + (h && p.peer === h.peer ? ' · host' : '') + (tiId(p.presence.ti) && p.presence.ti !== 'newcomer' ? ' · ' + titleName(p.presence.ti) : '');
     d.append(nm, em); list.append(d);
   });
   const rkd = inRanked();
@@ -4706,7 +4843,7 @@ function renderLobby() {
 }
 function hostStart() {
   const ps = netPeers();
-  const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0, sk: typeof p.presence.sk === 'string' ? p.presence.sk.slice(0, 12) : 'team' }));
+  const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0, sk: typeof p.presence.sk === 'string' ? p.presence.sk.slice(0, 12) : 'team', ti: tiId(p.presence.ti), fx: fxId(p.presence.fx) }));
   const size = Math.max(+$('osize').value === 1 ? 1 : 2, ...[0, 1].map(t => ro.filter(e => e.t === t).length));
   const nm = botNamer(); let k = 0;
   for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * ELK.length)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
@@ -4797,7 +4934,7 @@ function followG(g) {
   if (!Array.isArray(g.ro)) return;
   if (g.mid !== NET.mid) {
     if (!g.ro.some(e => e && e.id === NET.me)) { if (state === 'menu') $('lobnote').textContent = 'A match is in progress. You will be in the next one.'; return; }
-    NET.mid = g.mid; NET.rid = -1; NET.last = {}; setMap(typeof g.map === 'string' && MAPS[g.map] ? g.map : 'temple'); buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0, sk: typeof e.sk === 'string' ? e.sk.slice(0, 12) : 'team' })));
+    NET.mid = g.mid; NET.rid = -1; NET.last = {}; setMap(typeof g.map === 'string' && MAPS[g.map] ? g.map : 'temple'); buildFromRoster(g.ro.filter(e => e && typeof e === 'object').map(e => ({ id: String(e.id), n: String(e.n).slice(0, 16), el: e.el, t: e.t ? 1 : 0, b: e.b ? 1 : 0, sk: typeof e.sk === 'string' ? e.sk.slice(0, 12) : 'team', ti: tiId(e.ti), fx: fxId(e.fx) })));
   }
   if (state === 'ready' && g.ph !== 'ready' && g.rid === NET.rid) leaveReady();
   if (g.rid !== NET.rid) { READYQ = g.ph === 'ready'; WXNET = typeof g.wx === 'string' ? g.wx : null; NET.rid = g.rid; score = Array.isArray(g.sc) ? g.sc.slice(0, 2).map(x => x | 0) : [0, 0]; startRound(); }
@@ -5064,11 +5201,11 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').cla
 applySet();
 $('gfx').onclick = () => { localStorage.setItem(GFXKEY, HI ? 'low' : 'high'); location.reload(); };
 function renderSkins() {
-  const cur = mySkin();
-  $('skins').innerHTML = SKINS.map(k => { const ok = STATS.wins >= k.need, c = k.id === 'team' ? 'linear-gradient(90deg,#5b86d6 50%,#d65b50 50%)' : '#' + k.col.toString(16).padStart(6, '0'); return `<button data-sk="${k.id}" aria-pressed="${k.id === cur}" ${ok ? '' : 'disabled'} style="--c:${c}"><i></i>${k.n}${ok ? '' : ` <small>🔒 ${k.need} win${k.need > 1 ? 's' : ''}</small>`}</button>`; }).join('');
+  const el = sel[0], cur = mySkin(el), list = SKINS.filter(k => !k.el || k.el === el);
+  $('skins').innerHTML = list.map(k => { const ok = itemOK(k), c = k.id === 'team' ? 'linear-gradient(90deg,#5b86d6 50%,#d65b50 50%)' : k.pal ? `linear-gradient(135deg,#${k.pal.P.toString(16).padStart(6, '0')} 55%,#${k.pal.T.toString(16).padStart(6, '0')} 55%)` : '#' + k.col.toString(16).padStart(6, '0'); return `<button data-sk="${k.id}" class="${k.el ? 'mst' : ''}" aria-pressed="${k.id === cur}" ${ok ? '' : 'disabled'} style="--c:${c}"><i></i>${escH(k.n)}${ok ? '' : ` <small>🔒 ${k.el ? `${MAST_N[2]} mastery` : `Lv ${k.lv}`}</small>`}</button>`; }).join('');
   $('stats').textContent = `Wins ${STATS.wins} · Matches ${STATS.matches} · Takedowns ${STATS.kos}` + (STATS.online ? ` · Online wins ${STATS.online}` : '');
 }
-$('skins').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; try { localStorage.setItem('flow-skin', b.dataset.sk); } catch (x) {} renderSkins(); if (NET.on) lobbyPresence(); });
+$('skins').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = SKIN(b.dataset.sk); if (k.el) EQ.sk[k.el] = k.id; else { EQ.def = k.id; delete EQ.sk[sel[0]]; } saveEQ(); renderSkins(); if (NET.on) lobbyPresence(); });
 function renderFoes() {
   const opts = '<option value="random">Random</option>' + ELK.map(k => `<option value="${k}">${ICON[k]} ${HERO[k]}</option>`).join('');
   ['foe0', 'foe1'].forEach(id => { const v = $(id).value || localStorage.getItem('flow-' + id) || 'random'; $(id).innerHTML = opts; $(id).value = ELS[v] ? v : 'random'; });
@@ -5098,7 +5235,7 @@ function renderCards() {
     $(id).innerHTML = ['zeus', 'poseidon', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
   });
 }
-['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (NET.on) lobbyPresence(); }));
+['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (w === 0) renderSkins(); if (NET.on) lobbyPresence(); }));
 function showPanels() {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
   $('p2wrap').classList.toggle('hide', mode !== 'local');

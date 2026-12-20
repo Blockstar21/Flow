@@ -33,11 +33,15 @@ function cleanProf(p) {
   const o = {}; if (!p || typeof p !== 'object') return o;
   for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'story', 'combos', 'orbs']) if (Number.isFinite(+p[k])) o[k] = Math.max(0, Math.min(1e7, Math.floor(+p[k])));
   if (p.daily && typeof p.daily === 'object' && typeof p.daily.d === 'string' && p.daily.d.length <= 12) { const pr = {}; if (p.daily.p && typeof p.daily.p === 'object') for (const k of Object.keys(p.daily.p).slice(0, 12)) if (/^[a-z]{1,12}$/.test(k)) pr[k] = Math.max(0, Math.min(999, +p.daily.p[k] || 0)); o.daily = { d: p.daily.d, p: pr, done: Array.isArray(p.daily.done) ? p.daily.done.filter(x => typeof x === 'string').slice(0, 6) : [] }; }
+  if (p.mast && typeof p.mast === 'object' && !Array.isArray(p.mast)) { const m = {}; for (const k of Object.keys(p.mast).slice(0, 16)) if (/^[a-z]{1,10}$/.test(k) && Number.isFinite(+p.mast[k])) m[k] = Math.max(0, Math.min(1e7, Math.floor(+p.mast[k]))); o.mast = m; }
+  if (p.eq && typeof p.eq === 'object' && !Array.isArray(p.eq)) { const id = v => typeof v === 'string' && /^[a-z0-9-]{1,16}$/.test(v) ? v : undefined, e = { t: Math.max(0, Math.min(9e15, +p.eq.t || 0)), def: id(p.eq.def), ti: id(p.eq.ti), fx: id(p.eq.fx), sk: {} }; if (p.eq.sk && typeof p.eq.sk === 'object') for (const k of Object.keys(p.eq.sk).slice(0, 16)) if (/^[a-z]{1,10}$/.test(k) && id(p.eq.sk[k])) e.sk[k] = p.eq.sk[k]; o.eq = e; }
   return o;
 }
 function mergeProf(a, b) {
   const o = Object.assign({}, a);
   for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'story', 'combos', 'orbs']) o[k] = Math.max(a[k] || 0, b[k] || 0);
+  if (b.mast) { const m = Object.assign({}, a.mast || {}); for (const k in b.mast) m[k] = Math.max(m[k] || 0, b.mast[k] || 0); o.mast = m; }
+  if (b.eq && (b.eq.t || 0) >= ((a.eq && a.eq.t) || 0)) o.eq = b.eq;
   if (b.daily && (!a.daily || b.daily.d > a.daily.d)) o.daily = b.daily;
   else if (b.daily && a.daily && b.daily.d === a.daily.d) { const p = Object.assign({}, a.daily.p); for (const k in b.daily.p) p[k] = Math.max(p[k] || 0, b.daily.p[k]); o.daily = { d: a.daily.d, p, done: [...new Set([...(a.daily.done || []), ...(b.daily.done || [])])] }; }
   return o;
