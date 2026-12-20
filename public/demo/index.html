@@ -2669,7 +2669,7 @@ function spawnProj(o, a, pos, dir, rawVel) {
 }
 const wallMat = {
   sea: new THREE.MeshStandardMaterial({ color: 0x1a8fa0, transparent: true, opacity: .7, roughness: .05, metalness: .1, emissive: 0x0a4a50, emissiveIntensity: .6, envMapIntensity: 1.8 }),
-  stone: new THREE.MeshStandardMaterial({ color: 0x7a5a3e, flatShading: true, roughness: .95 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8a6a4c, roughness: .95 }),
   ice: new THREE.MeshStandardMaterial({ color: 0xa8e4ff, transparent: true, opacity: .7, roughness: .05, metalness: .1, emissive: 0x1a4a66 }),
   air: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })
 };
@@ -2698,14 +2698,17 @@ function triplanar(mat, tex, sc) {
     sh.vertexShader = 'varying vec3 vTW;varying vec3 vTN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vTW = (modelMatrix * vec4(transformed, 1.)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal);');
     const tp = 'vec3 tw = abs(normalize(vTN)); tw = pow(tw, vec3(4.)); tw /= (tw.x + tw.y + tw.z); vec2 uX = vTW.zy * tpS, uY = vTW.xz * tpS, uZ = vTW.xy * tpS;';
     sh.fragmentShader = 'uniform float tpS;varying vec3 vTW;varying vec3 vTN;\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', `{ ${tp} vec4 tc = texture2D(map, uX) * tw.x + texture2D(map, uY) * tw.y + texture2D(map, uZ) * tw.z; diffuseColor *= tc; diffuseColor.rgb *= mix(.55, 1., smoothstep(0., 1.2, vTW.y)); }`)
+      .replace('#include <map_fragment>', `${tp} vec4 tc = texture2D(map, uX) * tw.x + texture2D(map, uY) * tw.y + texture2D(map, uZ) * tw.z; diffuseColor *= tc; diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y));`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= .25 + 1.6 * smoothstep(.42, .12, dot(tc.rgb, vec3(.333)));')
       .replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>');
   };
   mat.customProgramCacheKey = () => 'triplanar';
   mat.flatShading = false; mat.needsUpdate = true;
   return mat;
 }
-try { const t = stoneTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; triplanar(ruinMat, t, .32); ruinMat.bumpMap = null; } catch (e) {}
+const STONE_T = (() => { try { const t = stoneTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; } catch (e) { return null; } })();
+const stoneUp = m => { if (STONE_T) { triplanar(m, STONE_T, .32); m.bumpMap = null; m.envMapIntensity = 1.4; } return m; };
+stoneUp(ruinMat); stoneUp(wallMat.stone);
 const runeMat = new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: .7, emissive: 0xffb050, emissiveIntensity: .0, flatShading: true });
 let roundClock = 0;
 function arenaWall(x, z, yaw, w, h, d, mat) {
@@ -2719,7 +2722,7 @@ function spawnArena() {
   if (tut) return;
   for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
   spawnProps();
-  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, runeMat.clone()); wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
+  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
 function arenaWallTick(w, dt) {
   if (!w.shift && w.shift !== 0) return;
