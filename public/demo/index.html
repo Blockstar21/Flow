@@ -2891,7 +2891,7 @@ function quake(o, a) {
   if (a.bolts) for (let k = 0; k < a.bolts; k++) { const ang = k / a.bolts * 6.283 + R(-.3, .3), q = o.pos.clone().add(new V3(Math.cos(ang) * a.rad * .6, 0, Math.sin(ang) * a.rad * .6)); boltLine(q.clone().add(new V3(R(-2, 2), 26, R(-2, 2))), q, .25, 1.2); decal(q, 0x0c0a08, 1.1, 5, .6, false, 'scorch'); }
   const ice = a.vis === 'ice', qc = SHAPECOL[a.vis];
   if (a.heal) for (const f of fighters) if (f.team === o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad + 4) { if (f.auth) f.hp = Math.min(100, f.hp + a.heal); popNum(f.pos.clone().add(new V3(0, 2.4, 0)), '+' + a.heal, '#7ef08a'); }
-  if (qc) { shock(o.pos.clone().setY(.1), QHEX[a.vis], a.rad, .7); flashAt(o.pos.clone().setY(2), QHEX[a.vis], a.vis === 'light' ? 9 : 4, .6, a.rad * 2); shakeAt(o.pos, 1, a.rad * 3); for (let k = 0; k < 90; k++) { const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5), v = new V3(Math.cos(ang) * a.rad * 2.2, R(1, 5), Math.sin(ang) * a.rad * 2.2); (a.vis === 'light' || a.vis === 'shadow' ? glow : dust).emit(p, v, COL[qc[k % 2]], R(.4, .9), .6, a.vis === 'light' || a.vis === 'shadow' ? 0 : 10, .9, 1); }
+  if (qc) { if (a.ult) ultFx(o, a); shock(o.pos.clone().setY(.1), QHEX[a.vis], a.rad, .7); flashAt(o.pos.clone().setY(2), QHEX[a.vis], a.vis === 'light' ? 9 : 4, .6, a.rad * 2); shakeAt(o.pos, 1, a.rad * 3); for (let k = 0; k < 90; k++) { const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5), v = new V3(Math.cos(ang) * a.rad * 2.2, R(1, 5), Math.sin(ang) * a.rad * 2.2); (a.vis === 'light' || a.vis === 'shadow' ? glow : dust).emit(p, v, COL[qc[k % 2]], R(.4, .9), .6, a.vis === 'light' || a.vis === 'shadow' ? 0 : 10, .9, 1); }
     for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth && !a.root) f.vy = Math.max(f.vy, 6); }
     return; }
   shock(o.pos.clone().setY(.1), ice ? 0x9fe4ff : 0xd8a868, a.rad, .7); shock(o.pos.clone().setY(.1), ice ? 0xffffff : 0xffd8a0, a.rad * .6, .5); shakeAt(o.pos, 1, a.rad * 3); flashAt(o.pos.clone().setY(2), ice ? 0x9fe4ff : 0xffb060, 5, .6, a.rad * 2);
@@ -2904,6 +2904,41 @@ function quake(o, a) {
   for (let k = 0; k < 12; k++) { const ang = R(0, 6.3), d = R(2, a.rad); const m = new THREE.Mesh(ice ? pGeo.ice : pGeo.rock, ice ? pMat.ice : pMat.rock); m.position.set(o.pos.x + Math.cos(ang) * d, 0, o.pos.z + Math.sin(ang) * d); if (ice) { m.rotation.set(-Math.PI / 2, 0, 0); m.scale.setScalar(R(1.5, 3)); } else m.scale.set(R(.6, 1), R(1.2, 2.2), R(.6, 1)); m.castShadow = true; scene.add(m); spikes.push({ m, t: 0, life: R(1, 1.6) }); }
   for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad) { const d = f.pos.clone().sub(o.pos).setY(0).normalize(); f.hurt(a.dmg, d, a.kb, o, a); if (f.auth) f.vy = Math.max(f.vy, ice ? 4 : 12); }
 }
+// ---------- Ultimate set pieces: each element's ultimate gets its own moving show on top of the shockwave ----------
+const ULTFX = [];
+const ROOTGEO = (() => { // one gnarled root arching out of the ground, tapering to a point (length 1 along +x, scaled per cast)
+  const pts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push(new V3(.12 + t * .88, -.06 + Math.sin(t * Math.PI) * .16 + Math.sin(t * 11) * .012, Math.sin(t * 7.3) * .03)); }
+  const cv = new THREE.CatmullRomCurve3(pts), seg = 32, rad = 6, g = new THREE.TubeGeometry(cv, seg, 1, rad, false), q = g.attributes.position;
+  for (let j = 0; j <= seg; j++) { const c = cv.getPointAt(j / seg), w = (.055 * (1 - j / seg * .9)) * (1 + Math.sin(j * 1.7) * .12); for (let r = 0; r <= rad; r++) { const i = j * (rad + 1) + r; q.setXYZ(i, c.x + (q.getX(i) - c.x) * w, c.y + (q.getY(i) - c.y) * w, c.z + (q.getZ(i) - c.z) * w); } }
+  g.computeVertexNormals(); return g; })();
+const ULTBLADE = new THREE.MeshStandardMaterial({ color: 0xe8eef4, metalness: .7, roughness: .3, emissive: 0x3a4a5c, emissiveIntensity: .8, envMapIntensity: 1.8 });
+const ROOTMAT = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x5a3e22).convertSRGBToLinear(), roughness: .9, flatShading: true, emissive: 0x0c1a06, emissiveIntensity: .4 });
+const ROOTLEAF = (() => { const parts = []; for (let k = 0; k < 9; k++) { const t = .15 + k * .085, lf = new THREE.CircleGeometry(.03, 5); lf.scale(.55, 1.2, 1); lf.rotateX(-1.2 + R(-.4, .4)); lf.rotateY(R(0, 6.28)); lf.translate(.12 + t * .88, -.04 + Math.sin(t * Math.PI) * .16 + .03, R(-.03, .03)); parts.push(lf.toNonIndexed()); } return mergeGeos(parts); })();
+const ROOTLEAFMAT = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x4f8a2c).convertSRGBToLinear(), roughness: .8, side: THREE.DoubleSide, flatShading: true, emissive: 0x0a2006, emissiveIntensity: .3 });
+function ultFx(o, a) {
+  const g = new THREE.Group(); g.position.set(o.pos.x, 0, o.pos.z); scene.add(g);
+  if (a.vis === 'metal') { // blade storm: three tiers of spinning steel stars whirl outward in a spiral
+    const bl = []; for (let ring = 0; ring < 3; ring++) for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(pGeo.blade, ULTBLADE); m.scale.setScalar(1.5 - ring * .2); g.add(m); bl.push({ m, a0: k / 8 * 6.283 + ring * .4, h: .9 + ring * .7, dir: ring % 2 ? -1 : 1 }); }
+    for (let k = 0; k < 3; k++) decal(o.pos, 0x2a2e34, a.rad * (.45 + k * .25), 6, .5, false, 'scratch');
+    ULTFX.push({ g, t: 0, life: .95, up(u, k) {
+      const e = 1 - Math.pow(1 - Math.min(1, k / .8), 3), r = 1 + (a.rad - 1) * e, sc = k > .8 ? (1 - k) / .2 : 1;
+      for (const b of bl) { const ang = b.a0 + b.dir * (k * 7); b.m.position.set(Math.cos(ang) * r, b.h, Math.sin(ang) * r); b.m.rotation.set(Math.sin(ang) * .25, u.t * 40 * b.dir, 0); b.m.scale.setScalar(sc * (1.5 - (b.h - .9) / .7 * .2));
+        if (Math.random() < .35) glow.emit(b.m.getWorldPosition(new V3()), rv(2, 1), Math.random() < .5 ? COL.light2 || COL.bolt : COL.ice, R(.15, .3), .2); }
+    } });
+  } else if (a.vis === 'plant') { // overgrowth: thick roots burst out of the ground in every direction, hold, then sink back
+    const n = 16, roots = []; for (let k = 0; k < n; k++) { const ang = k / n * 6.283 + R(-.15, .15), len = a.rad * R(.85, 1.08), th = R(.8, 1.25);
+      const r = new THREE.Group(); r.rotation.y = -ang; const m = new THREE.Mesh(ROOTGEO, ROOTMAT), lf = new THREE.Mesh(ROOTLEAF, ROOTLEAFMAT); m.castShadow = true; r.add(m, lf); r.scale.set(.001, len * th * .9, len); g.add(r); roots.push({ r, ang, len, th, d: R(0, .12) }); }
+    decal(o.pos, 0x2a4a18, a.rad * .9, 7, .5, false, 'leaves'); decal(o.pos, 0x3a2a18, a.rad * .55, 7, .55, false, 'crack');
+    ULTFX.push({ g, t: 0, life: (a.root || 1.6) + .9, up(u, k, dt) {
+      const T = u.t, hold = u.life - .5;
+      for (const q of roots) { const gk = Math.min(1, Math.max(0, (T - q.d) / .32)), e = 1 - Math.pow(1 - gk, 3), sink = T > hold ? Math.min(1, (T - hold) / .45) : 0;
+        q.r.scale.set(q.len * e, q.len * q.th * .9 * e, q.len * q.th * e); q.r.position.y = -sink * 1.2;
+        if (gk < 1 && Math.random() < .8) { const tip = q.len * e; dust.emit(new V3(o.pos.x + Math.cos(q.ang) * tip, .2, o.pos.z + Math.sin(q.ang) * tip), new V3(Math.cos(q.ang) * 3, R(2, 4), Math.sin(q.ang) * 3), Math.random() < .5 ? COL.dirt : COL.dirt2, R(.4, .8), .6, 14); } }
+    } });
+  } else { scene.remove(g); }
+}
+function ultFxTick(dt) { for (let i = ULTFX.length - 1; i >= 0; i--) { const u = ULTFX[i]; u.t += dt; const k = u.t / u.life; if (k >= 1) { scene.remove(u.g); ULTFX.splice(i, 1); continue; } u.up(u, k, dt); } }
+function ultFxClear() { ULTFX.splice(0).forEach(u => scene.remove(u.g)); }
 const spikes = [], hazards = [];
 function whip(o, a, origin, aim) {
   const dir = aim.clone().normalize(); let best = null, bt = a.range;
@@ -3921,7 +3956,7 @@ function cineCam(L, dt) {
 }
 addEventListener('keydown', e => { if (REPLAY && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) stopReplay(); });
 addEventListener('pointerdown', () => { if (REPLAY) stopReplay(); });
-function clearArena() { clearOrbs(); ribbonsClear(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
+function clearArena() { clearOrbs(); ultFxClear(); ribbonsClear(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => scene.remove(b.ln)); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 // ---------- Ribbon trails: a glowing streak follows every projectile and fades after it lands ----------
 const RIBN = 14, RIBS = [], RIBPOOL = [];
@@ -5617,7 +5652,7 @@ function frame(now) {
       if (REPLAY) replayTick(dt); else recordFrame();
       if (state === 'play') roundClock += dt;
       mapTick(dt);
-      updateProjs(dt); ribbonsTick(dt, locals[0] && locals[0].cam.position); updateSpikes(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt); ghostTick(dt);
+      updateProjs(dt); ribbonsTick(dt, locals[0] && locals[0].cam.position); updateSpikes(dt); ultFxTick(dt); updateHazards(dt); updateTowers(dt); updateStrikes(dt); updateDebris(dt); updateZones(dt); updateBlind(dt); updateOrbs(dt); weatherTick(dt); clashCheck(dt); printsTick(dt); ghostTick(dt);
       for (const L of locals) { if (XR.on && L === locals[0]) xrTick(L, dt); else updateCam(L, dt); }
       const c = new V3(); locals.forEach(L => c.add(L.f.pos)); c.divideScalar(Math.max(1, locals.length));
       sun.position.copy(c).addScaledVector(sunDir, 100); sun.target.position.copy(c);
