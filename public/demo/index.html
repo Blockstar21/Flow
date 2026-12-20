@@ -39,6 +39,14 @@ canvas{display:block;position:fixed;inset:0}
 #views{position:fixed;inset:0;pointer-events:none}
 .phud{position:absolute;top:0;bottom:0;overflow:hidden}
 .phud+.phud{border-left:3px solid #1d140c}
+.phud .hm{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%) rotate(45deg);opacity:0;pointer-events:none}
+.phud .hm i{position:absolute;background:#fff;box-shadow:0 0 3px #000,0 0 8px #fff8;border-radius:2px}
+.phud .hm i:nth-child(1){left:calc(50% - 1.5px);top:0;width:3px;height:32%}.phud .hm i:nth-child(2){left:calc(50% - 1.5px);bottom:0;width:3px;height:32%}
+.phud .hm i:nth-child(3){top:calc(50% - 1.5px);left:0;height:3px;width:32%}.phud .hm i:nth-child(4){top:calc(50% - 1.5px);right:0;height:3px;width:32%}
+.phud .hm.big i{background:#ffc46b;box-shadow:0 0 3px #000,0 0 10px #ff9a3c}.phud .hm.big{width:38px;height:38px}
+.phud .hm.ko i{background:#ff4a3a;box-shadow:0 0 3px #000,0 0 12px #ff2a1a;width:4px}.phud .hm.ko i:nth-child(3),.phud .hm.ko i:nth-child(4){height:4px;width:34%}.phud .hm.ko{width:52px;height:52px}
+.phud .hm.on{animation:hm .3s ease-out}.phud .hm.ko.on{animation:hm .7s ease-out}
+@keyframes hm{0%{opacity:1;scale:1.6}18%{opacity:1;scale:1}70%{opacity:1}100%{opacity:0;scale:1.12}}
 .phud .vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 75% 70% at center,transparent 50%,rgba(150,0,0,.45) 80%,rgba(90,0,0,.85) 100%);mix-blend-mode:multiply}
 .phud .vig2{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 80% 75% at center,transparent 60%,rgba(255,40,30,.5) 100%)}
 .phud .dmgd{position:absolute;left:50%;top:50%;width:min(56vh,60%);aspect-ratio:1;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a));animation:dmgd 1.1s ease-out forwards}
@@ -2856,6 +2864,7 @@ class F {
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
     if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff', Math.min(2.1, .8 + dmg / 22 + (tm > 1 ? .35 : 0) + (a && (a.ult || a.fin) ? .3 : 0)));
     if (this.hp <= 0) this.die(src);
+    if (dmg >= 1 && src && src.kind === 'local' && src.team !== this.team && !REPLAY) hitMark(src, this.hp <= 0 ? 'ko' : (dmg >= 14 || (a && (a.fin || a.ult || a.heavy))) ? 'big' : 'hit');
     if (tc && this.alive) this.hurt(tc.dmg, null, 0, src, tc.a);
   }
   die(src) {
@@ -4797,6 +4806,16 @@ function dangerHud(L, dt) {
   if (low > 0 && L === locals[0]) { L.beatT -= dt; if (L.beatT <= 0) { L.beatT = 1.15 - low * .4; sfxBeat(.25 + low * .35); } } else L.beatT = 0;
 }
 function sfxBeat(v) { if (!AU) return; const t = AU.c.currentTime + .005, o = bus(null, v, 0); tone(o, t, .14, { f0: 62, f1: 38, peak: 1 }); tone(o, t + .17, .12, { f0: 54, f1: 34, peak: .7 }); }
+// hit markers: the crosshair flashes a quick X when your attack lands (gold for heavy hits, big red for a knockout) with a crisp confirm sound
+function hitMark(f, k) {
+  const L = locals.find(l => l.f === f); if (!L || !L.el) return;
+  let m = L.hm; if (!m) { m = L.hm = document.createElement('div'); m.innerHTML = '<i></i><i></i><i></i><i></i>'; L.el.append(m); }
+  if (m.classList.contains('ko') && m.classList.contains('on') && k !== 'ko' && performance.now() - (L.hmT || 0) < 600) return;
+  m.className = 'hm ' + k; void m.offsetWidth; m.classList.add('on'); L.hmT = performance.now();
+  if (!AU || (L !== locals[0] && locals.length > 1 && k === 'hit')) return; const t = AU.c.currentTime + .005, o = bus(null, k === 'ko' ? .5 : .28, 0);
+  if (k === 'ko') { [1, 1.5, 2].forEach((m2, i) => tone(o, t + i * .07, .3, { type: 'triangle', f0: 660 * m2, peak: .35 })); tone(o, t, .3, { f0: 90, f1: 40, peak: .9 }); }
+  else { tone(o, t, .045, { type: 'triangle', f0: k === 'big' ? 1500 : 2300, f1: k === 'big' ? 1100 : 1900, peak: .5 }); if (k === 'big') tone(o, t + .05, .06, { type: 'triangle', f0: 1900, f1: 1500, peak: .35 }); }
+}
 function sfxHit(p, dmg, tm) {
   if (!AU || dmg < 1) return;
   const t = AU.c.currentTime + .005, o = bus(p, Math.min(1.1, .35 + dmg / 25), .12);
