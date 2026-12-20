@@ -2015,10 +2015,14 @@ class F {
       speedNow = Math.hypot(this.hv.x, this.hv.z);
     } else {
       if (this.net) {
-        if (this.pos.distanceTo(this.net.p) > 8) this.pos.copy(this.net.p); else this.pos.lerp(this.net.p, 1 - Math.exp(-14 * dt));
-        this.yaw = this.net.yaw;
-      }
-      speedNow = Math.hypot(this.v.x, this.v.z);
+        // prediction: extrapolate from the last update along the fighter's estimated velocity, then ease toward it
+        const n = this.net, ahead = n.t ? Math.min(.25, (performance.now() - n.t) / 1000 + netLead()) : 0;
+        const tg = _np.copy(n.p).addScaledVector(n.v, this.alive ? ahead : 0);
+        if (n.v.y < 0) tg.y = Math.max(0, n.p.y - .6, tg.y);
+        if (this.pos.distanceTo(tg) > 8) this.pos.copy(tg); else this.pos.lerp(tg, 1 - Math.exp(-16 * dt));
+        let dy = n.yaw - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-20 * dt));
+        speedNow = Math.hypot(n.v.x, n.v.z);
+      } else speedNow = Math.hypot(this.v.x, this.v.z);
     }
     if (this.dashT > 0) {
       for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : this.el === 'poseidon' ? COL.sea : COL.ice, R(.4, .8), .4, 0, .8);
@@ -3947,10 +3951,10 @@ function wsRoom() {
     ws.onopen = () => { clearTimeout(to); if (ACCT) send({ t: 'hello', token: ACCT.token }); res(api); };
     ws.onerror = () => { clearTimeout(to); rej(new Error('error')); };
     ws.onclose = () => { api.closed = true; if (cur) { const c = cur; cur = null; c._closed(); onNetClosed(); } };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (typeof m.t === 'string' && m.t.startsWith('qm')) { if (api.onQM) api.onQM(m); } else if (cur) cur._msg(m); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (m.t === 'pong') { const r = performance.now() - m.k; if (r >= 0 && r < 5000) NET.rtt = NET.rtt ? NET.rtt * .7 + r * .3 : r; } else if (typeof m.t === 'string' && m.t.startsWith('qm')) { if (api.onQM) api.onQM(m); } else if (cur) cur._msg(m); };
   });
 }
-const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], castAt: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0 };
+const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], castAt: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0, rtt: 0, pingT: 0 };
 let G = null; // host's match state, shared in presence
 let myTeamPick = 0, lobbyQ = 0;
 async function ensureRoom() {
@@ -4022,11 +4026,20 @@ function hostStart() {
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'count', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
 function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0), Math.round(f.mash || 0)]; }
+const _nv = new V3(), _np = new V3();
+// half the round trip, plus a little for the 15-20 Hz update gap: how far ahead remote fighters and their attacks get predicted
+function netLead() { return Math.min(.15, (NET.rtt || 80) / 2000 + .03); }
 function applyState(f, s) {
   if (!Array.isArray(s) || s.length < 7) return;
-  if (!f.net) f.net = { p: f.pos.clone(), yaw: 0 };
+  if (!f.net) f.net = { p: f.pos.clone(), yaw: 0, v: new V3(), t: 0, s: null };
   f.mashNet = +s[7] || 0; f.travNet = !!(s[6] & 64);
-  f.net.p.set(+s[0] || 0, +s[1] || 0, +s[2] || 0); f.net.yaw = +s[3] || 0;
+  const n = f.net;
+  if (n.s !== s) {
+    // a fresh update: estimate the fighter's velocity so we can predict where they are now, not where they were
+    const now = performance.now(), nx = +s[0] || 0, ny = +s[1] || 0, nz = +s[2] || 0;
+    if (n.t && n.s) { const dts = (now - n.t) / 1000; if (dts > .02) { const vx = (nx - n.p.x) / dts, vy = (ny - n.p.y) / dts, vz = (nz - n.p.z) / dts; if (vx * vx + vz * vz > 900) n.v.set(0, 0, 0); else n.v.lerp(_nv.set(vx, vy, vz), .65); } }
+    n.s = s; n.t = now; n.p.set(nx, ny, nz); n.yaw = +s[3] || 0;
+  }
   if (state !== 'play') return;
   const wasAlive = f.alive;
   f.hp = Math.max(0, Math.min(100, +s[4] || 0));
@@ -4069,14 +4082,18 @@ function netTick(dt) {
         if (!(c[1] === p.peer || (fromHost && String(c[1]).startsWith('bot')))) continue;
         const i = c[2] | 0; if (i < 0 || i > 13) continue;
         const aim = new V3(+c[6] || 0, +c[7] || 0, +c[8] || 0); if (aim.lengthSq() < 1e-6) continue;
+        const np0 = projs.length;
         of.cast(i, aim.normalize(), new V3(+c[3] || 0, +c[4] || 0, +c[5] || 0), (c[9] | 0) & 63);
+        // this cast happened a moment ago on their screen: move its projectiles forward to where they are there now
+        { const ld = netLead(); for (let q = np0; q < projs.length; q++) { const pj = projs[q]; if (pj.rise > 0 || pj.o !== of) continue; pj.pos.addScaledVector(pj.vel, ld); if (pj.a.grav) { pj.vel.y -= pj.a.grav * ld; pj.pos.y -= pj.a.grav * ld * ld * .5; } pj.life -= ld; pj.t += ld; pj.m.position.copy(pj.pos); } }
       }
       NET.last[p.peer] = mx;
     }
   }
   NET.sendT -= dt;
   if (NET.sendT <= 0) {
-    NET.sendT = 1 / 15;
+    NET.sendT = state === 'play' ? 1 / 20 : 1 / 12;
+    NET.pingT -= 1; if (NET.pingT <= 0 && NET.kind === 'ws' && NET.room && NET.room.send) { NET.pingT = 40; NET.room.send({ t: 'ping', k: performance.now() }); }
     const me = fighters.find(f => f.kind === 'local');
     // casts are resent for 1.5s (covers lost or late updates), then dropped from the payload
     { const tn = performance.now(); while (NET.castAt.length && tn - NET.castAt[0] > 1500) { NET.castAt.shift(); NET.casts.shift(); } }
@@ -4369,7 +4386,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { get rtt() { return NET.rtt; }, get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>

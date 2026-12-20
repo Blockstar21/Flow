@@ -204,6 +204,7 @@ wss.on('connection', ws => {
     } else if (m.t === 'leave') leave(ws);
     else if (m.t === 'hello' && typeof m.token === 'string') { const k = TOKENS.get(m.token); if (k) { ws.acct = k; ONLINE.set(k, ws); } }
     else if (m.t === 'qm') { if (!QQ.includes(ws)) { ws.qm = { at: Date.now() }; QQ.push(ws); } send(ws, { t: 'qm-wait', n: QQ.length }); }
+    else if (m.t === 'ping' && typeof m.k === 'number') send(ws, { t: 'pong', k: m.k });
     else if (m.t === 'qmx') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); }
   });
   ws.on('close', () => { leave(ws); if (ws.acct && ONLINE.get(ws.acct) === ws) ONLINE.delete(ws.acct); ws.qm = null; });
