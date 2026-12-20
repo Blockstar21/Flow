@@ -229,6 +229,21 @@ body.touchplay #lockbtn{display:block;position:fixed;top:max(12px,env(safe-area-
 .ctl{display:grid;grid-template-columns:auto auto 1fr;gap:clamp(4px,1.2vh,8px) 12px;align-items:center}
 @media (max-height:500px){#help h3{font-size:18px}#help p{margin-bottom:6px}.ctl b{font-size:13px}}
 .ctl .k{display:inline-block;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;background:var(--el);color:#1d140c;font:800 12px Rubik;white-space:nowrap}
+.ctl .gl{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:190px;border-left:3px solid var(--el);padding-left:7px}
+.gl .kc{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;border-radius:6px;background:linear-gradient(#fffdf8,#d8cfbf);color:#1d140c;font:800 12px Rubik;box-shadow:0 3px 0 #857a66,0 5px 6px #0007;border:1px solid #fff;margin-bottom:3px}
+.gl .kc.w{min-width:58px}
+.gl .wasd{display:inline-grid;grid-template-columns:repeat(3,22px);grid-template-rows:22px 22px;gap:2px}.gl .wasd .kc{min-width:22px;height:22px;font-size:11px;padding:0}.gl .wasd .kc:first-child{grid-column:2}
+.gl .pb{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font:900 13px Rubik;background:var(--b);box-shadow:inset 0 -3px 0 #0004,inset 0 2px 0 #fff5,0 2px 5px #0008;text-shadow:0 1px 1px #0006}
+.gl .tr{display:inline-flex;align-items:flex-end;justify-content:center;width:30px;height:24px;border-radius:12px 12px 5px 5px;background:linear-gradient(#5a5a66,#2a2a32);color:#fff;font:800 10px Rubik;padding-bottom:3px;box-sizing:border-box;box-shadow:0 2px 4px #0008}
+.gl .bm{display:inline-flex;align-items:center;justify-content:center;width:36px;height:16px;border-radius:8px 8px 4px 4px;background:linear-gradient(#5a5a66,#2a2a32);color:#fff;font:800 10px Rubik;box-shadow:0 2px 4px #0008}
+.gl .sk{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#4a4a54 0 38%,#22222a 40% 100%);color:#fff;font:800 10px Rubik;box-shadow:0 2px 5px #0008}
+.gl .sk.pr{box-shadow:0 0 0 2px var(--el),0 2px 5px #0008}
+.gl .tb{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#ffffff1f;border:2px solid var(--el);color:#fff;font:700 8.5px Rubik;text-align:center;line-height:1.05;box-shadow:0 0 8px color-mix(in srgb,var(--el) 50%,transparent)}
+.gl .js{width:34px;height:34px;border-radius:50%;border:2px solid #fff8;background:radial-gradient(circle,#fff6 0 30%,#0000 32%)}
+.gl .gp,.gl .go{font:800 11px Rubik;color:#fffc;font-style:normal}.gl .go{font-weight:500;opacity:.7}
+.gl .hd{font:800 9px Rubik;text-transform:uppercase;letter-spacing:.06em;color:#1d140c;background:#ffd27a;border-radius:4px;padding:2px 4px}
+.gl .sf{font:600 10px Rubik;color:#fffb}
+.gl svg{display:block}
 .ctl b{font-size:15px}.ctl span{color:#f3e6d0;font-size:13px}
 #help.hide{display:none}
 .card .keyb{display:inline-block;min-width:24px;padding:0 6px;margin-right:6px;border-radius:999px;background:var(--el);color:#1d140c;font:800 11px/18px Rubik;text-align:center}
@@ -6432,16 +6447,36 @@ $('quit').addEventListener('click', () => { if (NET.on) { if (NET.host) { G = { 
 try { $('nick').value = localStorage.getItem('flow-nick') || ''; } catch (e) {}
 function inputKind() { return touchy && !getPads().length ? 'touch' : getPads().length ? 'pad' : 'kb'; }
 function keyFor(i, kind) { return kind === 'pad' ? PADKEYS[i] : kind === 'touch' ? '' : (i === 0 ? 'Click' : KEYS[i]); }
+// controls screen: draw each control as the button itself (keycaps, mouse buttons, coloured pad buttons, triggers, sticks, touch buttons) instead of naming it
+const PADCOL = { A: '#4caf3a', B: '#d9412f', X: '#2f78d9', Y: '#e0b020' };
+function mouseSvg(b) { const h = c => c ? 'var(--el,#ffd27a)' : '#e9e2d4'; return `<svg width="22" height="30" viewBox="0 0 22 30"><rect x="1" y="1" width="20" height="28" rx="10" fill="#e9e2d4" stroke="#857a66" stroke-width="1.5"/><path d="M11 1v11H1.2A10 10 0 0 1 11 1z" fill="${h(b === 'l')}"/><path d="M11 1v11h9.8A10 10 0 0 0 11 1z" fill="${h(b === 'r')}"/><rect x="9.5" y="4" width="3" height="6" rx="1.5" fill="${b === 'm' ? 'var(--el,#ffd27a)' : '#857a66'}"/><path d="M1 12h20M11 1v11" stroke="#857a66" stroke-width="1"/></svg>`; }
+function glyph1(t, kind) {
+  t = t.trim(); const lt = t.toLowerCase();
+  if (kind === 'touch') { if (lt === 'left pad') return '<span class="js"></span>'; if (lt === 'drag') return '<svg width="34" height="30" viewBox="0 0 34 30"><path d="M4 15h26M24 9l6 6-6 6M10 9l-6 6 6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return `<span class="tb">${t}</span>`; }
+  if (kind === 'pad') {
+    if (PADCOL[t]) return `<span class="pb" style="--b:${PADCOL[t]}">${t}</span>`;
+    if (t === 'RT' || t === 'LT') return `<span class="tr">${t}</span>`; if (t === 'RB' || t === 'LB') return `<span class="bm">${t}</span>`;
+    if (/stick$/i.test(t)) return `<span class="sk">${t[0]}</span>`; if (t === 'L3' || t === 'R3') return `<span class="sk pr">${t[0]}</span><span class="sf">press</span>`;
+  }
+  if (lt === 'click' || lt === 'left click') return mouseSvg('l'); if (lt === 'right click') return mouseSvg('r'); if (lt === 'middle click') return mouseSvg('m'); if (lt === 'mouse') return mouseSvg('');
+  if (t === 'WASD') return '<span class="wasd"><span class="kc">W</span><span class="kc">A</span><span class="kc">S</span><span class="kc">D</span></span>';
+  return `<span class="kc${t.length > 2 ? ' w' : ''}">${t}</span>`;
+}
+function glyph(label, kind) {
+  let suf = ''; label = String(label).replace(/\s+(in the air|at a wall)$/i, (m, x) => { suf = x; return ''; });
+  const parts = label.split(' + ').map(part => { let hold = ''; part = part.replace(/^Hold\s+/i, () => { hold = '<span class="hd">Hold</span>'; return ''; }); return hold + part.split(' / ').map(x => glyph1(x, kind)).join('<i class="go">or</i>'); });
+  return parts.join('<i class="gp">+</i>') + (suf ? `<span class="sf">${suf}</span>` : '');
+}
 function helpHTML(el) {
   const E = ELS[el], kind = inputKind();
-  const rows = E.ab.map((a, i) => `<span class="k" style="--el:${a.ult ? '#d97bff' : E.css}">${kind === 'touch' ? SLOTNAME[i] : keyFor(i, kind)}</span><b>${a.n}</b><span>${a.ult ? 'Needs full Aura. ' : `Costs ${a.c} Flow. `}${a.d}</span>`).join('');
+  const rows = E.ab.map((a, i) => `<span class="gl" style="--el:${a.ult ? '#d97bff' : E.css}">${glyph(kind === 'touch' ? SLOTNAME[i] : keyFor(i, kind), kind)}</span><b>${a.n}</b><span>${a.ult ? 'Needs full Aura. ' : `Costs ${a.c} Flow. `}${a.d}</span>`).join('');
   const mv = kind === 'pad' ? ['Left stick', 'Move', ''] : kind === 'touch' ? ['Left pad', 'Move', ''] : ['WASD', 'Move', ''];
   const aim = kind === 'pad' ? ['Right stick', 'Aim', ''] : kind === 'touch' ? ['Drag', 'Aim', 'Drag on the right side of the screen'] : ['Mouse', 'Aim', 'Click the game to lock the mouse'];
   const jump = kind === 'pad' ? ['A', 'Jump', ''] : kind === 'touch' ? ['Jump', 'Jump', ''] : ['Space', 'Jump', ''];
   const dodge = kind === 'pad' ? ['B', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'] : kind === 'touch' ? ['Dodge', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'] : ['C / Ctrl', 'Dodge', 'Quick roll. You can\u2019t be hit while rolling. Costs 8 Flow (half a movement move)'];
   const auraK = kind === 'pad' ? 'Hold LT' : kind === 'touch' ? 'Hold Aura' : 'Hold R', atkK = kind === 'pad' ? 'RT' : kind === 'touch' ? 'Attack' : 'Click', jK = kind === 'pad' ? 'A' : kind === 'touch' ? 'Jump' : 'Space';
   const C2 = COMBO[el], combos = [[auraK + ' + ' + jK, C2[0].n, `Costs 35 Aura. ${C2[0].d}`], [auraK + ' + ' + atkK, C2[1].n, `Costs 25 Aura. ${C2[1].d}`]];
-  const comboRows = combos.map(r => `<span class="k" style="--el:#d97bff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const comboRows = combos.map(r => `<span class="gl" style="--el:#d97bff">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const hv = heavyOf(el, false);
   const heavyR = [kind === 'pad' ? 'X' : kind === 'touch' ? 'Heavy' : 'X / Right… ', 'Heavy attack', `Costs ${hv.c} Flow. A slower, much stronger ${E.ab[0].n.toLowerCase()}. Hit your basic attack twice, then Heavy, for a combo finisher`];
   heavyR[0] = kind === 'pad' ? 'X' : kind === 'touch' ? 'Heavy' : 'X';
@@ -6449,7 +6484,7 @@ function helpHTML(el) {
   const lockR = [kind === 'pad' ? 'R3' : kind === 'touch' ? 'Lock on' : 'T / Tab / middle click', 'Lock on', 'Camera and aim stay on one enemy. Press again to release'];
   const es = escOf(el), escR = [jump[0] + ' in the air', es.n, `Costs ${es.c} Flow, every ${es.cd} seconds. ${es.d}`];
   const wallR = [jump[0] + ' at a wall', 'Wall jump', 'Jump again while touching a wall, pillar or the arena edge to kick off it (twice in the air)'];
-  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, dodge].map(r => `<span class="k" style="--el:#fff">${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
+  const extra = comboRows + [heavyR, blockR, lockR, mv, aim, jump, escR, wallR, dodge].map(r => `<span class="gl" style="--el:#ffffff66">${glyph(r[0], kind)}</span><b>${r[1]}</b><span>${r[2]}</span>`).join('');
   const how = kind === 'pad' ? 'Press Start or View to open this anytime.' : kind === 'touch' ? 'Tap Controls to open this anytime. Hold Attack to keep firing.' : 'Press H to open this anytime. Hold click to keep firing.';
   return `<h3 style="color:${E.css}">${HERO[el]} controls</h3><p>${how} Flow is your stamina. Aura fills when your hits land. ${HERO[el]} hits ${strongVs(el)} 50% harder and is weak to ${weakVs(el)}.</p><div class="ctl">${rows}${extra}</div><div class="row"><button class="go" id="helpclose">Got it</button></div>`;
 }
