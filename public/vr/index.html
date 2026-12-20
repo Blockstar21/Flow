@@ -1077,7 +1077,7 @@ function stoneTex() {
   for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '70,90,40' : '30,26,20'},${R(.1, .3)})`; x.beginPath(); x.arc(R(0, S), R(0, S), R(1, 5), 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = ANISO; return t;
 }
-const shrines = [], TG = new THREE.Group(); scene.add(TG);
+const shrines = [], TFIRE = [], TG = new THREE.Group(); scene.add(TG);
 {
   // terrain
   const G = new THREE.PlaneGeometry(1000, 1000, 220, 220);
@@ -1184,6 +1184,32 @@ const shrines = [], TG = new THREE.Group(); scene.add(TG);
   for (let i = 0; i < nF; i++) { const a = R(0, Math.PI * 2), d = ARENA + 4 + Math.random() * 70, x = Math.cos(a) * d, z = Math.sin(a) * d; o.position.set(x, terrainH(x, z) + R(.35, .6), z); o.scale.setScalar(R(.8, 1.4)); o.rotation.set(0, 0, 0); o.updateMatrix(); flowers.setMatrixAt(i, o.matrix); flowers.setColorAt(i, gc.set(FC[i % FC.length])); }
   TG.add(flowers);
   // pine trees
+  // the temple itself: a great marble temple up on the rise beyond the trees, with gold trim, glowing doorway and fire braziers on its steps
+  const TPX = 0, TPZ = 158;
+  {
+    const ty = terrainH(TPX, TPZ) + 2.5, TT = new THREE.Group(), P = [], W = 46, D = 30, CH = 15, mar = (c, x, y, z) => c.setRGB(.86, .82, .74).multiplyScalar(.9 + noise(x * .3, y * .3 + z * .2) * .08);
+    const box = (w, h, d, x, y, z, f = mar) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z); paint(g, f); P.push(g); };
+    box(W + 14, 12, D + 14, 0, -5, 0, (c) => c.setRGB(.6, .56, .5));
+    for (let k = 0; k < 3; k++) box(W + 8 - k * 3, 1, D + 8 - k * 3, 0, 1.5 + k, 0);
+    const colG = (x, z) => { const g = new THREE.CylinderGeometry(.95, 1.1, CH, 14, 1).translate(x, 4 + CH / 2, z); paint(g, mar); P.push(g); const b = new THREE.BoxGeometry(2.6, .6, 2.6).translate(x, 4.3, z); paint(b, mar); P.push(b); const cp = new THREE.BoxGeometry(2.7, .7, 2.7).translate(x, 4 + CH - .2, z); paint(cp, mar); P.push(cp); };
+    for (let i = 0; i < 9; i++) { const x = -W / 2 + 3 + i * (W - 6) / 8; colG(x, -D / 2 + 3); colG(x, D / 2 - 3); }
+    for (let i = 1; i < 5; i++) { const z = -D / 2 + 3 + i * (D - 6) / 5; colG(-W / 2 + 3, z); colG(W / 2 - 3, z); }
+    box(W - 4, 7, D - 10, 0, 7.5, 2, (c) => c.setRGB(.74, .7, .62));
+    box(W - 1, 2.2, D - 1, 0, 4 + CH + 1.1, 0);
+    box(W - .6, .5, D - .6, 0, 4 + CH + 2.35, 0, (c) => c.setRGB(.95, .72, .3));
+    const ped = new THREE.BufferGeometry(), yb = 4 + CH + 2.6, ht = 7, hw = W / 2, hd = D / 2;
+    ped.setAttribute('position', new THREE.Float32BufferAttribute([-hw, yb, -hd, hw, yb, -hd, 0, yb + ht, -hd, -hw, yb, hd, hw, yb, hd, 0, yb + ht, hd], 3));
+    ped.setIndex([0, 1, 2, 4, 3, 5, 0, 2, 5, 0, 5, 3, 1, 4, 5, 1, 5, 2, 0, 3, 4, 0, 4, 1]); paint(ped, (c, x, y) => y > yb + .1 ? c.setRGB(.62, .26, .2) : c.setRGB(.86, .82, .74)); P.push(ped.toNonIndexed());
+    const tg = mergeGeos(P.map(g => g.index ? g.toNonIndexed() : g)), tm = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMapIntensity: .5, flatShading: true }));
+    tm.castShadow = tm.receiveShadow = true; TT.add(tm); TT.position.set(TPX, ty, TPZ); TT.rotation.y = Math.PI; TT.scale.setScalar(1.7); TG.add(TT);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, .5), toneMapped: false })); door.position.set(0, 8.5, D / 2 - 4.95); TT.add(door);
+    const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .8, .3), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), glowM); halo.position.copy(door.position).add(new V3(0, 0, .2)); TT.add(halo);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, .5, 1, 10), new THREE.MeshStandardMaterial({ color: 0x3a3028, metalness: .6, roughness: .5 })), fireM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, .9, .3), toneMapped: false });
+    for (const sx of [-1, 1]) { const bx = sx * 12, bz = D / 2 + 5; const st = new THREE.Mesh(new THREE.CylinderGeometry(.4, .6, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: .8 })); st.position.set(bx, 4.7, bz); TT.add(st); const b = bowl.clone(); b.position.set(bx, 6.8, bz); TT.add(b);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(.8, 2.4, 8), fireM); fl.position.set(bx, 8.3, bz); TT.add(fl); TFIRE.push(fl); }
+    TT.updateMatrixWorld(true); TFIRE.forEach(fl => fl.userData.wp = fl.getWorldPosition(new V3()));
+  }
   const parts = [];
   const trunk = new THREE.CylinderGeometry(.18, .3, 3, 7).translate(0, 1.5, 0); paint(trunk, col => col.setRGB(.28, .19, .12)); parts.push(trunk);
   for (let k = 0; k < 6; k++) {
@@ -1196,7 +1222,7 @@ const shrines = [], TG = new THREE.Group(); scene.add(TG);
   const pineGeo = mergeGeos(parts);
   const nT = HI ? (MOBILE ? 300 : 420) : 160, pines = new THREE.InstancedMesh(pineGeo, windify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .4 }), .004), nT);
   for (let i = 0; i < nT; i++) {
-    let x, z, d; do { const a = R(0, Math.PI * 2); d = R(78, 230); x = Math.cos(a) * d; z = Math.sin(a) * d; } while (noise(x * .9, z * .9) < -.4 && Math.random() < .8);
+    let x, z, d; do { const a = R(0, Math.PI * 2); d = R(78, 230); x = Math.cos(a) * d; z = Math.sin(a) * d; } while ((noise(x * .9, z * .9) < -.4 && Math.random() < .8) || Math.hypot(x - TPX, z - TPZ) < 52 || (Math.abs(x - TPX) < 16 + (z - 60) * .12 && z > 60 && z < TPZ));
     const s = R(1, 2.4) * (1 + ss(150, 230, d) * .6);
     o.position.set(x, terrainH(x, z) - .2, z); o.rotation.set(R(-.04, .04), R(0, 6.3), R(-.04, .04)); o.scale.set(s, s * R(.9, 1.3), s); o.updateMatrix(); pines.setMatrixAt(i, o.matrix);
     pines.setColorAt(i, gc.setRGB(R(.8, 1.15), R(.85, 1.15), R(.8, 1)));
@@ -2069,6 +2095,7 @@ function updateFx(dt, camPos) {
   for (let i = shocks.length - 1; i >= 0; i--) { const s = shocks[i]; s.t += dt; const k = s.t / s.life; s.m.scale.setScalar(.5 + s.size * (1 - Math.pow(1 - k, 3))); s.m.material.opacity = .9 * (1 - k); if (k >= 1) { scene.remove(s.m); s.m.material.dispose(); shocks.splice(i, 1); } }
   for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t -= dt; if (flashes[i].t <= 0) flashes.splice(i, 1); }
   for (const s of shrines) { s.m.rotation.y += dt * .8; s.m.position.y = s.p.y + Math.sin(GT.value * 1.3 + s.p.x) * .25; if (Math.random() < dt * 10) { const q = s.m.position.clone().add(rv(.6)); (s.k === 'earth' ? dust : glow).emit(q, new V3(R(-.3, .3), R(.6, 1.6), R(-.3, .3)), s.col, R(.15, .3), R(.8, 1.4), s.k === 'water' ? -.3 : 0, .9); } }
+  if (CUR === MAPS.temple) for (const fl of TFIRE) { const k = Math.sin(GT.value * 13 + fl.userData.wp.x) * .5 + Math.sin(GT.value * 7.3) * .5; fl.scale.set(1 + k * .08, 1 + k * .22, 1 + k * .08); if (Math.random() < dt * 8) glow.emit(fl.userData.wp.clone().add(rv(.5, .6)), new V3(R(-.4, .4), R(2.5, 5), R(-.4, .4)), COL.ember, R(.25, .45), R(.6, 1), -1); }
   ambientFx(dt, camPos || V0);
   if (!LIGHTS.length) return;
   const cands = [];
