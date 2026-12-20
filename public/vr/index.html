@@ -412,6 +412,12 @@ Object.assign(ELS, {
     { n: 'Iron skin', d: 'Coat yourself in steel: take 60% less damage and shrug off knockback', c: 25, k: 'armor', cd: 11, dur: 4, red: .6, vis: 'metal' },
     { n: 'Rail charge', d: 'Charge forward like a train and flatten anyone in the way', c: 20, k: 'dash', cd: 3.8, pow: 33, up: 0, ram: { dmg: 11, kb: 16 } },
     { n: 'Blade storm', d: 'A ring of blades bursts out and shreds every nearby enemy', ult: 1, k: 'quake', cd: 1, dmg: 24, rad: 9, kb: 14, vis: 'metal' }]},
+  thor: { name: 'Thunder', god: 1, type: 'lightning', css: '#7fc8ff', col: 0x5aa8e8, ab: [
+    { n: 'Hammer throw', d: 'Hurl your hammer through every enemy in a line. It flies back to your hand and hits again on the way', c: 10, k: 'proj', cd: .8, dmg: 10, spd: 44, r: .65, kb: 9, shape: 'hammer', pierce: true, tick: 99, life: 1.5, ret: 1, fx: 'shock', anim: 'throw' },
+    { n: 'Thunderclap', d: 'Slam the hammer down: lightning strikes all around you and stuns everyone close', c: 25, k: 'quake', cd: 4.5, dmg: 12, rad: 6, kb: 12, fx: 'shock', vis: 'thor', bolts: 5 },
+    { n: 'Storm guard', d: 'Wrap yourself in a storm: take half damage and shock anyone close', c: 25, k: 'armor', cd: 10, dur: 4, red: .5, vis: 'storm', aura: 6, rad: 3.2 },
+    { n: 'Thunder leap', d: 'Leap high on the storm and crash down with a lightning strike that knocks enemies away', c: 20, k: 'leap', cd: 4, up: 15, fwd: 15, slam: { dmg: 10, rad: 5, kb: 14, bolt: 1, fx: 'shock' } },
+    { n: 'Ragnarok', d: 'The sky splits open: a storm of lightning hammers every enemy for three seconds', ult: 1, k: 'storm', cd: 1, dmg: 12, rad: 3.6, strikes: 12, dur: 3, fx: 'shock' }]},
   plant: { name: 'Plant', type: 'plant', css: '#5ed16a', col: 0x3fbf55, ab: [
     { n: 'Thorn shot', d: 'Quick volley of thorns', c: 6, k: 'proj', cd: .45, dmg: 6, spd: 58, r: .4, kb: 2.5, shape: 'thorn', life: .8, anim: 'jab' },
     { n: 'Vine snare', d: 'Vines race along the ground and trap the first enemy they reach', c: 24, k: 'proj', cd: 4.5, dmg: 8, spd: 24, r: 1.1, kb: 1, shape: 'vine', ground: 1, fx: 'freeze', root: 1.5, life: 1 },
@@ -487,7 +493,8 @@ const MSKIN = {
   plant: ['Autumn Grove', { P: 0xb8541c, S: 0x6a3a1a, D: 0x2a1a0c, T: 0xffc040, am: .15, G: 0xffa030 }],
   shadow: ['Blood Moon', { P: 0x5a0c14, S: 0x1a0a0e, D: 0x080406, T: 0xff3a4a, am: .45, G: 0xff2a3a }],
   light: ['Dawnbreaker', { P: 0xffd2b8, S: 0xff8a5a, D: 0x6a3a40, T: 0xffffff, am: .7, G: 0xffb080 }],
-  sand: ['Desert Night', { P: 0x2a2440, S: 0xd7ae74, D: 0x14101c, T: 0x6ad8ff, am: .4, G: 0x6ad8ff }]
+  sand: ['Desert Night', { P: 0x2a2440, S: 0xd7ae74, D: 0x14101c, T: 0x6ad8ff, am: .4, G: 0x6ad8ff }],
+  thor: ['Frost Giant', { P: 0xcfe6f2, S: 0x2a3c5a, D: 0x0c1420, T: 0x8ae0ff, am: .6, G: 0x8ae0ff }]
 };
 for (const el in MSKIN) SKINS.push({ id: 'm-' + el, n: MSKIN[el][0], el, r: 2, pal: MSKIN[el][1], col: MSKIN[el][1].P });
 SKINS.forEach(k => k.ty = 'Skin');
@@ -699,7 +706,7 @@ function progHTML(l) {
     <h4>Your title</h4><div class="chips" id="tiChips">${TITLES.filter(k => !k.el || itemOK(k)).map(k => { const ok = itemOK(k); return `<button data-ti="${k.id}" aria-pressed="${k.id === ti}" ${ok ? '' : 'disabled'} title="${ok ? '' : escH(lockText(k))}">${escH(k.n)}${ok ? '' : ' <small>🔒</small>'}</button>`; }).join('')}</div><p class="note">More titles unlock as you master each element.</p>
     <h4>Your effect</h4><div class="chips" id="fxChips">${FLAIR.map(k => { const ok = itemOK(k); return `<button data-fx="${k.id}" aria-pressed="${k.id === fx}" ${ok ? '' : 'disabled'}>${escH(k.n)}${ok ? '' : ` <small>🔒 Lv ${k.lv}</small>`}</button>`; }).join('')}</div>
     <h4>Element mastery</h4><p class="note">Every XP you earn with an element counts toward its mastery: Adept unlocks a title, Expert its mastery skin, Master a second title.</p>
-    <div class="mast">${['zeus', 'poseidon', ...Object.keys(MSKIN).filter(k => !ELS[k].god)].map(el => { const r = mastRank(el), x = mastXP(el), a = MAST_XP[r], b = MAST_XP[Math.min(3, r + 1)], pc = r >= 3 ? 100 : Math.round((x - a) / (b - a) * 100); return `<div class="mr" style="--el:${ELS[el].css}"><span class="mi">${ICON[el]}</span><b>${HERO[el]}</b><em>${MAST_N[r]}</em><i><u style="width:${pc}%"></u></i><small>${r >= 3 ? 'Mastered' : `${x - a} / ${b - a} to ${MAST_N[r + 1]}`}${r < 2 ? ` · skin: ${escH(MSKIN[el][0])}` : r === 2 ? ' · skin unlocked' : ''}</small></div>`; }).join('')}</div>`;
+    <div class="mast">${['zeus', 'poseidon', 'thor', ...Object.keys(MSKIN).filter(k => !ELS[k].god)].map(el => { const r = mastRank(el), x = mastXP(el), a = MAST_XP[r], b = MAST_XP[Math.min(3, r + 1)], pc = r >= 3 ? 100 : Math.round((x - a) / (b - a) * 100); return `<div class="mr" style="--el:${ELS[el].css}"><span class="mi">${ICON[el]}</span><b>${HERO[el]}</b><em>${MAST_N[r]}</em><i><u style="width:${pc}%"></u></i><small>${r >= 3 ? 'Mastered' : `${x - a} / ${b - a} to ${MAST_N[r + 1]}`}${r < 2 ? ` · skin: ${escH(MSKIN[el][0])}` : r === 2 ? ' · skin unlocked' : ''}</small></div>`; }).join('')}</div>`;
 }
 function progWire() {
   const t = $('tiChips'), f = $('fxChips');
@@ -1971,7 +1978,7 @@ function kitMat(el, k, sk) {
     leaf: { color: L(0x3f8a34), roughness: .7, side: THREE.DoubleSide }, wood: { color: L(0x5a3a22), roughness: .7 }, cloth: { color: L(H.P), roughness: .9, side: THREE.DoubleSide },
     ember: { color: L(0x2a1008), emissive: L(0xff5a10), emissiveIntensity: 1.2, roughness: .5 }, pearl: { color: L(0xeaf8ff), emissive: L(0x7fd8ff), emissiveIntensity: .9, roughness: .15 },
     gold: { color: L(0xe8b84a), roughness: .36, metalness: .78 }, steel: { color: L(0xc8d2dc), roughness: .34, metalness: .72 }, dark: { color: L(0x15121c), roughness: .45, metalness: .3 },
-    feather: { color: L(0xf2e8cc), emissive: L(0xffe2a0), emissiveIntensity: .1, roughness: .5, side: THREE.DoubleSide }, petal: { color: L(0xff8fb1), roughness: .6, side: THREE.DoubleSide }
+    feather: { color: L(0xf2e8cc), emissive: L(0xffe2a0), emissiveIntensity: .1, roughness: .5, side: THREE.DoubleSide }, petal: { color: L(0xff8fb1), roughness: .6, side: THREE.DoubleSide }, wing: { color: L(0xd8e0e8), roughness: .3, metalness: .7, side: THREE.DoubleSide }, beard: { color: L(0x9a3c18), roughness: .95, flatShading: true }, fur: { color: L(0x5c4a3a), roughness: 1, flatShading: true }, rune: { color: L(0x1a2a3a), emissive: L(0x6ac8ff), emissiveIntensity: 1.4, roughness: .4 }
   }[k] || { color: 0xffffff };
   if (pal) { // mastery skins recolor the natural pieces too (crystal rocks, autumn leaves, blue embers)
     const pc = L(pal.P), sc = L(pal.S), tc = L(pal.T), gc = L(pal.G || pal.T);
@@ -2090,7 +2097,21 @@ function kitBuild(f, att) {
     both(s => { for (let i = 0; i < 3; i++) att(s + 'ForeArm', mesh(KGEO.band(), M('cloth'), (i - 1) * .25, 0, 0, 1.05, 1.4, 1.05), [0, .05 + i * .05, 0]); });
     ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), M('cloth'), -.1, a, 0, 1.2, 1.5, .6));
   }
-  if (T === 'lightning' && el !== 'zeus') att('Spine2', mesh(KGEO.bolt(), M('glow')), [0, .06, .15]);
+  if (el === 'thor') {
+    // winged steel helm with a rune band, braided red beard, fur mantle, rune-cut pauldrons, iron gloves, the belt of strength
+    att('Head', mesh(KGEO.helm(), M('steel'), 0, 0, 0, 1.04, 1.02, 1.04), [0, .07, 0]);
+    att('Head', mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.85, .9, 1.85), [0, .095, 0]);
+    both((s, sd) => { for (let i = 0; i < 3; i++) att('Head', mesh(KGEO.feather(), M('wing'), -.2, sd * 1.35, sd * (-.25 - i * .32), .85, .9 - i * .12, .85), [sd * .115, .12, -.01]); });
+    att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .25, 0, 0, 2.3, 1.25, 1.5), [0, .015, .085]);
+    both((s, sd) => att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
+    ring('Neck', 9, .115, -.03, (i, a) => mesh(KGEO.lump(), M('fur'), i, a, 0, .75, .5, .75));
+    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); att(s + 'Arm', g, [0, .045, 0], 1.25); });
+    both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('dark'), Math.PI, 0, 0, .85, 1.15, .85), [0, .15, 0]));
+    att('Hips', mesh(KGEO.band(), M('gold'), 0, 0, 0, 2.75, 2.2, 2.6), [0, .1, 0]);
+    att('Hips', mesh(KGEO.disc(), M('rune'), 0, 0, 0, .75, .75, 1), [0, .1, .16]);
+    ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('S') : M('fur'), -.1, a, 0, 1.15, 1.25, 1));
+  }
+  if (T === 'lightning' && el !== 'zeus' && el !== 'thor') att('Spine2', mesh(KGEO.bolt(), M('glow')), [0, .06, .15]);
 }
 function gearUp(f) {
   const b = f.body; if (!b.model) return;
@@ -2124,6 +2145,7 @@ function gearUp(f) {
   }
   if (SG.rock) { const rm = gm('rock-' + f.sk, { color: new THREE.Color(SG.rock[0]).convertSRGBToLinear(), emissive: new THREE.Color(SG.rock[1]).convertSRGBToLinear(), emissiveIntensity: .35, flatShading: true, roughness: .35, metalness: .25 }); b.root.traverse(o => { if (o.isMesh && o.material === GEARM.rock) o.material = rm; }); }
   try { kitUp(f, att); } catch (e) { console.warn('kit', e); }
+  if (f.el === 'thor') { const hm = new THREE.Mesh(pGeo.hammer, pMat.hammer); hm.rotation.set(0, 0, Math.PI / 2); const h = att('RightHand', hm, [0, .09, .02], .42); if (h) b.hammer = h; }
   b.auraKind = O.aura;
 }
 // ---------- Movement feel you can see: leaning into turns, flips, landing rolls, skids, wall-run tilt, afterimages ----------
@@ -2250,6 +2272,7 @@ function gearTick(f, dt, speed) {
   const b = f.body; if (!b.model) return;
   if (b.eyes) b.eyes.opacity = f.aura >= 100 ? .85 + Math.sin(GT.value * 8) * .15 : f.aura / 100 * .35;
   if (b.glowK) b.glowK.value = f.aura >= 100 ? 1.1 + Math.sin(GT.value * 8) * .35 : .12 + f.aura / 100 * .45;
+  if (b.hammer) b.hammer.visible = !projs.some(q => q.o === f && q.a.ret);
   if (b.cape) {
     const tgt = Math.min(1, speed / 9 + (f.grounded ? 0 : .5) + (f.glide ? .4 : 0));
     b.capeW += (tgt - b.capeW) * Math.min(1, dt * 4);
@@ -2418,7 +2441,7 @@ class F {
   }
   reset(p, yaw) {
     this.pos.copy(p); this.prev.copy(p); this.kb.set(0, 0, 0); this.mv.set(0, 0, 0); this.hv.set(0, 0, 0); this.coyote = 0; this.jumpCut = false; this.vy = 0; this.yaw = yaw;
-    this.hp = 100; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
+    this.hp = 100; this.knockT = 0; this.flinch = 0; this.flow = 100; this.flowT = 0; this.dodgeT = 0; this.dodgeCd = 0; this.root = 0; this.chill = 0; this.chillT = 0; this.streamT = 0; this.slam = false; this.airT = 0; this.rammed = new Set(); this.trailT = 0; this.cd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.tauntT = 0; this.flinch = 0; this.slideT = 0; this.airDash = false; this.sprint = false; this.runT = 0; this.pound = false; this.climbT = 0; this.glide = false; this.diving = false; this.blocking = false; this.wallT = 0; this.wallJ = 0; this.botBlock = 0; this.armor = 0; this.burrow = 0; this.slow = 0; this.burn = 0; this.alive = true;
     this.haste = 0; this.lastHit = null; this.comboCd = 0; this.launched = 0; this.jug = 0; this.wetT = 0; this.trav = false; this.travNet = false;
     this.castT = 0; this.flash = 0; this.walk = 0; this.think = 0; this.botCd = R(.5, 1.2); this.target = null; this.strafe = 1; this.want = 14; this.dashT = 0;
     if (this.net) this.net.p.copy(p);
@@ -2464,7 +2487,7 @@ class F {
       const ls = locals.find(l => l.f === src); if (ls) { ls.shake = Math.min(1, (ls.shake || 0) + Math.min(.45, dmg / 60) * (big ? 1.6 : 1)); rumble(ls, big ? .6 : .2, Math.min(1, .3 + dmg / 30), big ? 160 : 70); }
       const lv = locals.find(l => l.f === this); if (lv) rumble(lv, Math.min(1, .35 + dmg / 25), .4, big ? 260 : 120);
     }
-    this.flash = .12; if (dmg >= 1) { const bigH = a && (a.fin || a.ult || a.heavy) || dmg >= 14; this.flinchMax = this.flinch = bigH ? .42 : .25; this.flinchK = bigH ? .5 : Math.min(.38, .2 + dmg * .012); if (dir && dir.lengthSq && dir.lengthSq() > .01) { this.hitDir = this.hitDir || new V3(); this.hitDir.set(dir.x, 0, dir.z).normalize(); } else this.hitDir = null; }
+    this.flash = .12; if (dmg >= 1) { const bigH = a && (a.fin || a.ult || a.heavy) || dmg >= 14; this.flinchMax = this.flinch = bigH ? .42 : .25; this.flinchK = bigH ? .5 : Math.min(.38, .2 + dmg * .012); if (bigH && dmg >= 16 && this.alive && !this.blocking) { this.knockT = this.knockMax = .85; this.knockHit = false; } if (dir && dir.lengthSq && dir.lengthSq() > .01) { this.hitDir = this.hitDir || new V3(); this.hitDir.set(dir.x, 0, dir.z).normalize(); } else this.hitDir = null; }
     if (src && src.auth && src.team !== this.team && dmg > 0) src.aura = Math.min(100, src.aura + dmg * (a && a.ult ? .2 : 1.4) * (tut && tut.step >= 7 ? 3 : 1));
     if (tut && src && src.kind === 'local' && this.dummy) tutEvent('hit', a);
     const tc = src && src.team !== this.team && dmg >= 1 && !this.blocking && !(a && a.tcombo) ? teamComboCheck(this, src) : null;
@@ -2605,7 +2628,7 @@ class F {
     if (this.burn > 0) { this.burn -= dt; if (this.auth && state === 'play') { this.hp -= 5 * dt; if (this.hp <= 0) this.die(null); } if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, 1.2)), new V3(0, 2, 0), COL.fire, .4, .4); }
     if (this.diving && this.grounded && this.alive) { const da = this.diving; this.diving = false; this.burrow = .9; this.burrowA = { dur: .9, dmg: da.dmg || 6, rad: da.rad || 3, water: 1, geyser: da.geyser }; for (let k = 0; k < 24; k++) dust.emit(this.pos.clone().setY(.2), rv(5, 4), COL.ice, R(.3, .6), .6, 14); }
     if (this.grounded) this.glide = false;
-    if (this.E.god && this.alive && Math.random() < dt * 8) { const hp = this.pos.clone().add(new V3(R(-.5, .5), R(.8, 1.8), R(-.5, .5))); this.el === 'zeus' ? glow.emit(hp, rv(1.5), COL.bolt, R(.12, .25), .2) : dust.emit(hp, new V3(0, -1, 0), COL.sea, R(.1, .2), .5, 6, .8); }
+    if (this.E.god && this.alive && Math.random() < dt * 8) { const hp = this.pos.clone().add(new V3(R(-.5, .5), R(.8, 1.8), R(-.5, .5))); this.el === 'zeus' ? glow.emit(hp, rv(1.5), COL.bolt, R(.12, .25), .2) : this.el === 'thor' ? glow.emit(hp, rv(1.5), COL.ice, R(.12, .25), .2) : dust.emit(hp, new V3(0, -1, 0), COL.sea, R(.1, .2), .5, 6, .8); }
     if (this.halo) { this.halo.rotation.z += dt * 2; this.halo.position.y = 2.15 + Math.sin(GT.value * 2) * .04; }
     if (!this.alive) return;
     if (this.burrow > 0) {
@@ -2696,6 +2719,11 @@ class F {
     b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     moveFx(this, dt, speedNow);
+    // knockdown: a heavy hit throws the fighter flat, a thud of dust when they land, then they spring back up
+    if (this.knockT > 0) { this.knockT -= dt; const p = 1 - Math.max(0, this.knockT) / this.knockMax, e = p < .3 ? 1 - Math.pow(1 - p / .3, 3) : p < .62 ? 1 : 1 - Math.pow((p - .62) / .38, 2), ang = e * 1.35;
+      if (p >= .3 && !this.knockHit) { this.knockHit = true; dustRing(this.pos, 14, 3); }
+      const d = this.hitDir; let lz = -1, lx = 0; if (d) { const ry = b.g.rotation.y; lz = d.x * Math.sin(ry) + d.z * Math.cos(ry); lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); const n = Math.hypot(lx, lz) || 1; lx /= n; lz /= n; }
+      b.g.rotation.x += ang * lz; b.g.rotation.z -= ang * lx; b.g.position.y += Math.sin(ang) * .12; this.flinch = 0; }
     // hit reaction: the body snaps away from the blow (side hits tip sideways), bigger hits stagger longer
     if (this.flinch > 0) { this.flinch -= dt; const fm = this.flinchMax || .25, u = Math.max(0, this.flinch) / fm, t = Math.sin(Math.pow(u, .6) * Math.PI) * (this.flinchK || .32);
       if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
@@ -2812,6 +2840,7 @@ const pMat = {
 pMat.spikeline = pMat.rock;
 const QHEX = { metal: 0xcfd8e2, plant: 0x5ed16a, shadow: 0x6a4ad0, light: 0xfff2a0, sand: 0xe8c27a };
 function quake(o, a) {
+  if (a.bolts) for (let k = 0; k < a.bolts; k++) { const ang = k / a.bolts * 6.283 + R(-.3, .3), q = o.pos.clone().add(new V3(Math.cos(ang) * a.rad * .6, 0, Math.sin(ang) * a.rad * .6)); boltLine(q.clone().add(new V3(R(-2, 2), 26, R(-2, 2))), q, .25, 1.2); decal(q, 0x0c0a08, 1.1, 5, .6, false, 'scorch'); }
   const ice = a.vis === 'ice', qc = SHAPECOL[a.vis];
   if (a.heal) for (const f of fighters) if (f.team === o.team && f.alive && f.pos.distanceTo(o.pos) < a.rad + 4) { if (f.auth) f.hp = Math.min(100, f.hp + a.heal); popNum(f.pos.clone().add(new V3(0, 2.4, 0)), '+' + a.heal, '#7ef08a'); }
   if (qc) { shock(o.pos.clone().setY(.1), QHEX[a.vis], a.rad, .7); flashAt(o.pos.clone().setY(2), QHEX[a.vis], a.vis === 'light' ? 9 : 4, .6, a.rad * 2); shakeAt(o.pos, 1, a.rad * 3); for (let k = 0; k < 90; k++) { const ang = k / 90 * Math.PI * 2, p = new V3(o.pos.x + Math.cos(ang) * 1.5, .3, o.pos.z + Math.sin(ang) * 1.5), v = new V3(Math.cos(ang) * a.rad * 2.2, R(1, 5), Math.sin(ang) * a.rad * 2.2); (a.vis === 'light' || a.vis === 'shadow' ? glow : dust).emit(p, v, COL[qc[k % 2]], R(.4, .9), .6, a.vis === 'light' || a.vis === 'shadow' ? 0 : 10, .9, 1); }
@@ -2841,6 +2870,7 @@ function whip(o, a, origin, aim) {
   if (best) { const back = o.pos.clone().sub(best.pos).setY(0).normalize(); best.hurt(a.dmg, back, a.pull, o, a); burst(end, 'ice', 10); }
 }
 function gust(o, s) {
+  if (s.bolt) { boltLine(o.pos.clone().add(new V3(R(-2, 2), 26, R(-2, 2))), o.pos.clone(), .3, 1.2); shock(o.pos.clone().setY(.08), 0x9fd8ff, s.rad, .45); decal(o.pos, 0x0c0a08, 1.6, 6, .65, false, 'scorch'); decal(o.pos, 0x8fd8ff, 1.8, 1, 1, true, 'crack'); shakeAt(o.pos, .6, 14); }
   for (let k = 0; k < 40; k++) { const ang = k / 40 * 6.283; dust.emit(new V3(o.pos.x, .4, o.pos.z), new V3(Math.cos(ang) * 14, 1, Math.sin(ang) * 14), COL.air, R(.5, 1), .45, 0, .7, 3); }
   for (const f of fighters) if (f.team !== o.team && f.alive && f.pos.distanceTo(o.pos) < s.rad) f.hurt(s.dmg, f.pos.clone().sub(o.pos).setY(0).normalize(), s.kb, o, s);
 }
@@ -3223,6 +3253,23 @@ Object.assign(OUTFIT, {
   sand: { build: [1, 1, 1], pads: null, head: 'hood', hood: 0xc8a060, cape: { col: 0xc8a060, w: .44, h: .7 }, aura: 'sandgrains' }
 });
 // mastery skins keep the element's own silhouette and recolor its cape
+// ---------- Thor, god of thunder from the north: hammer, winged helm, storm cape ----------
+Object.assign(ICON, { thor: '🔨' }); Object.assign(HERO, { thor: 'Thor' });
+Object.assign(ENAMES, { thor: ['Thor', 'Magni', 'Modi', 'Ullr', 'Brokk', 'Sif'] });
+Object.assign(TAUNT_LINES, { thor: ['For Asgard!', 'Bring the thunder'] });
+Object.assign(COMBO, { thor: [{ n: 'Storm tower', d: 'Raises a thundercloud pillar under you', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'zeus' },
+  { n: 'Hammer of the gods', d: 'A giant spinning hammer that explodes with lightning and stuns everyone near it', k: 'proj', ac: 25, cd: 1, shape: 'hammer', big: 2.4, dmg: 22, spd: 40, r: 1.4, kb: 16, splash: 4.5, fx: 'shock', life: 1.6 }] });
+ESC.thor = { n: 'Storm ride', d: 'Ride a bolt of lightning through the air, then glide down', k: 'escape', c: 10, cd: 6, mode: 'zeus' };
+Object.assign(OUTFIT, { thor: { build: [1.12, 1.04, 1.1], pads: null, head: null, cape: { col: 0x4a0a08, em: 0x120202, w: .54, h: .92 }, aura: 'sparks' } });
+Object.assign(HPAL, { thor: { P: 0x5a6878, S: 0x6a4428, D: 0x1c2026, T: 0xd8a838, am: .65 } });
+Object.assign(STYLE, { thor: { sp: [1.16, 1.04, 1.1], arm: 1.16, leg: 1.08, hd: .95, lean: .04, spread: .16, knee: .12, bob: [.01, 1.4], sway: .03, guard: 'stiff', rs: .96 } });
+Object.assign(QHEX, { thor: 0x9fd8ff }); SHAPECOL.thor = ['ice', 'bolt']; SHAPECOL.hammer = ['bolt', 'ice'];
+Object.assign(TRAIL, { hammer: C(0x9fd8ff) }); Object.assign(IMPACT, { hammer: 0x9fd8ff });
+SRCMAP.thor = 'bolt';
+pGeo.hammer = (() => { const head = new THREE.BoxGeometry(.62, .36, .36, 2, 1, 1); const q = head.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i); if (Math.abs(x) > .3) { q.setY(i, q.getY(i) * 1.12); q.setZ(i, q.getZ(i) * 1.12); } }
+  const band = new THREE.BoxGeometry(.2, .4, .4); const grip = new THREE.CylinderGeometry(.045, .05, .62, 8).translate(0, -.48, 0); const pom = new THREE.SphereGeometry(.07, 8, 6).translate(0, -.82, 0);
+  return mergeGeos([head, band, grip, pom]).rotateX(Math.PI / 2).rotateY(Math.PI / 2); })();
+pMat.hammer = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a8490).convertSRGBToLinear(), metalness: .8, roughness: .3, emissive: 0x1a5aa8, emissiveIntensity: .25 });
 for (const el in MSKIN) if (OUTFIT[el] && OUTFIT[el].cape) SKIN_GEAR['m-' + el] = { cape: MSKIN[el][1].P, capeEm: new THREE.Color(MSKIN[el][1].G).multiplyScalar(.25).getHex() };
 SKIN_GEAR['m-earth'] = { rock: [0x8a5ac8, 0x6a2ad0] };
 if (SKIN_GEAR['m-plant']) SKIN_GEAR['m-plant'].pads = 'gold';
@@ -3395,6 +3442,7 @@ function chargeTick(L, dt) {
 }
 // ---------- Element traversal: keep sprinting to switch to your element's travel form ----------
 const TRAV = {
+  thor: { n: 'Thunder run', fx: 'bolt' },
   earth: { n: 'Rock surf', board: 'slab', col: 0x8a6a4a }, sand: { n: 'Dune surf', board: 'slab', col: 0xd8b070 }, metal: { n: 'Magnet skate', board: 'plate', col: 0xcfd8e2 },
   water: { n: 'Wave ride', board: 'wave', col: 0x3fb2ff }, poseidon: { n: 'Tide ride', board: 'wave', col: 0x15b89a },
   fire: { n: 'Flame dash', fx: 'fire' }, air: { n: 'Wind glide', fx: 'air', hover: .35 }, zeus: { n: 'Lightning streak', fx: 'bolt' },
@@ -3501,7 +3549,7 @@ const PRINTS = (() => {
   m.frustumCulled = false; scene.add(m);
   return { m, N, i: 0, life: new Float32Array(N), data: [], o };
 })();
-const PRINTCOL = { sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
+const PRINTCOL = { thor: 0x8a8680, sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
 function addPrint(x, z, yaw, side, col) {
   const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9;
   P.data[i] = { x: x + Math.cos(yaw) * .16 * side, z: z - Math.sin(yaw) * .16 * side, yaw };
@@ -3796,6 +3844,10 @@ function updateProjs(dt) {
     const p = projs[i], a = p.a;
     if (p.rise > 0) { p.rise -= dt; p.pos.lerpVectors(p.riseTo, p.riseFrom, Math.max(0, p.rise) / .14); p.m.position.copy(p.pos); if (Math.random() < .6) dust.emit(p.pos.clone().add(rv(.4, 0)), rv(1.5, 2), COL.dirt, R(.3, .6), .5, 9); continue; }
     p.t += dt; p.life -= dt;
+    if (a.ret) { // the hammer flies back to the thrower's hand, hitting again on the way
+      if (!p.back && p.t > a.life * .45) { p.back = true; p.hit.clear(); }
+      if (p.back) { tmp.copy(p.o.pos); tmp.y += 1.4; tmp.sub(p.pos); const dd = tmp.length(); if (dd < 1.3 || !p.o.alive || p.t > a.life * 2.2) { scene.remove(p.m); projs.splice(i, 1); continue; } p.vel.copy(tmp).multiplyScalar(a.spd * 1.15 / dd); p.life = Math.max(p.life, .2); }
+    }
     if (a.grav) p.vel.y -= a.grav * dt;
     p.pos.addScaledVector(p.vel, dt);
     p.m.position.copy(p.pos);
@@ -3808,6 +3860,7 @@ function updateProjs(dt) {
     else if (sh === 'air') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); dust.emit(p.pos, rv(.3), COL.air, .5, .25, 0, .35, 2); }
     else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .6) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
     else if (sh === 'bolt') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); for (let k = 0; k < 2; k++) glow.emit(p.pos.clone().add(rv(.15)), rv(1.5), k ? COL.bolt : COL.bolt2, R(.2, .4) * (a.big || 1), R(.08, .18)); }
+    else if (sh === 'hammer') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(p.t * 22); if (Math.random() < .8) glow.emit(p.pos.clone().add(rv(.3)), rv(2), Math.random() < .5 ? COL.ice : COL.bolt, R(.15, .3) * (a.big || 1), R(.08, .16)); if (Math.random() < .08) boltLine(p.pos.clone(), p.pos.clone().add(rv(1.6)), .08, .3); }
     else if (sh === 'trident') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .5) dust.emit(p.pos, rv(.3), COL.sea, .25, .3, 4); }
     else if (sh === 'dolphin') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .7) dust.emit(p.pos, rv(.4), Math.random() < .5 ? COL.sea : COL.foam, R(.2, .4), .4, 10); }
     else if (sh === 'tsunami') { p.pos.y = 0; p.m.position.y = 0; const k = Math.min(1, p.t * 3) * Math.min(1, p.life * 2); p.m.scale.set(1, k, 1); for (let j = 0; j < 4; j++) { const side = new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-6, 6)); dust.emit(p.pos.clone().add(side).setY(R(3, 4.5) * k), rv(2, 2), Math.random() < .6 ? COL.foam : COL.sea, R(.4, .9), .6, 8, .8); } }
@@ -3986,6 +4039,7 @@ function musicTick() {
 }
 // Voice lines use the browser's built-in speech voices.
 const VOICE = {
+  thor: { p: .45, r: .82, ult: 'Feel the thunder!', ko: 'Hammered.' },
   earth: { p: .6, r: .9, ult: 'The ground obeys me!', ko: 'Crushed.' }, fire: { p: 1.1, r: 1.15, ult: 'Burn it all!', ko: 'Burned out.' },
   air: { p: 1.3, r: 1.2, ult: 'Feel the storm!', ko: 'Blown away.' }, water: { p: 1, r: .95, ult: 'Freeze!', ko: 'Washed out.' },
   zeus: { p: .5, r: .85, ult: 'Kneel before Olympus!', ko: 'Struck down.' }, poseidon: { p: .55, r: .85, ult: 'The sea rises!', ko: 'Swept away.' },
@@ -4002,6 +4056,7 @@ function sfx(a, f) {
   if (!AU) return;
   let el = f && f.el; const t = AU.c.currentTime + .005, pos = f && f.pos ? f.pos.clone().setY(1.2) : null;
   const big = !!a.ult, o = bus(pos, big ? 1.1 : .75, big ? .45 : .22);
+  if (el === 'thor') el = 'zeus';
   if (el === 'zeus') {
     if (a.k === 'armor') { crackle(o, t, .8, 30, .5); nz(o, t, .8, { type: 'bandpass', f0: 3000, f1: 2000, q: 3, a: .05, peak: .3 }); return; }
     if (a.k === 'storm') { nz(o, t, 3, { type: 'lowpass', f0: 300, f1: 120, a: .4, peak: .9, brown: true }); return; }
@@ -4048,6 +4103,7 @@ function sfxThunder(p, big = 1) {
   nz(o, t + .02, 1.6 * big, { type: 'lowpass', f0: 500, f1: 60, a: .03, peak: 1.2 * big, brown: true }); thud(o, t, .8 * big, 45, 1);
 }
 function sfxImpact(p, sh) {
+  if (sh === 'hammer') { sfxThunder(p, .45); return; }
   if (!AU) return;
   const t = AU.c.currentTime + .005, o = bus(p, .8, .3);
   if (sh === 'bolt') { sfxThunder(p, .5); return; }
@@ -4198,7 +4254,8 @@ const STORY = [
   { m: 'shadow', boss: 'shadow', n: 'Nox, the Shade', t: 'In the Dark Graveyard you cannot trust your eyes.', minion: 1 },
   { m: 'light', boss: 'light', n: 'Solara, the Radiant One', t: 'The Crystal Temple blazes with light. Do not look straight at Solara.', minion: 1 },
   { m: 'water', boss: 'poseidon', n: 'Poseidon, Lord of the Sea', t: 'The sea god rises to test you himself.', minion: 1 },
-  { m: 'zeus', boss: 'zeus', n: 'Zeus, King of Olympus', t: 'The final trial. Climb Olympus and face the king of the gods.', minion: 1 }
+  { m: 'zeus', boss: 'zeus', n: 'Zeus, King of Olympus', t: 'Climb Olympus and face the king of the gods.', minion: 1 },
+  { m: 'water', boss: 'thor', n: 'Thor, Thunder of the North', t: 'A storm rolls in from the north. The god of thunder wants to test the one who beat Olympus.', minion: 1 }
 ];
 let STORYCH = null, storySel = 0;
 function storyProg() { try { return Math.max(0, Math.min(STORY.length, +localStorage.getItem('flow-story') || 0)); } catch (e) { return 0; } }
@@ -4256,6 +4313,7 @@ const ETIP = {
   fire: 'Fire wins by pressure. Flame jabs are short range but very fast and set enemies on fire. Stay close, and use Fire jet to chase.',
   air: 'Air controls space. Gust sweep knocks enemies far away, Tornado pulls them in, and Wind barrier throws shots back. Hold Air leap to hover.',
   water: 'Water pulls and freezes. Water lash hits a wide arc and three hits freeze. Whip yanks a far enemy to you.',
+  thor: 'Thor throws a hammer that pierces a line and flies back, hitting again. Thunderclap stuns everyone close and Thunder leap crashes down with lightning.',
   zeus: 'Lightning is the fastest projectile in the game and stuns for a split second. Chain lightning jumps between grouped enemies.',
   poseidon: 'Sea throws a piercing trident that hits everyone in a line. Riptide bowls through enemies and Tsunami washes everyone away.',
   metal: 'Metal is a little slower but hits hard. Iron skin shrugs off knockback, and Rail charge flattens anyone in the way.',
@@ -5237,7 +5295,7 @@ $('lbClose').onclick = () => $('lb').classList.add('hide');
 function renderCards() {
   renderMatch();
   ['cards1', 'cards2'].forEach((id, w) => {
-    $(id).innerHTML = ['zeus', 'poseidon', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
+    $(id).innerHTML = ['zeus', 'poseidon', 'thor', ...ELK.filter(k => !ELS[k].god)].map(k => { const e = ELS[k]; return `<button class="card${e.god ? ' god' : ''}" data-el="${k}" aria-pressed="${k === sel[w]}" style="--el:${e.css}"><h3>${ICON[k]} ${HERO[k]} <small class="hn">${e.god ? 'God of ' + (k === 'zeus' ? 'Thunder' : k === 'thor' ? 'Storms' : 'the Sea') : e.name}</small></h3><ol>${e.ab.filter(a => !a.ult).map((a, i) => `<li>${badge(i)}${a.n}</li>`).join('')}</ol><p class="ultn">${badge(4, '#d97bff')}Aura special: ${e.ab[4].n}</p><p class="ultn">Aura combos: ${COMBO[k][0].n} · ${COMBO[k][1].n}</p><p class="mu">Strong vs ${strongVs(k)} · Weak vs ${weakVs(k)}</p></button>`; }).join('');
   });
 }
 ['cards1', 'cards2'].forEach((id, w) => $(id).addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; sel[w] = c.dataset.el; renderCards(); if (w === 0) renderSkins(); if (NET.on) lobbyPresence(); }));
