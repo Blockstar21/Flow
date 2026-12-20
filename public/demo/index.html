@@ -285,7 +285,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
   <div class="wrap">
     <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow <span style="font-size:.32em;vertical-align:middle;background:#e8c66a;color:#1a1408;padding:4px 10px;border-radius:10px">DEMO · GODS</span></h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button><button class="alt" id="acctBtn">Profile</button></div>
     <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
-    <p class="sub">A 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
+    <p class="sub">A 3v3, 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
       <button data-m="solo" aria-pressed="true">Solo</button>
       <button data-m="local" aria-pressed="false">Same screen</button>
@@ -298,13 +298,13 @@ select,input{background:#140d08d0;border-color:#ffffff30}
       <div id="onJoin">
         <div class="row">
           <label>Your name <input id="nick" maxlength="16" autocomplete="nickname"></label>
-          <button class="go" id="qmBtn">Quick match</button>
+          <button class="go" id="qmBtn">Quick match</button><select id="qmFmt" aria-label="Quick match size"><option value="any">Any size</option><option value="3">3v3 trios</option></select>
           <button class="go" id="create">Create room</button>
           <span>or</span>
           <input id="code" maxlength="6" placeholder="code" aria-label="Room code" autocomplete="off">
           <button class="alt" id="join">Join</button>
         </div>
-        <div class="row rkrow"><button class="go" id="rkBtn">Ranked</button><label>Format <select id="rkFmt"><option value="any">1v1 or 2v2</option><option value="1">1v1</option><option value="2">2v2</option></select></label><span class="rkme" id="rkMe"></span></div>
+        <div class="row rkrow"><button class="go" id="rkBtn">Ranked</button><label>Format <select id="rkFmt"><option value="any">Any size</option><option value="1">1v1</option><option value="2">2v2</option><option value="3">3v3</option></select></label><span class="rkme" id="rkMe"></span></div>
         <p class="note" id="onnote">Connecting…</p>
       </div>
       <div id="onLobby" class="hide">
@@ -313,7 +313,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
         <p class="note">Friends open this site, pick Online and enter the code.</p>
         <div class="row"><button class="alt" id="team0">Join Blue</button><button class="alt" id="team1">Join Red</button></div>
         <div class="plist" id="plist"></div>
-        <div class="row"><label>Format <select id="osize"><option value="2">2v2</option><option value="1">1v1</option></select></label><label>Arena <select id="omap"></select></label></div>
+        <div class="row"><label>Format <select id="osize"><option value="2">2v2</option><option value="3">3v3</option><option value="1">1v1</option></select></label><label>Arena <select id="omap"></select></label></div>
         <p class="note" id="mapnote2"></p>
         <div class="row"><button class="go" id="start">Start match</button><button class="alt" id="invite">Invite friends</button><button class="alt" id="leave">Leave room</button></div>
         <p class="note" id="lobnote"></p>
@@ -335,12 +335,12 @@ select,input{background:#140d08d0;border-color:#ffffff30}
       <div class="row">
         <button class="go" id="play" disabled>Loading…</button>
         <label id="ldiff">Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
-        <label id="lsize">Format <select id="size"><option value="2">2v2</option><option value="1">1v1</option></select></label>
+        <label id="lsize">Format <select id="size"><option value="2">2v2</option><option value="3">3v3</option><option value="1">1v1</option></select></label>
         <label id="lmap">Arena <select id="map"></select></label>
         <label id="lpbeh" class="hide">Dummy <select id="pbeh"><option value="stand">Stands still</option><option value="walk">Walks around</option><option value="fight">Fights back</option></select></label>
         <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
       </div>
-      <div class="row" id="foes"><span>Opponents</span><select id="foe0" aria-label="Opponent 1"></select><select id="foe1" aria-label="Opponent 2"></select></div>
+      <div class="row" id="foes"><span>Opponents</span><select id="foe0" aria-label="Opponent 1"></select><select id="foe1" aria-label="Opponent 2"></select><select id="foe2" aria-label="Opponent 3"></select></div>
       <p class="note" id="mapnote"></p>
       <p class="note" id="padnote"></p>
     </div>
@@ -693,8 +693,8 @@ function rkMsg(m) {
   else if (m.t === 'rq-wait') { rkIn(m); $('onnote').textContent = `Looking for a ranked match near ${m.rk.name === 'Unranked' ? 'your rating' : m.rk.name}… (${m.n} searching)`; }
   else if (m.t === 'rq-slow') $('onnote').textContent = 'Not many ranked players online right now. The search is widening; keep waiting, or try Quick match.';
   else if (m.t === 'rq-go') {
-    rkReset(m.n >= 4 ? 'Ranked 2v2 found. Joining…' : 'Ranked 1v1 found. Joining…');
-    NET.qm = null; NET.rkm = { code: m.code, n: m.n, team: m.team }; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
+    rkReset(`Ranked ${fmtName(m.n)} found. Joining…`);
+    NET.qm = null; NET.rkm = { code: m.code, n: m.n, team: m.team }; myTeamPick = m.team ? 1 : 0; $('osize').value = String(Math.max(1, Math.min(3, m.n >> 1)));
     joinRoom(m.code).then(() => {
       const t0 = Date.now(), iv = setInterval(() => {
         if (!NET.on || NET.code !== m.code || state !== 'menu') return clearInterval(iv);
@@ -769,7 +769,7 @@ async function quickMatch() {
   const room = await ensureRoom();
   if (!room || !room.send) { $('onnote').textContent = 'Quick match needs the game server. Try again in a moment.'; return; }
   if (RKS) rankedMatch();
-  QMS = { at: Date.now() }; room.onQM = netMsg; room.send({ t: 'qm' });
+  QMS = { at: Date.now() }; room.onQM = netMsg; room.send({ t: 'qm', fmt: $('qmFmt').value });
   $('qmBtn').textContent = 'Cancel search'; $('onnote').textContent = 'Looking for players…';
 }
 function qmMsg(m) {
@@ -778,7 +778,7 @@ function qmMsg(m) {
   else if (m.t === 'qm-none') $('onnote').textContent = 'Not many players online right now. Keep waiting, or play Solo vs bots.';
   else if (m.t === 'qm-go') {
     QMS = null; $('qmBtn').textContent = 'Quick match';
-    NET.qm = { code: m.code, n: m.n }; NET.rkm = null; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
+    NET.qm = { code: m.code, n: m.n }; NET.rkm = null; myTeamPick = m.team ? 1 : 0; $('osize').value = String(m.sz || (m.n >= 4 ? 2 : 1));
     joinRoom(m.code).then(() => {
       const t0 = Date.now(), iv = setInterval(() => {
         if (!NET.on || state !== 'menu') return clearInterval(iv);
@@ -4396,14 +4396,14 @@ function buildFromRoster(ro) {
   if (!seen && locals.length === 1) showHelp(true);
 }
 function offlineRoster() {
-  const nm = botNamer(), size = +$('size').value === 1 ? 1 : 2, sk = mySkin();
+  const nm = botNamer(), size = Math.max(1, Math.min(3, +$('size').value || 2)), sk = mySkin();
   const rnd = () => ELK[Math.floor(Math.random() * ELK.length)];
   const foe = i => { const v = $('foe' + i).value; return ELS[v] ? v : rnd(); };
   const bot = (id, t, el) => ({ id, n: nm(el), el, t, b: 1 });
   const P1 = t => ({ id: 'p1', n: mode === 'local' ? 'P1' : 'You', el: sel[0], t, sk, fx: myFx(), ti: myTitle() }), P2 = t => ({ id: 'p2', n: 'P2', el: sel[1], t, sk: 'team' });
-  if (mode === 'local' && $('vs').value === 'versus') return size === 1 ? [P1(0), P2(1)] : [P1(0), bot('b1', 0, rnd()), P2(1), bot('b2', 1, rnd())];
+  if (mode === 'local' && $('vs').value === 'versus') return size === 1 ? [P1(0), P2(1)] : size === 3 ? [P1(0), bot('b1', 0, rnd()), bot('b3', 0, rnd()), P2(1), bot('b2', 1, rnd()), bot('b4', 1, rnd())] : [P1(0), bot('b1', 0, rnd()), P2(1), bot('b2', 1, rnd())];
   if (mode === 'local') return [P1(0), P2(0), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
-  return size === 1 ? [P1(0), bot('b1', 1, foe(0))] : [P1(0), bot('b0', 0, rnd()), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
+  return size === 1 ? [P1(0), bot('b1', 1, foe(0))] : size === 3 ? [P1(0), bot('b0', 0, rnd()), bot('b3', 0, rnd()), bot('b1', 1, foe(0)), bot('b2', 1, foe(1)), bot('b4', 1, foe(2))] : [P1(0), bot('b0', 0, rnd()), bot('b1', 1, foe(0)), bot('b2', 1, foe(1))];
 }
 // ---------- Story mode: a campaign through every realm. Each chapter is a run of stages (waves, a lieutenant duel or a hold-the-line fight) that ends with the realm's boss ----------
 // Optional per-chapter fields: vg (the realm's minions: n, br = brute name, el), lt (lieutenant: n, el), plan (stage kinds), b (story lines per stage kind + win).
@@ -5318,6 +5318,7 @@ async function joinRoom(code) {
   showPanels();
 }
 const inRanked = () => !!(NET.on && NET.rkm && NET.rkm.code === NET.code);
+const fmtName = n => n >= 6 ? '3v3' : n >= 4 ? '2v2' : '1v1';
 function leaveRoom() {
   if (NET.r) NET.r.leave().catch(() => {});
   NET.rkm = null; NET.rkDone = false;
@@ -5340,13 +5341,13 @@ function renderLobby() {
   const rkd = inRanked();
   $('start').classList.toggle('hide', !NET.host || rkd);
   for (const id of ['team0', 'team1', 'invite']) $(id).classList.toggle('hide', rkd);
-  if (rkd) { $('lobnote').textContent = `Ranked ${NET.rkm.n >= 4 ? '2v2' : '1v1'}: the match starts when everyone is here. Leaving once it starts counts as a loss.`; return; }
-  if (!/progress/.test($('lobnote').textContent) || NET.host) $('lobnote').textContent = NET.host ? 'You are the host. Empty spots get bots so each team has at least 2.' : 'Waiting for the host to start the match.';
+  if (rkd) { $('lobnote').textContent = `Ranked ${fmtName(NET.rkm.n)}: the match starts when everyone is here. Leaving once it starts counts as a loss.`; return; }
+  if (!/progress/.test($('lobnote').textContent) || NET.host) $('lobnote').textContent = NET.host ? `You are the host. Empty spots get bots so each team has ${Math.max(1, Math.min(3, +$('osize').value || 2))}.` : 'Waiting for the host to start the match.';
 }
 function hostStart() {
   const ps = netPeers();
   const ro = ps.map(p => ({ id: p.peer, n: String(p.presence.n).slice(0, 16), el: ELS[p.presence.el] ? p.presence.el : 'earth', t: p.presence.t ? 1 : 0, sk: typeof p.presence.sk === 'string' ? p.presence.sk.slice(0, 12) : 'team', ti: tiId(p.presence.ti), fx: fxId(p.presence.fx) }));
-  const size = Math.max(+$('osize').value === 1 ? 1 : 2, ...[0, 1].map(t => ro.filter(e => e.t === t).length));
+  const size = Math.max(Math.max(1, Math.min(3, +$('osize').value || 2)), ...[0, 1].map(t => ro.filter(e => e.t === t).length));
   const nm = botNamer(); let k = 0;
   for (const t of [0, 1]) while (ro.filter(e => e.t === t).length < size) { const el = ELK[Math.floor(Math.random() * ELK.length)]; ro.push({ id: 'bot' + k, n: nm(el), el, t, b: 1 }); k++; }
   diff = +$('diff').value;
@@ -5714,6 +5715,7 @@ $('acctBtn').onclick = () => { $('acct').classList.remove('hide'); renderAcct();
 $('rkBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nick', $('nick').value); localStorage.setItem('flow-rkfmt', $('rkFmt').value); } catch (e) {} rankedMatch(); };
 try { const f = localStorage.getItem('flow-rkfmt'); if (f) $('rkFmt').value = f; } catch (e) {}
 if (/^\/demo\//.test(location.pathname)) $('rkBtn').parentElement.style.display = 'none'; // the gods demo has no ranked play
+$('osize').addEventListener('change', () => { if (NET.on) renderLobby(); });
 $('qmBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nick', $('nick').value); } catch (e) {} quickMatch(); };
 renderAcctBtn(); renderRkMe(); if (ACCT) acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').classList.contains('hide') && !bindWait) showSettings(false); });
@@ -5727,9 +5729,9 @@ function renderSkins() {
 $('skins').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = SKIN(b.dataset.sk); if (k.el) EQ.sk[k.el] = k.id; else { EQ.def = k.id; delete EQ.sk[sel[0]]; } saveEQ(); renderSkins(); if (NET.on) lobbyPresence(); });
 function renderFoes() {
   const opts = '<option value="random">Random</option>' + ELK.map(k => `<option value="${k}">${ICON[k]} ${HERO[k]}</option>`).join('');
-  ['foe0', 'foe1'].forEach(id => { const v = $(id).value || localStorage.getItem('flow-' + id) || 'random'; $(id).innerHTML = opts; $(id).value = ELS[v] ? v : 'random'; });
+  ['foe0', 'foe1', 'foe2'].forEach(id => { const v = $(id).value || localStorage.getItem('flow-' + id) || 'random'; $(id).innerHTML = opts; $(id).value = ELS[v] ? v : 'random'; });
 }
-['foe0', 'foe1', 'size'].forEach(id => $(id).addEventListener('change', () => { try { localStorage.setItem('flow-' + id, $(id).value); } catch (e) {} showPanels(); }));
+['foe0', 'foe1', 'foe2', 'size'].forEach(id => $(id).addEventListener('change', () => { try { localStorage.setItem('flow-' + id, $(id).value); } catch (e) {} showPanels(); }));
 $('lbBtn').onclick = async () => {
   $('lb').classList.remove('hide'); $('lbList').textContent = 'Loading…';
   try {
@@ -5768,6 +5770,7 @@ function showPanels() {
   $('lsize').classList.toggle('hide', mode === 'tutorial' || mode === 'story' || mode === 'practice' || (mode === 'local' && !versus));
   $('foes').classList.toggle('hide', mode === 'tutorial' || mode === 'story' || versus);
   $('foe1').classList.toggle('hide', (one && mode !== 'local') || mode === 'practice');
+  $('foe2').classList.toggle('hide', mode === 'local' || mode === 'practice' || +$('size').value !== 3);
   renderSkins();
   if (!$('play').disabled) $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : mode === 'story' ? 'Start chapter' : mode === 'practice' ? 'Start practice' : 'Fight';
   $('pnlOnline').classList.toggle('hide', mode !== 'online');

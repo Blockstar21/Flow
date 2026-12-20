@@ -72,7 +72,7 @@ module.exports = function ranked({ ACC, saveACC, DATA_DIR, send, ONLINE }) {
   function join(ws, fmt) {
     if (!ws.acct || !ACC[ws.acct]) return send(ws, { t: 'rq-need' });
     for (let i = RQ.length - 1; i >= 0; i--) if (RQ[i] !== ws && RQ[i].acct === ws.acct) { send(RQ[i], { t: 'rq-moved' }); RQ[i].rq = null; RQ.splice(i, 1); }
-    ws.rq = { at: Date.now(), fmt: fmt === '1' || fmt === '2' ? fmt : 'any', r: rating(ACC[ws.acct]) };
+    ws.rq = { at: Date.now(), fmt: fmt === '1' || fmt === '2' || fmt === '3' ? fmt : 'any', r: rating(ACC[ws.acct]) };
     if (!RQ.includes(ws)) RQ.push(ws);
     send(ws, Object.assign({ t: 'rq-wait', n: RQ.length }, info(ws.acct)));
   }
@@ -80,13 +80,13 @@ module.exports = function ranked({ ACC, saveACC, DATA_DIR, send, ONLINE }) {
   const waitS = w => (Date.now() - w.rq.at) / 1000;
   const range = w => waitS(w) >= 60 ? Infinity : 100 + waitS(w) * 15; // widen the search the longer you wait
   const fits = (p, q) => p.acct !== q.acct && Math.abs(p.rq.r - q.rq.r) <= Math.min(range(p), range(q));
-  const can2 = w => w.rq.fmt !== '1', can1 = w => w.rq.fmt === '1' || (w.rq.fmt === 'any' && waitS(w) > 8);
+  const can3 = w => w.rq.fmt === '3' || w.rq.fmt === 'any', can2 = w => w.rq.fmt === '2' || w.rq.fmt === 'any', can1 = w => w.rq.fmt === '1' || (w.rq.fmt === 'any' && waitS(w) > 8);
   function go(grp) {
     grp.forEach(leaveQ);
     const n = grp.length, code = 'r' + crypto.randomBytes(3).toString('hex').slice(0, 5);
     let teams;
     if (n === 2) teams = Math.random() < .5 ? [0, 1] : [1, 0];
-    else { const s = grp.slice().sort((a, b) => b.rq_r - a.rq_r); teams = grp.map(w => [0, 1, 1, 0][s.indexOf(w)]); } // best + worst vs the middle two
+    else { const s = grp.slice().sort((a, b) => b.rq_r - a.rq_r), snake = n === 6 ? [0, 1, 1, 0, 0, 1] : [0, 1, 1, 0]; teams = grp.map(w => snake[s.indexOf(w)]); } // snake draft by rating so both teams are even
     const members = new Map();
     grp.forEach((w, i) => members.set(w.acct, { team: teams[i], ws: w, r0: rating(ACC[w.acct]) }));
     RM.set(code, { n, members, at: Date.now(), started: null, settled: false, left: new Set() });
@@ -99,7 +99,11 @@ module.exports = function ranked({ ACC, saveACC, DATA_DIR, send, ONLINE }) {
     while (made) {
       made = false;
       for (const p of RQ) {
-        if (can2(p)) {
+        if (can3(p)) {
+          const c = RQ.filter(q => q !== p && can3(q) && fits(p, q)).sort((a, b) => Math.abs(a.rq.r - p.rq.r) - Math.abs(b.rq.r - p.rq.r)).slice(0, 5);
+          if (c.length === 5 && c.every((a, i) => c.every((b, j) => i === j || fits(a, b))) && new Set([p, ...c].map(w => w.acct)).size === 6) { go([p, ...c]); made = true; break; }
+        }
+        if (can2(p) && (p.rq.fmt === '2' || waitS(p) > 6)) {
           const c = RQ.filter(q => q !== p && can2(q) && fits(p, q)).sort((a, b) => Math.abs(a.rq.r - p.rq.r) - Math.abs(b.rq.r - p.rq.r)).slice(0, 3);
           if (c.length === 3 && c.every((a, i) => c.every((b, j) => i === j || fits(a, b))) && new Set([p, ...c].map(w => w.acct)).size === 4) { go([p, ...c]); made = true; break; }
         }

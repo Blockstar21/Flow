@@ -91,13 +91,20 @@ function handleAcct(req, res, u, json, body) {
 const QQ = []; // quick match queue of ws
 function qmTick() {
   for (let i = QQ.length - 1; i >= 0; i--) if (QQ[i].readyState !== 1 || !QQ[i].qm) QQ.splice(i, 1);
-  const now = Date.now(), go = n => {
-    const grp = QQ.splice(0, n), code = 'q' + crypto.randomBytes(3).toString('hex').slice(0, 5);
+  // two pools: "any size" (6 -> 3v3, 4 -> 2v2, 2 -> 1v1 after a short wait) and "3v3 trios" (6 at once, or after a wait
+  // whoever is there plays 3v3 and the host fills the empty spots with bots)
+  const now = Date.now(), go = (pool, n, sz) => {
+    const grp = pool.slice(0, n); grp.forEach(w => QQ.splice(QQ.indexOf(w), 1));
+    const code = 'q' + crypto.randomBytes(3).toString('hex').slice(0, 5);
     QM.set(code, { members: new Set(grp.map(w => w.acct || w.id)), at: now });
-    grp.forEach((w, i) => { w.qm = null; send(w, { t: 'qm-go', code, n, host: i === 0, team: i % 2 }); });
+    grp.forEach((w, i) => { w.qm = null; send(w, { t: 'qm-go', code, n, sz, host: i === 0, team: i % 2 }); });
   };
-  while (QQ.length >= 4) go(4);
-  if (QQ.length >= 2 && now - QQ[0].qm.at > 8000) go(2);
+  const pool = f => QQ.filter(w => (w.qm.fmt === '3') === f);
+  for (let p = pool(true); p.length >= 6; p = pool(true)) go(p, 6, 3);
+  { const p = pool(true); if (p.length >= 2 && now - p[0].qm.at > 10000) go(p, p.length, 3); }
+  for (let p = pool(false); p.length >= 6; p = pool(false)) go(p, 6, 3);
+  { const p = pool(false); if (p.length >= 4 && now - p[0].qm.at > 4000) go(p, 4, 2); }
+  { const p = pool(false); if (p.length >= 2 && now - p[0].qm.at > 8000) go(p, 2, 1); }
   for (const w of QQ) if (now - w.qm.at > 30000 && !w.qm.told) { w.qm.told = true; send(w, { t: 'qm-none' }); }
   for (const [c, q] of QM) if (now - q.at > 3 * 3600e3) QM.delete(c);
 }
@@ -204,7 +211,7 @@ wss.on('connection', ws => {
       if (m.d.g !== undefined) RK.watch(ws.room, rooms.get(ws.room));
     } else if (m.t === 'leave') leave(ws);
     else if (m.t === 'hello' && typeof m.token === 'string') { const k = TOKENS.get(m.token); if (k) { ws.acct = k; ONLINE.set(k, ws); } }
-    else if (m.t === 'qm') { if (!QQ.includes(ws)) { ws.qm = { at: Date.now() }; QQ.push(ws); } send(ws, { t: 'qm-wait', n: QQ.length }); }
+    else if (m.t === 'qm') { if (!QQ.includes(ws)) { ws.qm = { at: Date.now(), fmt: m.fmt === '3' ? '3' : 'any' }; QQ.push(ws); } else if (ws.qm) ws.qm.fmt = m.fmt === '3' ? '3' : 'any'; send(ws, { t: 'qm-wait', n: QQ.length }); }
     else if (m.t === 'ping' && typeof m.k === 'number') send(ws, { t: 'pong', k: m.k });
     else if (m.t === 'qmx') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); }
     else if (m.t === 'rq') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); RK.join(ws, String(m.fmt || '')); }
