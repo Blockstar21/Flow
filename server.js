@@ -29,8 +29,6 @@ const TOKENS = new Map(); for (const k in ACC) for (const t of ACC[k].tokens || 
 let accTimer = null;
 function saveACC() { if (accTimer) return; accTimer = setTimeout(() => { accTimer = null; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(ACC_FILE + '.tmp', JSON.stringify(ACC)); fs.renameSync(ACC_FILE + '.tmp', ACC_FILE); } catch (e) { console.error('acc save', e.message); } }, 1000); }
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
-const TIERS = [[1100, 'Bronze'], [1250, 'Silver'], [1400, 'Gold'], [1550, 'Platinum'], [1700, 'Diamond'], [1e9, 'Master']];
-const tierOf = r => TIERS.find(t => r < t[0])[1];
 function cleanProf(p) {
   const o = {}; if (!p || typeof p !== 'object') return o;
   for (const k of ['wins', 'matches', 'kos', 'online', 'xp', 'story', 'combos', 'orbs']) if (Number.isFinite(+p[k])) o[k] = Math.max(0, Math.min(1e7, Math.floor(+p[k])));
@@ -46,12 +44,14 @@ function mergeProf(a, b) {
 }
 const ONLINE = new Map(); // account key -> ws
 function acctOf(req) { const h = req.headers.authorization || ''; const t = h.startsWith('Bearer ') ? h.slice(7) : ''; return t && TOKENS.get(t) || null; }
-function pub(k) { const a = ACC[k]; return { name: a.name, prof: a.prof || {}, rating: a.rating || 1000, tier: tierOf(a.rating || 1000), rw: a.rw || 0, rl: a.rl || 0, friends: (a.friends || []).filter(f => ACC[f]).map(f => ACC[f].name) }; }
+function pub(k) { const a = ACC[k]; return Object.assign({ name: a.name, prof: a.prof || {}, friends: (a.friends || []).filter(f => ACC[f]).map(f => ACC[f].name) }, RK.info(k)); }
 function friendList(k) {
-  return (ACC[k].friends || []).filter(f => ACC[f]).map(f => { const ws = ONLINE.get(f), room = ws && ws.room && /^tf-[a-z0-9]{1,6}$/.test(ws.room) ? ws.room.slice(3) : null; const xp = (ACC[f].prof || {}).xp || 0; return { name: ACC[f].name, online: !!ws, room, xp, tier: tierOf(ACC[f].rating || 1000) }; });
+  return (ACC[k].friends || []).filter(f => ACC[f]).map(f => { const ws = ONLINE.get(f), room = ws && ws.room && /^tf-[a-z0-9]{1,6}$/.test(ws.room) ? ws.room.slice(3) : null; const xp = (ACC[f].prof || {}).xp || 0; return { name: ACC[f].name, online: !!ws, room, xp, tier: RK.rankFor(f).name }; });
 }
-// Quick match: rooms the server made, and who belongs in each (for ranked results)
-const QM = new Map(); // code -> { members: Set(accountKey|clientId), done: Set }
+// Quick match (casual): rooms the server made
+const QM = new Map(); // code -> { members: Set(accountKey|clientId), at }
+// Ranked queue, ratings, tiers and seasons
+const RK = require('./ranked')({ ACC, saveACC, DATA_DIR, ONLINE, send: (ws, o) => send(ws, o) });
 function handleAcct(req, res, u, json, body) {
   const k = acctOf(req);
   if (u === '/api/register' || u === '/api/login') {
@@ -84,18 +84,12 @@ function handleAcct(req, res, u, json, body) {
   }
   json(404, { ok: false });
 }
-function rankedResult(k, code, win) {
-  const q = QM.get(code); if (!q || !q.members.has(k) || q.done.has(k)) return null;
-  q.done.add(k); const a = ACC[k]; a.rating = Math.max(0, (a.rating || 1000) + (win ? 24 : -16)); if (win) a.rw = (a.rw || 0) + 1; else a.rl = (a.rl || 0) + 1; saveACC();
-  return { rating: a.rating, tier: tierOf(a.rating) };
-}
-function rankedTop(meKey) { return Object.entries(ACC).filter(([, a]) => (a.rw || 0) + (a.rl || 0) > 0).map(([key, a]) => ({ me: key === meKey, name: a.name, rating: a.rating || 1000, tier: tierOf(a.rating || 1000), wins: a.rw || 0, matches: (a.rw || 0) + (a.rl || 0) })).sort((x, y) => y.rating - x.rating).slice(0, 25); }
 const QQ = []; // quick match queue of ws
 function qmTick() {
   for (let i = QQ.length - 1; i >= 0; i--) if (QQ[i].readyState !== 1 || !QQ[i].qm) QQ.splice(i, 1);
   const now = Date.now(), go = n => {
     const grp = QQ.splice(0, n), code = 'q' + crypto.randomBytes(3).toString('hex').slice(0, 5);
-    QM.set(code, { members: new Set(grp.map(w => w.acct || w.id)), done: new Set(), at: now });
+    QM.set(code, { members: new Set(grp.map(w => w.acct || w.id)), at: now });
     grp.forEach((w, i) => { w.qm = null; send(w, { t: 'qm-go', code, n, host: i === 0, team: i % 2 }); });
   };
   while (QQ.length >= 4) go(4);
@@ -106,7 +100,7 @@ function qmTick() {
 setInterval(qmTick, 1000);
 function handleApi(req, res, u) {
   const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
-  if (u === '/api/ranked' && req.method === 'GET') return json(200, rankedTop(acctOf(req)));
+  if (u === '/api/ranked' && req.method === 'GET') return json(200, RK.board(acctOf(req)));
   if (/^\/api\/(register|login|me|sync|logout|friends(\/add|\/remove)?)$/.test(u)) {
     if (req.method === 'GET') return handleAcct(req, res, u, json, {});
     let body = ''; req.on('data', c => { body += c; if (body.length > 8192) req.destroy(); });
@@ -125,8 +119,7 @@ function handleApi(req, res, u) {
       const e = LB[id] || (LB[id] = { name, wins: 0, matches: 0 });
       e.name = name; e.matches++; if (d.win === true) e.wins++;
       saveLB();
-      const ak = acctOf(req), rk = ak && typeof d.qm === 'string' ? rankedResult(ak, d.qm, d.win === true) : null;
-      json(200, Object.assign({ ok: true }, rk || {}));
+      json(200, { ok: true });
     });
     return;
   }
@@ -172,6 +165,7 @@ function leave(ws) {
   if (!ws.room) return;
   const r = rooms.get(ws.room), name = ws.room;
   ws.room = null;
+  RK.left(ws, name);
   if (!r) return;
   r.delete(ws);
   if (!r.size) rooms.delete(name); else bcast(r, null, { t: 'left', peer: ws.id });
@@ -193,6 +187,7 @@ wss.on('connection', ws => {
       let r = rooms.get(m.room);
       if (!r) { r = new Set(); rooms.set(m.room, r); }
       if (r.size >= MAX_ROOM) return send(ws, { t: 'full' });
+      if (!RK.canJoin(ws, m.room)) { if (!r.size) rooms.delete(m.room); return send(ws, { t: 'deny' }); }
       r.add(ws); ws.room = m.room; ws.pres = {};
       send(ws, { t: 'peers', peers: [...r].map(c => ({ peer: c.id, presence: c.pres })) });
       bcast(r, ws, { t: 'p', peer: ws.id, d: ws.pres });
@@ -202,13 +197,16 @@ wss.on('connection', ws => {
         if (m.d[k] === null) delete ws.pres[k]; else ws.pres[k] = m.d[k];
       }
       bcast(rooms.get(ws.room), ws, { t: 'p', peer: ws.id, d: ws.pres });
+      if (m.d.g !== undefined) RK.watch(ws.room, rooms.get(ws.room));
     } else if (m.t === 'leave') leave(ws);
     else if (m.t === 'hello' && typeof m.token === 'string') { const k = TOKENS.get(m.token); if (k) { ws.acct = k; ONLINE.set(k, ws); } }
     else if (m.t === 'qm') { if (!QQ.includes(ws)) { ws.qm = { at: Date.now() }; QQ.push(ws); } send(ws, { t: 'qm-wait', n: QQ.length }); }
     else if (m.t === 'ping' && typeof m.k === 'number') send(ws, { t: 'pong', k: m.k });
     else if (m.t === 'qmx') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); }
+    else if (m.t === 'rq') { ws.qm = null; const i = QQ.indexOf(ws); if (i >= 0) QQ.splice(i, 1); RK.join(ws, String(m.fmt || '')); }
+    else if (m.t === 'rqx') RK.leaveQ(ws);
   });
-  ws.on('close', () => { leave(ws); if (ws.acct && ONLINE.get(ws.acct) === ws) ONLINE.delete(ws.acct); ws.qm = null; });
+  ws.on('close', () => { leave(ws); if (ws.acct && ONLINE.get(ws.acct) === ws) ONLINE.delete(ws.acct); ws.qm = null; RK.leaveQ(ws); });
 });
 
 setInterval(() => {
@@ -218,6 +216,12 @@ setInterval(() => {
     try { ws.ping(); } catch (e) {}
   }
 }, 30000);
+
+// On shutdown (every deploy), write any pending saves so recent results aren't lost
+function flushAll() {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); if (accTimer) { clearTimeout(accTimer); accTimer = null; fs.writeFileSync(ACC_FILE, JSON.stringify(ACC)); } if (lbTimer) { clearTimeout(lbTimer); lbTimer = null; fs.writeFileSync(LB_FILE, JSON.stringify(LB)); } } catch (e) { console.error('flush', e.message); }
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { flushAll(); process.exit(0); });
 
 const PORT = process.env.PORT || 3000;
 srv.listen(PORT, () => console.log('Flow on port ' + PORT));

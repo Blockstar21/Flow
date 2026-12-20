@@ -119,6 +119,9 @@ h2{font-size:20px;margin:18px 0 8px}
 #lb.hide{display:none}
 .lbbox{background:#1d1712;border:1px solid #fff2;border-radius:18px;padding:20px;width:min(440px,100%);max-height:85vh;overflow:auto}
 .lbbox h3{margin:0 0 4px}
+.rkb{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}.rkb i{display:inline-grid;place-items:center;flex:none;width:22px;height:25px;clip-path:polygon(50% 0,100% 24%,100% 76%,50% 100%,0 76%,0 24%);background:var(--rc);background:linear-gradient(160deg,#fffc,var(--rc) 38%,color-mix(in srgb,var(--rc) 55%,#000));color:#1a1208;font:700 10px Rubik;font-style:normal;letter-spacing:-.5px}.rkb.big i{width:62px;height:70px;font-size:20px;box-shadow:0 0 18px var(--rc)}.rkb.big{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--rc) 60%,transparent))}
+.rkcard{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;padding:12px 14px;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--rc) 22%,transparent),#ffffff08);border:1px solid color-mix(in srgb,var(--rc) 45%,transparent)}.rkcard b{font-size:20px}.rkcard span{opacity:.8;margin-left:8px}.rkbar{height:9px;border-radius:9px;background:#fff2;overflow:hidden;margin:6px 0 3px}.rkbar em{display:block;height:100%;background:var(--rc)}.rkcard small{opacity:.75}.rkhist{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;opacity:.9}
+.rkrow{align-items:center}.rkme{display:inline-flex;align-items:center;gap:8px;font-size:14px;opacity:.95}
 .lbt{width:100%;border-collapse:collapse;font-size:15px}.lbt td,.lbt th{padding:6px 4px;text-align:left;border-bottom:1px solid #fff1}.lbt th{color:#fffa;font-weight:500}.lbt td:first-child{color:#ffd27a;width:2em}
 button.go{font:800 20px Rubik;padding:14px 34px;border-radius:999px;border:0;background:var(--sun);color:#2a1606;cursor:pointer;min-height:44px;box-shadow:0 6px 20px #ff9a3c66}
 button.go:disabled,button.alt:disabled{opacity:.5;cursor:default}
@@ -272,6 +275,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
           <input id="code" maxlength="6" placeholder="code" aria-label="Room code" autocomplete="off">
           <button class="alt" id="join">Join</button>
         </div>
+        <div class="row rkrow"><button class="go" id="rkBtn">Ranked</button><label>Format <select id="rkFmt"><option value="any">1v1 or 2v2</option><option value="1">1v1</option><option value="2">2v2</option></select></label><span class="rkme" id="rkMe"></span></div>
         <p class="note" id="onnote">Connecting…</p>
       </div>
       <div id="onLobby" class="hide">
@@ -313,7 +317,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
     </div>
     <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack (hold to charge) · hold right click or V to block (time it to parry and counter) · attack while blocking to grab and throw · pull back while attacking to launch, then juggle in the air · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · keep running to sprint (uses a little Flow) · dodge while sprinting to slide under shots · dodge in the air to air dash · block in the air to ground pound · jump at a low wall to climb onto it · G to taunt · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack (hold to charge) · hold L3 to block (perfect block counters) · RT while blocking to grab · R3 lock on · D-pad up taunt · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
     <p id="load"></p>
-    <div id="lb" class="hide"><div class="lbbox"><h3>Online leaderboard</h3><p class="note">Wins from online matches with friends.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
+    <div id="lb" class="hide"><div class="lbbox"><h3>Leaderboard</h3><p class="note">Ranked seasons and online wins.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
   </div>
 </div>
 <script>
@@ -497,7 +501,7 @@ function profIn(d) {
   if (p.daily && (!STATS.daily || p.daily.d >= STATS.daily.d)) { if (STATS.daily && p.daily.d === STATS.daily.d) { for (const k in p.daily.p) STATS.daily.p[k] = Math.max(STATS.daily.p[k] || 0, p.daily.p[k]); STATS.daily.done = [...new Set([...STATS.daily.done, ...(p.daily.done || [])])]; } else STATS.daily = p.daily; }
   if ((p.story || 0) > storyProg()) try { localStorage.setItem('flow-story', String(p.story)); } catch (e) {}
   try { localStorage.setItem('flow-stats', JSON.stringify(STATS)); } catch (e) {}
-  if (ACCT) { ACCT.name = d.name || ACCT.name; ACCT.rating = d.rating; ACCT.tier = d.tier; try { localStorage.setItem('flow-acct', JSON.stringify(ACCT)); } catch (e) {} }
+  if (ACCT) { ACCT.name = d.name || ACCT.name; rkIn(d); try { localStorage.setItem('flow-acct', JSON.stringify(ACCT)); } catch (e) {} }
   renderAcctBtn(); if (state === 'menu') { renderSkins(); if (mode === 'story') renderStory(); }
 }
 async function acctApi(u, body) {
@@ -507,6 +511,75 @@ async function acctApi(u, body) {
   return d;
 }
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// ---------- Ranked: badges, rank card, queue ----------
+const RKCOL = { none: '#8a8f98', bronze: '#c8814d', silver: '#c3ccd6', gold: '#f2c14e', platinum: '#4fd1c0', diamond: '#7aa8ff', master: '#c77dff' };
+function rkIn(d) { if (!ACCT || !d || !d.rk) return; ACCT.rating = d.rating; ACCT.tier = d.tier; ACCT.rk = d.rk; ACCT.rw = d.rw; ACCT.rl = d.rl; ACCT.peak = d.peak; ACCT.season = d.season; ACCT.seasonEnd = d.seasonEnd; ACCT.hist = d.hist; renderRkMe(); }
+function rkBadge(rk, big, label = true) {
+  const key = rk && RKCOL[rk.key] ? rk.key : 'none', name = rk && rk.name || 'Unranked';
+  const mark = key === 'none' ? '?' : key === 'master' ? '★' : rk.div || '';
+  return `<span class="rkb${big ? ' big' : ''}" style="--rc:${RKCOL[key]}"><i>${mark}</i>${label ? escH(name) : ''}</span>`;
+}
+const daysLeft = t => Math.max(0, Math.ceil((t - Date.now()) / 864e5));
+function rkCard() {
+  if (!ACCT || !ACCT.rk) return '';
+  const rk = ACCT.rk, w = ACCT.rw || 0, l = ACCT.rl || 0, end = ACCT.seasonEnd ? ` · ends in ${daysLeft(ACCT.seasonEnd)} days` : '';
+  let line;
+  if (rk.key === 'none') line = `<small>Placement matches: ${rk.place} of ${rk.of} played. Your rank shows after ${rk.of}.</small>`;
+  else if (rk.hi) { const pct = Math.max(0, Math.min(100, Math.round((ACCT.rating - rk.lo) / (rk.hi - rk.lo) * 100))); line = `<div class="rkbar"><em style="width:${pct}%"></em></div><small>${Math.max(0, rk.hi - ACCT.rating)} more rating to ${escH(rk.next)}</small>`; }
+  else line = `<small>Top rank. Stay above 1700 to keep it.</small>`;
+  const hist = (ACCT.hist || []).slice().reverse().map(h => `<span>${escH(h.n)}: ${rkBadge({ key: h.k, name: h.t, div: (h.t.split(' ')[1] || '') })} (${h.r})</span>`).join('');
+  return `<h4>Ranked · Season ${ACCT.season || 1}${end}</h4><div class="rkcard" style="--rc:${RKCOL[rk.key] || RKCOL.none}">${rkBadge(rk, true, false)}<div><b>${escH(rk.name)}</b><span>${ACCT.rating} rating</span>${line}</div></div>
+    <p class="note">${w} win${w === 1 ? '' : 's'} · ${l} loss${l === 1 ? '' : 'es'} this season · best rating ${Math.max(ACCT.peak || 0, ACCT.rating)}. Leaving a ranked match early counts as a loss.</p>${hist ? `<div class="rkhist">${hist}</div>` : ''}`;
+}
+function renderRkMe() {
+  const el = $('rkMe'); if (!el) return;
+  el.innerHTML = ACCT && ACCT.rk ? `${rkBadge(ACCT.rk)} <span>${ACCT.rating}</span>` : ACCT ? '' : 'Sign in under Profile to play Ranked';
+}
+let RKS = null;
+function rkReset(note) { RKS = null; $('rkBtn').textContent = 'Ranked'; if (note) $('onnote').textContent = note; }
+async function rankedMatch() {
+  if (RKS) { if (NET.room && NET.room.send) NET.room.send({ t: 'rqx' }); rkReset('Ranked search cancelled.'); return; }
+  if (!ACCT) { $('onnote').textContent = 'Ranked needs an account so your rank follows you. Opening Profile so you can sign in or create one.'; setTimeout(() => { $('acct').classList.remove('hide'); renderAcct(); }, 700); return; }
+  if (QMS) quickMatch();
+  const room = await ensureRoom();
+  if (!room || !room.send) { $('onnote').textContent = 'Ranked needs the game server. Try again in a moment.'; return; }
+  RKS = { at: Date.now() }; room.onQM = netMsg;
+  room.send({ t: 'hello', token: ACCT.token }); room.send({ t: 'rq', fmt: $('rkFmt').value });
+  $('rkBtn').textContent = 'Cancel search'; $('onnote').textContent = 'Looking for a ranked match…';
+}
+function netMsg(m) { if (m.t.startsWith('qm')) qmMsg(m); else rkMsg(m); }
+function rkMsg(m) {
+  if (m.t === 'rk') {
+    rkIn(m);
+    if (m.void) { feed('This ranked match did not count, so your rating did not change'); return; }
+    const sign = m.delta >= 0 ? '+' : '';
+    const msg = m.left ? `You left a ranked match: ${sign}${m.delta} rating` : `Ranked ${m.win ? 'win' : 'loss'}: ${sign}${m.delta} rating`;
+    setTimeout(() => feed(`${msg} · ${m.rk.name}${m.rk.key === 'none' ? ` (placement ${m.rk.place}/${m.rk.of})` : ` (${m.rating})`}`), 900);
+    if (m.placed) setTimeout(() => feed(`Placed in ${m.rk.name}!`), 2200);
+    else if (m.promo) setTimeout(() => feed(`Promoted to ${m.rk.name}!`), 2200);
+    else if (m.demo) setTimeout(() => feed(`Dropped to ${m.rk.name}`), 2200);
+    try { localStorage.setItem('flow-acct', JSON.stringify(ACCT)); } catch (e) {}
+    NET.rkLast = `${msg}. You are ${m.rk.name}${m.rk.key === 'none' ? ` (placement ${m.rk.place} of ${m.rk.of})` : ' (' + m.rating + ')'}.`;
+    if (state === 'menu') $('onnote').textContent = NET.rkLast;
+    return;
+  }
+  if (!RKS) return;
+  if (m.t === 'rq-need') rkReset('Ranked needs an account. Sign in under Profile, then try again.');
+  else if (m.t === 'rq-moved') rkReset('You started a ranked search on another device, so this one stopped.');
+  else if (m.t === 'rq-wait') { rkIn(m); $('onnote').textContent = `Looking for a ranked match near ${m.rk.name === 'Unranked' ? 'your rating' : m.rk.name}… (${m.n} searching)`; }
+  else if (m.t === 'rq-slow') $('onnote').textContent = 'Not many ranked players online right now. The search is widening; keep waiting, or try Quick match.';
+  else if (m.t === 'rq-go') {
+    rkReset(m.n >= 4 ? 'Ranked 2v2 found. Joining…' : 'Ranked 1v1 found. Joining…');
+    NET.qm = null; NET.rkm = { code: m.code, n: m.n, team: m.team }; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
+    joinRoom(m.code).then(() => {
+      const t0 = Date.now(), iv = setInterval(() => {
+        if (!NET.on || NET.code !== m.code || state !== 'menu') return clearInterval(iv);
+        if (netPeers().length >= m.n) { clearInterval(iv); renderLobby(); if (NET.host) { $('omap').value = 'random'; hostStart(); } }
+        else if (Date.now() - t0 > 15000) { clearInterval(iv); leaveRoom(); $('onnote').textContent = 'A player did not connect, so the ranked match was cancelled. Your rating did not change.'; }
+      }, 400);
+    });
+  }
+}
 function renderAcctBtn() {
   const b = $('acctBtn'); if (!b) return;
   const l = lvlOf(STATS.xp || 0);
@@ -517,9 +590,9 @@ async function renderAcct() {
   const daily = dailyToday(), D = STATS.daily;
   let html = `<h3>${ACCT ? escH(ACCT.name) : 'Your profile'}</h3>
     <div class="lvl"><b>Level ${l}</b><span>${(STATS.xp || 0) - x0} / ${x1 - x0} XP</span><i><em style="width:${Math.round(((STATS.xp || 0) - x0) / (x1 - x0) * 100)}%"></em></i></div>
-    <p class="note">${STATS.wins} wins · ${STATS.matches} matches · ${STATS.kos} takedowns · story ${storyProg()}/${STORY.length}${ACCT && ACCT.tier ? ` · Ranked: <b>${ACCT.tier}</b> (${ACCT.rating})` : ''}</p>
+    <p class="note">${STATS.wins} wins · ${STATS.matches} matches · ${STATS.kos} takedowns · story ${storyProg()}/${STORY.length}</p>${rkCard()}
     <h4>Daily challenges</h4><div class="daily">${daily.map(c => { const v = Math.min(c.n, D.p[c.k] || 0), done = D.done.includes(c.k); return `<div class="dch${done ? ' done' : ''}"><span>${c.t}</span><b>${done ? 'Done' : v + ' / ' + c.n}</b><small>+${c.xp} XP</small></div>`; }).join('')}</div>`;
-  if (!ACCT) html += `<h4>Account</h4><p class="note">Sign in to keep your level, skins and story progress on every device, rank up in Quick match, and add friends.</p>
+  if (!ACCT) html += `<h4>Account</h4><p class="note">Sign in to keep your level, skins and story progress on every device, climb the Ranked seasons, and add friends.</p>
     <div class="row"><input id="aName" maxlength="16" placeholder="Name" autocomplete="username"><input id="aPass" type="password" maxlength="64" placeholder="Password" autocomplete="current-password"></div>
     <div class="row"><button class="go" id="aLogin">Sign in</button><button class="alt" id="aReg">Create account</button></div><p class="note" id="aNote"></p>`;
   else html += `<h4>Friends</h4><div id="flist" class="flist">Loading…</div><div class="row"><input id="fName" maxlength="16" placeholder="Friend's name"><button class="alt" id="fAdd">Add friend</button></div><p class="note" id="fNote"></p><div class="row"><button class="alt" id="aOut">Sign out</button></div>`;
@@ -551,7 +624,8 @@ async function quickMatch() {
   if (QMS) { if (NET.room && NET.room.send) NET.room.send({ t: 'qmx' }); QMS = null; $('qmBtn').textContent = 'Quick match'; $('onnote').textContent = 'Search cancelled.'; return; }
   const room = await ensureRoom();
   if (!room || !room.send) { $('onnote').textContent = 'Quick match needs the game server. Try again in a moment.'; return; }
-  QMS = { at: Date.now() }; room.onQM = qmMsg; room.send({ t: 'qm' });
+  if (RKS) rankedMatch();
+  QMS = { at: Date.now() }; room.onQM = netMsg; room.send({ t: 'qm' });
   $('qmBtn').textContent = 'Cancel search'; $('onnote').textContent = 'Looking for players…';
 }
 function qmMsg(m) {
@@ -560,7 +634,7 @@ function qmMsg(m) {
   else if (m.t === 'qm-none') $('onnote').textContent = 'Not many players online right now. Keep waiting, or play Solo vs bots.';
   else if (m.t === 'qm-go') {
     QMS = null; $('qmBtn').textContent = 'Quick match';
-    NET.qm = { code: m.code, n: m.n }; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
+    NET.qm = { code: m.code, n: m.n }; NET.rkm = null; myTeamPick = m.team ? 1 : 0; $('osize').value = m.n >= 4 ? '2' : '1';
     joinRoom(m.code).then(() => {
       const t0 = Date.now(), iv = setInterval(() => {
         if (!NET.on || state !== 'menu') return clearInterval(iv);
@@ -4212,7 +4286,7 @@ function recordMatch(w) {
   addXP(won ? 100 : 40, won ? 'victory' : 'match played'); dailyEvent('match'); if (won) dailyEvent('win'); if (NET.on) dailyEvent('online');
   const now = SKINS.filter(k => STATS.wins >= k.need);
   if (now.length > before) setTimeout(() => feed(`New skin unlocked: ${now[now.length - 1].n}`), 600);
-  if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {}), body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won, qm: NET.qm && NET.qm.code === NET.code ? NET.qm.code : undefined }) }).then(r => r.json()).then(d => { if (d && d.tier && ACCT) { ACCT.rating = d.rating; ACCT.tier = d.tier; acctHello(); setTimeout(() => feed(`Ranked: ${d.tier} (${d.rating})`), 1200); } }).catch(() => {}); } catch (e) {} }
+  if (NET.on) { try { fetch('/api/result', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {}), body: JSON.stringify({ id: CLIENT_ID, name: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), win: won }) }).catch(() => {}); } catch (e) {} if (inRanked()) NET.rkDone = true; }
 }
 function toMenu() {
   if (XR.on && XR.session && mode !== 'online') { const ss = XR.session; setTimeout(() => ss.end().catch(() => {}), 0); }
@@ -4225,6 +4299,7 @@ function toMenu() {
   $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('help').classList.add('hide');
   if (document.pointerLockElement) document.exitPointerLock();
   showPanels();
+  if (NET.rkDone && inRanked()) { NET.rkDone = false; setTimeout(() => { if (inRanked()) { leaveRoom(); $('onnote').textContent = (NET.rkLast ? NET.rkLast + ' ' : '') + 'Tap Ranked to play another.'; NET.rkLast = ''; } }, 0); }
 }
 
 // ---------- Input ----------
@@ -4546,7 +4621,7 @@ function wsRoom() {
               if (m.t === 'peers') { peers.clear(); for (const p of m.peers || []) peers.set(p.peer, mk(p.peer, p.peer === myId ? { ...mine } : p.presence)); rebuild(); notify(snap, []); if (!joined) { joined = true; ok(room); } }
               else if (m.t === 'p' && m.peer !== myId) { const isNew = !peers.has(m.peer); peers.set(m.peer, mk(m.peer, m.d)); rebuild(); const pp = peers.get(m.peer); subs.forEach(fn => { try { fn({ peers: snap, joined: isNew ? [pp] : [], left: [], updated: isNew ? [] : [pp] }); } catch (e) { console.error(e); } }); }
               else if (m.t === 'left') { const p = peers.get(m.peer); if (p) { peers.delete(m.peer); rebuild(); notify([], [p]); } }
-              else if (m.t === 'full' && !joined) { cur = null; no(new Error('full')); }
+              else if ((m.t === 'full' || m.t === 'deny') && !joined) { cur = null; no(new Error(m.t)); }
             },
             _closed() { const all = snap.filter(p => p.peer !== myId); peers.clear(); rebuild(); notify([], all); }
           };
@@ -4559,7 +4634,7 @@ function wsRoom() {
     ws.onopen = () => { clearTimeout(to); if (ACCT) send({ t: 'hello', token: ACCT.token }); res(api); };
     ws.onerror = () => { clearTimeout(to); rej(new Error('error')); };
     ws.onclose = () => { api.closed = true; if (cur) { const c = cur; cur = null; c._closed(); onNetClosed(); } };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (m.t === 'pong') { const r = performance.now() - m.k; if (r >= 0 && r < 5000) NET.rtt = NET.rtt ? NET.rtt * .7 + r * .3 : r; } else if (typeof m.t === 'string' && m.t.startsWith('qm')) { if (api.onQM) api.onQM(m); } else if (cur) cur._msg(m); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'welcome') myId = m.id; else if (m.t === 'pong') { const r = performance.now() - m.k; if (r >= 0 && r < 5000) NET.rtt = NET.rtt ? NET.rtt * .7 + r * .3 : r; } else if (typeof m.t === 'string' && /^(qm|rq|rk)/.test(m.t)) { (api.onQM || netMsg)(m); } else if (cur) cur._msg(m); };
   });
 }
 const NET = { room: null, kind: '', r: null, me: null, on: false, host: false, code: '', seq: 0, casts: [], castAt: [], last: {}, mid: '', rid: 0, sendT: 0, joinedAt: 0, rtt: 0, pingT: 0 };
@@ -4585,14 +4660,14 @@ function netCast(f, i, o, d, mods) {
 }
 function netPeers() { return NET.r ? NET.r.peers().filter(p => p.presence && typeof p.presence.n === 'string') : []; }
 function hostPeer() { const ps = netPeers().slice().sort((a, b) => ((a.presence.j || 0) - (b.presence.j || 0)) || (a.peer < b.peer ? -1 : 1)); return ps[0] || null; }
-function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt, sk: mySkin() }).catch(() => {}); setTimeout(renderLobby, 50); } }
+function lobbyPresence() { if (NET.r) { NET.r.presence({ n: (($('nick').value || 'Player').trim() || 'Player').slice(0, 16), el: sel[0], t: myTeamPick, j: NET.joinedAt, sk: mySkin(), rk: ACCT && ACCT.tier ? String(ACCT.tier).slice(0, 16) : null }).catch(() => {}); setTimeout(renderLobby, 50); } }
 async function joinRoom(code) {
   code = String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
   if (!code) { $('onnote').textContent = 'Type the room code your friend gave you.'; return; }
   $('onnote').textContent = 'Joining…';
   const room = await ensureRoom();
   if (!room) { $('onnote').textContent = 'Could not reach the game server. Check your connection and try again.'; return; }
-  try { NET.r = await room.join('next-' + code); } catch (e) { $('onnote').textContent = e && e.message === 'full' ? 'That room is full (8 players).' : 'Could not join that room right now. Try again in a moment.'; return; }
+  try { NET.r = await room.join('next-' + code); } catch (e) { $('onnote').textContent = e && e.message === 'full' ? 'That room is full (8 players).' : e && e.message === 'deny' ? 'That is a ranked match room, so only its players can join.' : 'Could not join that room right now. Try again in a moment.'; return; }
   NET.code = code; NET.on = true; NET.joinedAt = Date.now(); NET.last = {}; NET.mid = ''; NET.rid = 0; NET.casts = []; NET.castAt = []; G = null;
   NET.r.onPeers(ch => {
     const me = ch.peers.find(p => p.isMe && p.sameTab); if (me) NET.me = me.peer;
@@ -4603,8 +4678,10 @@ async function joinRoom(code) {
   lobbyPresence();
   showPanels();
 }
+const inRanked = () => !!(NET.on && NET.rkm && NET.rkm.code === NET.code);
 function leaveRoom() {
   if (NET.r) NET.r.leave().catch(() => {});
+  NET.rkm = null; NET.rkDone = false;
   NET.r = null; NET.on = false; NET.host = false; G = null;
   if (state !== 'menu') toMenu(); else showPanels();
 }
@@ -4618,10 +4695,13 @@ function renderLobby() {
     const d = document.createElement('div'); const t = p.presence.t ? 1 : 0;
     d.style.setProperty('--c', TEAMCSS[t]);
     const nm = document.createElement('b'); nm.textContent = String(p.presence.n).slice(0, 16) + (p.isMe && p.sameTab ? ' (you)' : '');
-    const em = document.createElement('em'); em.textContent = (ELS[p.presence.el] ? ELS[p.presence.el].name : '?') + ' · ' + (t ? 'Red' : 'Blue') + (h && p.peer === h.peer ? ' · host' : '');
+    const em = document.createElement('em'); em.textContent = (ELS[p.presence.el] ? ELS[p.presence.el].name : '?') + ' · ' + (t ? 'Red' : 'Blue') + (typeof p.presence.rk === 'string' && p.presence.rk ? ' · ' + p.presence.rk.slice(0, 16) : '') + (h && p.peer === h.peer ? ' · host' : '');
     d.append(nm, em); list.append(d);
   });
-  $('start').classList.toggle('hide', !NET.host);
+  const rkd = inRanked();
+  $('start').classList.toggle('hide', !NET.host || rkd);
+  for (const id of ['team0', 'team1', 'invite']) $(id).classList.toggle('hide', rkd);
+  if (rkd) { $('lobnote').textContent = `Ranked ${NET.rkm.n >= 4 ? '2v2' : '1v1'}: the match starts when everyone is here. Leaving once it starts counts as a loss.`; return; }
   if (!/progress/.test($('lobnote').textContent) || NET.host) $('lobnote').textContent = NET.host ? 'You are the host. Empty spots get bots so each team has at least 2.' : 'Waiting for the host to start the match.';
 }
 function hostStart() {
@@ -4975,8 +5055,11 @@ function renderMatch() { const rep = { water: 'water', fire: 'fire', air: 'air',
 $('gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Fast');
 $('setBtn').onclick = () => showSettings(true);
 $('acctBtn').onclick = () => { $('acct').classList.remove('hide'); renderAcct(); };
+$('rkBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nick', $('nick').value); localStorage.setItem('flow-rkfmt', $('rkFmt').value); } catch (e) {} rankedMatch(); };
+try { const f = localStorage.getItem('flow-rkfmt'); if (f) $('rkFmt').value = f; } catch (e) {}
+if (/^\/demo\//.test(location.pathname)) $('rkBtn').parentElement.style.display = 'none'; // the gods demo has no ranked play
 $('qmBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nick', $('nick').value); } catch (e) {} quickMatch(); };
-renderAcctBtn(); if (ACCT) acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
+renderAcctBtn(); renderRkMe(); if (ACCT) acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').classList.contains('hide') && !bindWait) showSettings(false); });
 applySet();
 $('gfx').onclick = () => { localStorage.setItem(GFXKEY, HI ? 'low' : 'high'); location.reload(); };
@@ -4994,13 +5077,18 @@ function renderFoes() {
 $('lbBtn').onclick = async () => {
   $('lb').classList.remove('hide'); $('lbList').textContent = 'Loading…';
   try {
-    const rk = await fetch('/api/ranked', { headers: ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {} }).then(r => r.json()).catch(() => []);
+    const rk = await fetch('/api/ranked', { headers: ACCT ? { Authorization: 'Bearer ' + ACCT.token } : {} }).then(r => r.json()).catch(() => null);
     const r = await fetch('/api/leaderboard?me=' + CLIENT_ID); const d = await r.json();
-    const esc0 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const rkHtml = `<h4>Ranked (Quick match, signed-in players)</h4>` + (rk.length ? `<table class="lbt"><tr><th>#</th><th>Player</th><th>Tier</th><th>Rating</th></tr>${rk.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc0(e.name)}</td><td>${e.tier}</td><td>${e.rating}</td></tr>`).join('')}</table>` : '<p class="note">No ranked matches yet. Sign in and use Quick match.</p>') + '<h4>Online wins</h4>';
+    const row = e => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${e.pos}</td><td>${escH(e.name)}</td><td>${rkBadge(e.rk)}</td><td>${e.placed ? e.rating : '–'}</td><td>${e.wins}–${e.losses}</td></tr>`;
+    let rkHtml = '';
+    if (rk && Array.isArray(rk.top)) {
+      rkHtml = `<h4>Ranked · ${escH(rk.name)}</h4><p class="note">Ends in ${daysLeft(rk.endsAt)} days, then ratings ease halfway back to 1000. Ranks show after ${rk.place} placement matches.</p>`;
+      rkHtml += rk.top.length ? `<table class="lbt"><tr><th>#</th><th>Player</th><th>Rank</th><th>Rating</th><th>W–L</th></tr>${rk.top.map(row).join('')}${rk.me ? `<tr><td colspan="5" style="text-align:center;opacity:.6">···</td></tr>` + row(rk.me) : ''}</table>` : `<p class="note">No ranked matches yet this season. Sign in, pick Online and tap Ranked.</p>`;
+      if (rk.last && rk.last.top.length) rkHtml += `<p class="note">${escH(rk.last.name)} top players: ${rk.last.top.map((e, i) => `${i + 1}. ${escH(e.name)} (${escH(e.tier)})`).join(' · ')}</p>`;
+    }
+    rkHtml += '<h4>Online wins</h4>';
     if (!d.length) { $('lbList').innerHTML = rkHtml + 'No online wins yet. Win a match with friends to get on the board.'; return; }
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    $('lbList').innerHTML = rkHtml + `<table class="lbt"><tr><th>#</th><th>Player</th><th>Wins</th><th>Played</th></tr>${d.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.wins}</td><td>${e.matches}</td></tr>`).join('')}</table>`;
+    $('lbList').innerHTML = rkHtml + `<table class="lbt"><tr><th>#</th><th>Player</th><th>Wins</th><th>Played</th></tr>${d.map((e, i) => `<tr${e.me ? ' style="background:#ffd27a22"' : ''}><td>${i + 1}</td><td>${escH(e.name)}</td><td>${e.wins}</td><td>${e.matches}</td></tr>`).join('')}</table>`;
   } catch (e) { $('lbList').textContent = 'The leaderboard is not available right now.'; }
 };
 $('lbClose').onclick = () => $('lb').classList.add('hide');
