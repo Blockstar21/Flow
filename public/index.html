@@ -3575,7 +3575,7 @@ Object.assign(COL, { metal: C(0xcfd8e2), metal2: C(0x7a8898), leaf: C(0x5ed16a),
 const SHAPECOL = { blade: ['metal', 'metal2'], thorn: ['leaf', 'leaf2'], vine: ['leaf', 'leaf2'], shade: ['shade', 'shade2'], light: ['light', 'light2'], sand: ['sand', 'sand2'], metal: ['metal', 'metal2'], plant: ['leaf', 'leaf2'], shadow: ['shade', 'shade2'] };
 Object.assign(pGeo, {
   blade: (() => { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? .18 : .5; s.lineTo(Math.cos(a) * r, Math.sin(a) * r); } const g = new THREE.ExtrudeGeometry(s, { depth: .04, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.center(); return g; })(),
-  thorn: new THREE.ConeGeometry(.08, .55, 5).rotateX(Math.PI / 2),
+  thorn: (() => { const sh = new THREE.Shape(); sh.moveTo(0, -.42); sh.quadraticCurveTo(.2, -.12, .15, .08); sh.quadraticCurveTo(.08, .3, 0, .48); sh.quadraticCurveTo(-.08, .3, -.15, .08); sh.quadraticCurveTo(-.2, -.12, 0, -.42); const lf = new THREE.ShapeGeometry(sh, 6), rib = new THREE.BoxGeometry(.025, .86, .03).translate(0, .02, .01), tip = new THREE.ConeGeometry(.035, .22, 4).translate(0, .58, 0); paint(lf, (c, x, y) => c.setRGB(.06 + Math.abs(x) * .5, .32 - Math.abs(x) * .5, .05)); paint(rib, c => c.setRGB(.5, .75, .2)); paint(tip, c => c.setRGB(.5, .35, .2)); return mergeGeos([lf.toNonIndexed(), rib.toNonIndexed(), tip.toNonIndexed()]).rotateX(Math.PI / 2).scale(1.15, 1.15, 1.15); })(),
   vine: new THREE.BoxGeometry(.05, .05, .05),
   shade: new THREE.TorusGeometry(.45, .07, 6, 14, Math.PI * .9),
   light: new THREE.CylinderGeometry(.06, .06, 1.1, 6).rotateX(Math.PI / 2),
@@ -3583,7 +3583,7 @@ Object.assign(pGeo, {
 });
 Object.assign(pMat, {
   blade: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1, roughness: .15 }),
-  thorn: new THREE.MeshStandardMaterial({ color: 0x3f9a3a, roughness: .6, emissive: 0x1a4a10 }),
+  thorn: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide, emissive: 0x0e4a0a, emissiveIntensity: .5 }),
   vine: new THREE.MeshBasicMaterial({ color: 0x3fbf55 }),
   shade: new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .3, 1.4), transparent: true, opacity: .85, toneMapped: false, side: THREE.DoubleSide }),
   light: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 1.6), toneMapped: false }),
@@ -4266,6 +4266,7 @@ function updateProjs(dt) {
     else if (sh === 'spikeline') { p.pos.y = 0; p.m.position.y = 0; p.spT = (p.spT || 0) - dt; if (p.spT <= 0) { p.spT = .04; const side = new V3(p.vel.z, 0, -p.vel.x).normalize(); for (let k = 0; k < 2; k++) { const sp = new THREE.Mesh(pGeo.spike, pMat.rock); sp.position.copy(p.pos).addScaledVector(side, R(-.7, .7)).setY(-1.2); const sc = (a.big || 1) * R(.7, 1.2); sp.scale.set(sc, sc * R(.8, 1.4), sc); sp.rotation.set(R(-.3, .3), R(0, 6), R(-.3, .3)); sp.castShadow = true; scene.add(sp); spikes.push({ m: sp, t: 0, life: R(.5, .8) }); } burst(p.pos.clone().setY(.2), 'rock', 2); } }
     else if (sh === 'gust') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); for (let k = 0; k < 2; k++) dust.emit(p.pos.clone().add(new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-1.6, 1.6))), rv(.5), k ? COL.air : COL.airT, R(.3, .6), .25, 0, .22, 1.2); }
     else if (sh === 'air') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); dust.emit(p.pos, rv(.3), COL.air, .5, .25, 0, .35, 2); }
+    else if (sh === 'thorn') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateZ(p.t * 30); if (Math.random() < .45) dust.emit(p.pos.clone(), rv(.8), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.12, .22), R(.25, .4), 3, .9); }
     else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .6) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
     else if (sh === 'bolt') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); for (let k = 0; k < 2; k++) glow.emit(p.pos.clone().add(rv(.15)), rv(1.5), k ? COL.bolt : COL.bolt2, R(.2, .4) * (a.big || 1), R(.08, .18)); }
     else if (sh === 'hammer') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(p.t * 22); if (Math.random() < .8) glow.emit(p.pos.clone().add(rv(.3)), rv(2), Math.random() < .5 ? COL.ice : COL.bolt, R(.15, .3) * (a.big || 1), R(.08, .16)); if (Math.random() < .08) boltLine(p.pos.clone(), p.pos.clone().add(rv(1.6)), .08, .3); }
