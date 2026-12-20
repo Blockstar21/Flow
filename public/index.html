@@ -89,6 +89,21 @@ canvas{display:block;position:fixed;inset:0}
 #ready .go{font-size:22px;padding:12px 34px;margin-top:8px}#ready .who{font-size:14px;line-height:1.6;margin-top:8px;opacity:.9}#ready .who b{color:#7dff9a}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(36px,8vw,72px);text-shadow:0 4px 20px #000a;line-height:1.05;pointer-events:none}
 #banner small{display:block;font-size:18px;font-weight:500;margin-top:8px}
+#vs{position:fixed;left:0;right:0;top:42%;display:flex;justify-content:center;align-items:center;gap:2.5vw;pointer-events:none;z-index:7}
+#vs.hide{display:none}#vs.out{animation:vsOut .35s ease-in forwards}
+#vs .side{display:flex;gap:1vw;align-items:flex-end}
+#vs .side.l{animation:vsL .5s cubic-bezier(.2,1.25,.4,1) both}#vs .side.r{animation:vsR .5s cubic-bezier(.2,1.25,.4,1) both}
+#vs .fc{position:relative;width:clamp(64px,10vw,150px);transform:skewX(-9deg);background:linear-gradient(180deg,color-mix(in srgb,var(--el) 35%,#0000),#000c);border:2px solid var(--el);border-radius:4px;overflow:hidden;box-shadow:0 0 24px color-mix(in srgb,var(--el) 55%,#0000),0 8px 20px #0009}
+#vs .fc img,#vs .fc .ph{display:block;width:118%;margin-left:-9%;aspect-ratio:4/5;object-fit:cover;transform:skewX(9deg)}
+#vs .fc .ph{display:grid;place-items:center;font:900 clamp(28px,5vw,64px)/1 system-ui;color:var(--el);text-shadow:0 0 20px var(--el)}
+#vs .fc b{display:block;transform:skewX(9deg);padding:4px 6px 1px;font:800 clamp(11px,1.4vw,17px)/1.1 system-ui;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#vs .fc i{display:block;transform:skewX(9deg);padding:0 6px 5px;font:700 clamp(9px,1vw,12px)/1 system-ui;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--el);text-align:center}
+#vs .fc.me{border-width:3px;box-shadow:0 0 30px var(--el),0 8px 20px #0009}
+#vs .vsx{font:900 italic clamp(44px,8vw,110px)/1 system-ui;background:linear-gradient(180deg,#fff7d6,#ffd23a 45%,#ff6a1a 75%,#b01010);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #000a) drop-shadow(0 0 26px #ff7a1a99);animation:vsX .55s .25s cubic-bezier(.15,1.6,.4,1) both}
+@keyframes vsL{0%{transform:translateX(-60vw);opacity:0}100%{transform:none;opacity:1}}
+@keyframes vsR{0%{transform:translateX(60vw);opacity:0}100%{transform:none;opacity:1}}
+@keyframes vsX{0%{transform:scale(3.4) rotate(-10deg);opacity:0}60%{transform:scale(.9) rotate(-4deg);opacity:1}100%{transform:scale(1) rotate(-4deg);opacity:1}}
+@keyframes vsOut{to{opacity:0;transform:scale(1.08)}}
 #banner .bt{display:inline-block;position:relative;padding:0 .12em;font-style:italic;background:linear-gradient(180deg,#fff 0%,#fff 38%,#ffd88a 62%,#ff9a3c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #0008) drop-shadow(0 0 18px #ff9a3c66);animation:banIn .45s cubic-bezier(.2,1.4,.4,1) both}
 #banner .bt.k-cd{font-size:1.5em;font-style:normal;animation:banSlam .5s cubic-bezier(.15,1.5,.4,1) both}
 #banner .bt.k-fight{font-size:1.35em;letter-spacing:.06em;background:linear-gradient(180deg,#fff7d6 0%,#ffe066 35%,#ff7a1a 70%,#c81d1d 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #000a) drop-shadow(0 0 22px #ff6a1aaa);animation:banFight .6s cubic-bezier(.2,1.6,.4,1) both}
@@ -297,6 +312,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
   <div id="help" class="hide"><div class="box" id="helpbox"></div></div>
   <div id="feed"></div>
   <div id="banner"></div>
+  <div id="vs" class="hide"></div>
   <div id="reward" class="hide" aria-live="polite"></div>
   <div id="stagebar" class="hide"></div>
   <div id="sbeat" class="hide"><div class="sbbox"><div class="sbpic"></div><div class="sbbody"><div class="sbstage"></div><div class="sbwho"><b class="sbname"></b><span class="sbsub"></span><span class="sbcount"></span></div><p class="sbtext"></p><div class="sbchoice hide"></div><div class="sbbtns"><button class="alt sbskip" type="button">Skip</button><button class="go sbnext" type="button">Next</button></div></div></div></div>
@@ -5300,12 +5316,25 @@ function warmShaders() {
   try { renderer.compile(scene, L ? L.cam : menuCam); } catch (e) {}
   scene.remove(grp); geo.dispose();
 }
+// match intro: both teams slide in from the sides with their portraits, names and elements, and a big VS slams down between them
+let VSARM = false, VST = 0;
+function vsSplash() {
+  const el = $('vs'); if (!el || XR.on) return;
+  const me = myTeam(), card = f => { const E = ELS[f.el] || {}, pic = PORTRAIT[f.el]; const d = document.createElement('div'); d.className = 'fc' + (f.kind === 'local' ? ' me' : ''); d.style.setProperty('--el', E.css || '#fff');
+    if (pic) { const im = document.createElement('img'); im.src = pic; im.alt = ''; d.append(im); } else { const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = (E.name || '?')[0]; d.append(ph); }
+    const b = document.createElement('b'); b.textContent = f.name || E.name || ''; const i = document.createElement('i'); i.textContent = E.name || ''; d.append(b, i); return d; };
+  const side = (t, c) => { const s = document.createElement('div'); s.className = 'side ' + c; fighters.filter(f => f.team === t).slice(0, 4).forEach(f => s.append(card(f))); return s; };
+  const x = document.createElement('div'); x.className = 'vsx'; x.textContent = 'VS';
+  el.textContent = ''; el.append(side(me, 'l'), x, side(1 - me, 'r')); el.className = ''; VST = 1.7;
+}
+function vsHide() { const el = $('vs'); if (!el || el.classList.contains('hide')) return; VST = 0; el.classList.add('out'); setTimeout(() => { if (VST <= 0) el.className = 'hide'; }, 360); }
 function startRound() {
   lastWin = -1;
   clearArena(); recReset(); slowT = 0; roundClock = 0; spawnArena(); rollRound();
   for (const f of fighters) f.reset(spawnFor(f), f.team ? Math.PI : 0);
   for (const L of locals) { L.yaw = L.f.team ? Math.PI : 0; L.pitch = .22; L.camPos.copy(L.f.pos).add(new V3(0, 4, L.f.team ? 8 : -8)); }
   state = 'count'; timer = 3; warmShaders();
+  VSARM = score[0] + score[1] === 0 && !tut && !PRACTICE && !REPLAY && !XR.on && !(STG && STG.wave > 0); if (!VSARM) vsHide();
   if (READYQ || (NET.on && NET.host && G && G.ph === 'ready')) { READYQ = false; enterReady(); }
   updatePips();
 }
@@ -5347,7 +5376,7 @@ function toMenu() {
   document.body.classList.remove('touchplay');
   stopReplay(); recReset(); slowT = 0; STORYCH = null; STG = null; beatClose(); storyBar(); PRACTICE = null; $('pmeter').classList.add('hide');
   tut = null; $('tut').classList.add('hide'); $('top').classList.remove('hide');
-  state = 'menu'; banner(''); $('ready').classList.add('hide');
+  state = 'menu'; banner(''); VSARM = false; vsHide(); $('ready').classList.add('hide');
   fighters.forEach(f => f.destroy()); fighters.length = 0; locals = []; $('views').innerHTML = '';
   clearArena(); previewMap($('map').value); resetAtmos();
   $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('help').classList.add('hide');
@@ -6087,7 +6116,9 @@ function frame(now) {
     if (MHERO) { menuHeroDrop(); MHERO_K = ''; }
     if (BEAT) beatTick();
     if (state === 'ready') readyTick();
-    if (state === 'count') { timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); if (n === 0) for (const f of fighters) if (f.alive) { shock(f.pos.clone().setY(.08), f.E.col, 2.4, .4); for (let k = 0; k < 14; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(0, .3), R(-.5, .5))), new V3(R(-1, 1), R(2, 5), R(-1, 1)), new THREE.Color(f.E.col).multiplyScalar(1.4), R(.07, .14), R(.35, .6)); } } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!', timer > .5 && !STG ? 'Round ' + (score[0] + score[1] + 1) : ''); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
+    if (state === 'count' && VSARM) { VSARM = false; vsSplash(); }
+    if (state === 'count' && VST > 0 && !NET.on) { VST -= dt; banner(''); if (VST <= 0) vsHide(); }
+    else if (state === 'count') { if (VST > 0) { VST -= dt; if (VST <= 0) vsHide(); } timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); if (n === 0) for (const f of fighters) if (f.alive) { shock(f.pos.clone().setY(.08), f.E.col, 2.4, .4); for (let k = 0; k < 14; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(0, .3), R(-.5, .5))), new V3(R(-1, 1), R(2, 5), R(-1, 1)), new THREE.Color(f.E.col).multiplyScalar(1.4), R(.07, .14), R(.35, .6)); } } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!', timer > .5 && !STG ? 'Round ' + (score[0] + score[1] + 1) : ''); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') { if (!storyAdvance()) toMenu(); } else startRound(); } }
     if (state !== 'menu') {
       helpPad(); tutTick(dt); practiceTick(dt); storyTick(dt);
