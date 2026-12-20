@@ -653,8 +653,10 @@ function settingsPadTick() {
 }
 
 // ---------- Renderer, scene ----------
-const MOBILE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const GFX = localStorage.getItem('flow-gfx') || 'high', HI = GFX === 'high';
+// the VR page on a standalone headset gets the phone-level budget (and its own graphics setting, Fast by default)
+const QUESTVR = !!window.FLOW_VR && /OculusBrowser|Quest|Pico/i.test(navigator.userAgent), GFXKEY = window.FLOW_VR ? 'flow-gfx-vr' : 'flow-gfx';
+const MOBILE = QUESTVR || matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const GFX = localStorage.getItem(GFXKEY) || (QUESTVR ? 'low' : 'high'), HI = GFX === 'high';
 const renderer = new THREE.WebGLRenderer({ antialias: !HI, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, HI ? (MOBILE ? 1.75 : 2) : (MOBILE ? 1.25 : 1.5)));
 renderer.shadowMap.enabled = true;
@@ -4326,6 +4328,7 @@ async function xrEnter() {
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(ses);
     XR.session = ses; XR.on = true; XR.turn = 0;
+    if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     unlockAudio();
     ses.addEventListener('end', xrEnded);
     renderer.setAnimationLoop(frame);
@@ -4334,10 +4337,9 @@ async function xrEnter() {
   } catch (e) { console.warn(e); alert('Could not start VR: ' + (e && e.message || e)); }
 }
 function xrEnded() {
-  XR.on = false; XR.session = null; renderer.setAnimationLoop(null); renderer.xr.enabled = false; XR.rig && (XR.rig.visible = true);
+  XR.on = false; XR.session = null; renderer.setAnimationLoop(null);
   if (XR.bodyHidden) { XR.bodyHidden.traverse(o => o.layers.set(0)); XR.bodyHidden = null; }
   if (XR.ban) XR.ban.visible = false;
-  setTimeout(() => { renderer.xr.enabled = true; }, 0);
   last = performance.now(); requestAnimationFrame(frame);
   if (state !== 'menu' && mode !== 'online') toMenu();
   resize();
@@ -4412,6 +4414,7 @@ if (VRPAGE) {
 
 // ---------- Loop ----------
 function resize() {
+  if (XR.on) return;
   renderer.setSize(innerWidth, innerHeight);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
   menuCam.aspect = innerWidth / innerHeight; menuCam.updateProjectionMatrix();
@@ -4424,7 +4427,7 @@ let last = performance.now(), menuAng = 0, tickN = -1;
 const AQ = { t: 0, n: 0, good: 0, lvl: 0, pr0: 0 };
 const AQ_STEPS = [1, .85, .72, .6];
 function adaptQuality(dt) {
-  if (document.hidden) return;
+  if (document.hidden || XR.on) return;
   if (!AQ.pr0) AQ.pr0 = renderer.getPixelRatio();
   AQ.t += dt; AQ.n++;
   if (AQ.t < 2) return;
@@ -4535,7 +4538,7 @@ $('qmBtn').onclick = () => { unlockAudio(); try { localStorage.setItem('flow-nic
 renderAcctBtn(); if (ACCT) acctApi('/api/me').then(d => { if (d.ok) profIn(d); }).catch(() => {});
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('settings').classList.contains('hide') && !bindWait) showSettings(false); });
 applySet();
-$('gfx').onclick = () => { localStorage.setItem('flow-gfx', HI ? 'low' : 'high'); location.reload(); };
+$('gfx').onclick = () => { localStorage.setItem(GFXKEY, HI ? 'low' : 'high'); location.reload(); };
 function renderSkins() {
   const cur = mySkin();
   $('skins').innerHTML = SKINS.map(k => { const ok = STATS.wins >= k.need, c = k.id === 'team' ? 'linear-gradient(90deg,#5b86d6 50%,#d65b50 50%)' : '#' + k.col.toString(16).padStart(6, '0'); return `<button data-sk="${k.id}" aria-pressed="${k.id === cur}" ${ok ? '' : 'disabled'} style="--c:${c}"><i></i>${k.n}${ok ? '' : ` <small>🔒 ${k.need} win${k.need > 1 ? 's' : ''}</small>`}</button>`; }).join('');
@@ -4674,7 +4677,7 @@ function boot(d) {
   } catch (e) { ready(); }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-window.__game = { get rtt() { return NET.rtt; }, get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
+window.__game = { XR, xrInit: () => xrInit(), xrLoop: on => renderer.setAnimationLoop(on ? frame : null), get rtt() { return NET.rtt; }, get prints() { return PRINTS.life.filter(x => x > 0).length; }, get mus() { return MUS.step + ' ctx ' + (AU ? AU.c.state : 'none'); }, unlockAudio: () => unlockAudio(), setMap: k => setMap(k), get WX() { return WX; }, get practice() { return PRACTICE; }, get story() { return STORYCH; }, setWX: k => { WX = k; applyAtmos(); }, setPhase: k => { PHASE = k; applyAtmos(); }, ORBS, get roundClock() { return roundClock; }, set roundClock(v) { roundClock = v; }, recordMatch: w => recordMatch(w), walls, zones, get state() { return state; }, get map() { return MAPK; }, fighters, projs, get locals() { return locals; }, startOffline, setMode: m => { mode = m; showPanels(); }, pCast: (i, k = 0) => pCast(locals[k], i), get model() { return !!MODEL; }, NET, joinRoom, hostStart: () => hostStart() };
 }
 </script>
 </body>
