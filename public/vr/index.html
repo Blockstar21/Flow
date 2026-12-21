@@ -592,7 +592,7 @@ const SKINS = [
   { id: 'galaxy', n: 'Galaxy', need: 16, lv: 16, col: 0x2a1450, em: 0x8a4aff, emI: .5 },
   { id: 'chrome', n: 'Chrome', need: 25, lv: 20, col: 0xdfe6ee, rough: .08, metal: 1 },
   { id: 'obsidian', n: 'Obsidian', lv: 24, col: 0x17141e, rough: .12, metal: .7, em: 0x8a3aff, emI: .35 },
-  { id: 'aurora', n: 'Aurora', lv: 30, col: 0x1fae94, rough: .2, metal: .45, em: 0x3affd0, emI: .5 }];
+  { id: 'aurora', n: 'Aura', lv: 30, col: 0x1fae94, rough: .2, metal: .45, em: 0x3affd0, emI: .5 }];
 // one mastery skin per element: a full new colorway for that element's own armor kit (P main, S second, D dark, T trim, G glow)
 const MSKIN = {
   earth: ['Amethyst Golem', { P: 0x5a4a6e, S: 0x3a3048, D: 0x1a1622, T: 0xc79aff, am: .5, G: 0xb070ff }],
@@ -4083,7 +4083,7 @@ shellMats.light = energyMat(new THREE.Color(1.6, 1.45, .9), { c2: 0xffd060, band
 shellMats.shadow = energyMat(new THREE.Color(.42, .22, .9), { dark: 1, c2: 0x0a0414, bands: 5, speed: 1.5, ns: 2.2, flow: .5, pow: 1.4, a: .9, core: .35 });
 Object.assign(ICON, { metal: '⚙️', plant: '🌿', shadow: '🌑', light: '☀️', sand: '🏜️' });
 Object.assign(HERO, { metal: 'Ferro', plant: 'Flora', shadow: 'Umbra', light: 'Lumen', sand: 'Dune' });
-Object.assign(ENAMES, { metal: ['Steel', 'Rivet', 'Cobalt', 'Anvil', 'Chrome', 'Forge'], plant: ['Ivy', 'Fern', 'Thorn', 'Willow', 'Moss', 'Sage'], shadow: ['Shade', 'Raven', 'Dusk', 'Wraith', 'Nyx', 'Gloom'], light: ['Ray', 'Halo', 'Prism', 'Dawn', 'Gleam', 'Aurora'], sand: ['Mirage', 'Dusty', 'Sirocco', 'Oasis', 'Grit', 'Sahara'] });
+Object.assign(ENAMES, { metal: ['Steel', 'Rivet', 'Cobalt', 'Anvil', 'Chrome', 'Forge'], plant: ['Ivy', 'Fern', 'Thorn', 'Willow', 'Moss', 'Sage'], shadow: ['Shade', 'Raven', 'Dusk', 'Wraith', 'Nyx', 'Gloom'], light: ['Ray', 'Halo', 'Prism', 'Dawn', 'Gleam', 'Aura'], sand: ['Mirage', 'Dusty', 'Sirocco', 'Oasis', 'Grit', 'Sahara'] });
 Object.assign(COMBO, {
   metal: [{ n: 'Iron tower', d: 'Raises a steel pillar under you', k: 'tower', ac: 35, cd: 4, h: 6, life: 9, vis: 'metal' }, { n: 'Buzzsaw', d: 'A giant spinning saw that cuts through enemies', k: 'proj', ac: 25, cd: 1, shape: 'blade', big: 3, dmg: 18, spd: 34, r: 1.6, kb: 14, pierce: 1, tick: 99, life: 1.6 }],
   plant: [{ n: 'Great tree', d: 'A tree shoots up under you', k: 'tower', ac: 35, cd: 4, h: 7, life: 9, vis: 'plant' }, { n: 'Seed bomb', d: 'A giant seed that bursts into trapping vines', k: 'proj', ac: 25, cd: 1, shape: 'sand', big: 2.4, dmg: 18, spd: 30, r: 1.3, kb: 8, splash: 4.5, fx: 'freeze', root: 1.2, grav: 7, life: 2.2 }],
