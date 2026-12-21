@@ -6061,10 +6061,9 @@ function controlLocal(L, dt) {
   { const full = f.mv.lengthSq() > .8 && !f.blocking && f.streamT <= 0 && f.alive && state === 'play';
     if (!full) f.runT = 0; else if (f.grounded) f.runT += dt;
     // momentum: come out of a roll still holding a direction and you go straight into a sprint
-    if (f.chainSprint > 0) { f.chainSprint -= dt; if (full && f.dodgeT <= 0 && f.grounded && f.flow > 2) { f.chainSprint = 0; if (f.runT < .81) { f.runT = .81; f.hv.multiplyScalar(1.15); dustRing(f.pos, 8, 1.4); callout(L, 'Roll into sprint'); } } }
+    if (f.chainSprint > 0) { f.chainSprint -= dt; if (full && f.dodgeT <= 0 && f.grounded) { f.chainSprint = 0; if (f.runT < .81) { f.runT = .81; f.hv.multiplyScalar(1.15); dustRing(f.pos, 8, 1.4); callout(L, 'Roll into sprint'); } } }
     f.gT = f.grounded ? (f.gT || 0) + dt : 0;
-    const was = f.sprint, wasT = f.trav; f.sprint = full && f.runT > .8 && f.flow > 2; f.trav = f.sprint && f.runT > 2 && f.flow > 8;
-    if (f.sprint && f.grounded) { f.flow = Math.max(0, f.flow - (f.trav ? 8 : 5) * dt); f.flowT = Math.max(f.flowT, .2); }
+    const was = f.sprint, wasT = f.trav; f.sprint = full && f.runT > .8; f.trav = f.sprint && f.runT > 2; // sprinting and element travel are free: Flow is kept for moves, dodges and blocks
     if (f.sprint && !was) callout(L, 'Sprint');
     if (f.trav && !wasT) { callout(L, (TRAV[f.el] || {}).n || 'Travel'); rumble(L, .1, .3, 80); } }
   if (f.streamT > 0) { f.aim.copy(L.aimDir()); f.yaw = Math.atan2(f.aim.x, f.aim.z); }
