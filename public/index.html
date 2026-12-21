@@ -2370,7 +2370,7 @@ function slabGeo(w, h, d, sd = 2) { // a rounded stone slab: a box with soft edg
   return smoothNormals(g);
 }
 function padMesh(kind) {
-  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : KGEO.shell().clone().scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); // dome over the shoulder, open side toward the elbow
   const m = { rock: gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
   return new THREE.Mesh(geo, m);
 }
@@ -2425,7 +2425,9 @@ const KGEO = {
   cone: () => kg('cone', () => new THREE.ConeGeometry(.025, .12, 6).translate(0, .06, 0)),
   horn: () => kg('horn', () => { const c = new THREE.CatmullRomCurve3([new V3(0, 0, 0), new V3(.03, .06, -.02), new V3(.05, .1, -.08), new V3(.045, .12, -.16)]); const g = new THREE.TubeGeometry(c, 12, .016, 6); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const t = i / q.count; } return g; }),
   helm: () => kg('helm', () => new THREE.SphereGeometry(.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * .58)),
-  greathelm: () => kg('greathelm', () => new THREE.CylinderGeometry(.118, .13, .24, 18, 1)),
+  greathelm: () => kg('greathelm', () => { // a forged great helm: flared neck guard, a slightly tapered barrel, a rounded crown
+    const V = (x, y) => new THREE.Vector2(x, y), P = [V(.001, .135), V(.05, .132), V(.085, .124), V(.108, .108), V(.118, .085), V(.121, .04), V(.123, -.04), V(.128, -.09), V(.138, -.112), V(.142, -.122), V(.132, -.124), V(.11, -.118)].reverse();
+    return new THREE.LatheGeometry(P, 32); }),
   slit: () => kg('slit', () => new THREE.BoxGeometry(.2, .018, .03)),
   tasset: () => kg('tasset', () => extr([[-.06, 0], [.06, 0], [.05, -.15], [0, -.18], [-.05, -.15]], .018)),
   fin: () => kg('fin', () => extr([[0, 0], [.02, .07], [-.02, .16], [-.07, .2], [-.05, .1], [-.1, .02]], .012)),
@@ -2434,7 +2436,9 @@ const KGEO = {
   bolt: () => kg('bolt', () => extr([[.02, .1], [-.03, .01], [0, .01], [-.025, -.09], [.035, .02], [.005, .02]], .012)),
   leafp: () => kg('leafp', () => { const g = new THREE.CircleGeometry(.07, 10); g.scale(.55, 1.4, 1); g.translate(0, -.08, 0); return g; }),
   feather: () => kg('feather', () => { const g = new THREE.CircleGeometry(.07, 10); g.scale(.4, 2.2, 1); g.translate(0, .13, 0); return g; }),
-  cuff: () => kg('cuff', () => new THREE.CylinderGeometry(.11, .07, .14, 14, 1, true)),
+  cuff: () => kg('cuff', () => { // a bracer with real thickness and rolled rims at both ends
+    const V = (x, y) => new THREE.Vector2(x, y), P = [V(.062, -.07), V(.071, -.076), V(.078, -.07), V(.082, -.06), V(.094, 0), V(.106, .056), V(.116, .064), V(.12, .072), V(.112, .078), V(.1, .07), V(.085, 0), V(.07, -.062), V(.062, -.07)];
+    return new THREE.LatheGeometry(P, 28); }),
   band: () => kg('band', () => new THREE.TorusGeometry(.062, .014, 6, 16).rotateX(Math.PI / 2)),
   bead: () => kg('bead', () => new THREE.SphereGeometry(.018, 8, 6)),
   disc: () => kg('disc', () => new THREE.CylinderGeometry(.06, .06, .015, 20).rotateX(Math.PI / 2)),
@@ -2485,7 +2489,7 @@ function kitBuild(f, att) {
   } else if (el === 'fire') {
     att('Head', mesh(KGEO.helm(), M('D')), [0, .07, 0]);
     both((s, sd) => att('Head', mesh(KGEO.horn(), M('gold'), 0, 0, -sd * .5, sd, 1, 1), [sd * .085, .13, .02]));
-    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('P'), 0, 0, 0, 1.15, .9, 1.15)); for (let i = 0; i < 3; i++) { const c = mesh(KGEO.cone(), M('gold'), (i - 1) * .5, 0, -sd * .35); c.position.set(0, .06, (i - 1) * .045); g.add(c); } att(s + 'Arm', g, [0, .05, 0], 1.25); });
+    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('P'), 0, 0, 0, 1.15, .9, 1.15)); for (let i = 0; i < 3; i++) { const c = mesh(KGEO.cone(), M('gold'), (i - 1) * .5, 0, -sd * .35); c.position.set(0, .06, (i - 1) * .045); g.add(c); } g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .05, 0], 1.25); });
     ring('Hips', 6, .165, -.01, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('D') : M('P'), -.12, a, 0));
     att('Spine2', mesh(KGEO.flame(), M('ember'), 0, 0, 0, 1.2, 1.2, 1), [0, .05, .15]);
   } else if (el === 'water' || el === 'poseidon') {
@@ -2501,7 +2505,7 @@ function kitBuild(f, att) {
     ring('Hips', 8, .17, -.02, (i, a) => mesh(KGEO.tasset(), M('S'), -.08, a, 0, 1, 1.3, 1));
   } else if (el === 'metal') {
     const hg = new THREE.Group(); hg.add(mesh(KGEO.greathelm(), M('steel'))); const sl = mesh(KGEO.slit(), M('dark')); sl.position.set(0, .02, .12); hg.add(sl); const top = mesh(KGEO.helm(), M('steel'), 0, 0, 0, .95, .6, .95); top.position.y = .1; hg.add(top); att('Head', hg, [0, .08, .005]);
-    both((s, sd) => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const sh = mesh(KGEO.shell(), i % 2 ? M('P') : M('steel'), 0, 0, 0, 1.3 - i * .12, .9, 1.3 - i * .12); sh.position.y = .05 - i * .045; g.add(sh); } att(s + 'Arm', g, [0, .04, 0], 1.3); });
+    both((s, sd) => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const sh = mesh(KGEO.shell(), i % 2 ? M('P') : M('steel'), 0, 0, 0, 1.3 - i * .12, .9, 1.3 - i * .12); sh.position.y = .05 - i * .045; g.add(sh); } g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .04, 0], 1.3); });
     both(s => att(s + 'Leg', mesh(KGEO.shell(), M('steel'), Math.PI / 2, 0, 0, .7, .7, .7), [0, .02, .06]));
     both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('steel'), Math.PI, 0, 0, .75, 1, .75), [0, .14, 0]));
     ring('Hips', 6, .17, -.01, (i, a) => mesh(KGEO.tasset(), M('steel'), -.1, a, 0, 1.15, 1.1, 1));
@@ -2534,7 +2538,7 @@ function kitBuild(f, att) {
     att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .25, 0, 0, 2.3, 1.25, 1.5), [0, .015, .085]);
     both((s, sd) => att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
     ring('Neck', 9, .115, -.03, (i, a) => mesh(KGEO.lump(), M('fur'), i, a, 0, .75, .5, .75));
-    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); att(s + 'Arm', g, [0, .045, 0], 1.25); });
+    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .045, 0], 1.25); });
     both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('dark'), Math.PI, 0, 0, .85, 1.15, .85), [0, .15, 0]));
     att('Hips', mesh(KGEO.band(), M('gold'), 0, 0, 0, 2.75, 2.2, 2.6), [0, .1, 0]);
     att('Hips', mesh(KGEO.disc(), M('rune'), 0, 0, 0, .75, .75, 1), [0, .1, .16]);
