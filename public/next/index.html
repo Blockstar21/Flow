@@ -4120,10 +4120,26 @@ Object.assign(STYLE, { thor: { sp: [1.16, 1.04, 1.1], arm: 1.16, leg: 1.08, hd: 
 Object.assign(QHEX, { thor: 0x9fd8ff }); SHAPECOL.thor = ['ice', 'bolt']; SHAPECOL.hammer = ['bolt', 'ice'];
 Object.assign(TRAIL, { hammer: C(0x9fd8ff) }); Object.assign(IMPACT, { hammer: 0x9fd8ff });
 SRCMAP.thor = 'bolt';
-pGeo.hammer = (() => { const head = new THREE.BoxGeometry(.62, .36, .36, 2, 1, 1); const q = head.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i); if (Math.abs(x) > .3) { q.setY(i, q.getY(i) * 1.12); q.setZ(i, q.getZ(i) * 1.12); } }
-  const band = new THREE.BoxGeometry(.2, .4, .4); const grip = new THREE.CylinderGeometry(.045, .05, .62, 8).translate(0, -.48, 0); const pom = new THREE.SphereGeometry(.07, 8, 6).translate(0, -.82, 0);
-  return mergeGeos([head, band, grip, pom]).rotateX(Math.PI / 2).rotateY(Math.PI / 2); })();
-pMat.hammer = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x7a8490).convertSRGBToLinear(), metalness: .8, roughness: .3, emissive: 0x1a5aa8, emissiveIntensity: .25 });
+// Thor's hammer: a forged head with rounded edges, flared end caps and a ring on each face, a collar, a leather-wrapped grip, a pommel and a wrist strap
+function roundBox(w, h, d, r, sx = 6, sy = 4, sz = 4) {
+  const g = new THREE.BoxGeometry(w, h, d, sx, sy, sz).toNonIndexed(), q = g.attributes.position, v = new V3(), c = new V3(), n = new V3(), hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); c.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z))); n.copy(v).sub(c); const l = n.length(); if (l > 1e-6) v.copy(c).addScaledVector(n, r / l); q.setXYZ(i, v.x, v.y, v.z); }
+  return smoothNormals(g);
+}
+function mergeKeep(list) { // join pieces and keep each piece's own smooth shading
+  const ps = [], ns = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); ps.push(g.attributes.position.array); ns.push(g.attributes.normal.array); }
+  const n = ps.reduce((a, b) => a + b.length, 0), P = new Float32Array(n), N = new Float32Array(n); let o = 0; ps.forEach((a, k) => { P.set(a, o); N.set(ns[k], o); o += a.length; });
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return m;
+}
+pGeo.hammer = (() => {
+  const head = roundBox(.56, .34, .34, .045, 8, 5, 5), capL = roundBox(.07, .4, .4, .03, 2, 5, 5).translate(-.27, 0, 0), capR = roundBox(.07, .4, .4, .03, 2, 5, 5).translate(.27, 0, 0);
+  const rings = [1, -1].map(sd => new THREE.TorusGeometry(.085, .013, 8, 28).translate(0, 0, sd * .172)), bosses = [1, -1].map(sd => new THREE.SphereGeometry(.035, 12, 8).scale(1, 1, .45).translate(0, 0, sd * .172));
+  const collar = new THREE.CylinderGeometry(.075, .065, .09, 20).translate(0, -.21, 0), grip = new THREE.CylinderGeometry(.044, .05, .6, 16).translate(0, -.55, 0);
+  const pts = []; for (let k = 0; k <= 120; k++) { const t = k / 120, a = t * Math.PI * 2 * 7; pts.push(new V3(Math.cos(a) * .049, -.27 - t * .56, Math.sin(a) * .049)); }
+  const wrap = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, .011, 6), pom = new THREE.SphereGeometry(.068, 16, 12).scale(1, .8, 1).translate(0, -.88, 0), pomRing = new THREE.TorusGeometry(.06, .012, 8, 24).rotateX(Math.PI / 2).translate(0, -.85, 0);
+  const strap = new THREE.TorusGeometry(.07, .011, 6, 20).scale(1, 1.6, 1).translate(0, -1.0, 0);
+  return mergeKeep([head, capL, capR, ...rings, ...bosses, collar, grip, wrap, pom, pomRing, strap]).rotateX(Math.PI / 2).rotateY(Math.PI / 2); })();
+pMat.hammer = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x9aa2ac).convertSRGBToLinear(), metalness: .85, roughness: .32, emissive: 0x1a5aa8, emissiveIntensity: .07 });
 for (const el in MSKIN) if (OUTFIT[el] && OUTFIT[el].cape) SKIN_GEAR['m-' + el] = { cape: MSKIN[el][1].P, capeEm: new THREE.Color(MSKIN[el][1].G).multiplyScalar(.25).getHex() };
 SKIN_GEAR['m-earth'] = { rock: [0x8a5ac8, 0x6a2ad0] };
 if (SKIN_GEAR['m-plant']) SKIN_GEAR['m-plant'].pads = 'gold';
