@@ -2348,9 +2348,32 @@ const SKIN_GEAR = {
   obsidian: { head: 'horns', cape: 0x0c0a12, capeEm: 0x5a1aaa },
   aurora: { head: 'halo', pads: 'chrome', cape: 0x0a3a40, capeEm: 0x1affc0 }
 };
+// rounded, craggy stone for fighters' rock armor: a finely divided ball pushed out by layered ridges, with smooth shading instead of big flat facets
+function smoothNormals(g) {
+  const P = g.attributes.position, n = P.count, acc = new Map(), N = new Float32Array(n * 3), a = new V3(), b = new V3(), c = new V3(), key = i => `${P.getX(i).toFixed(4)},${P.getY(i).toFixed(4)},${P.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); const fn = b.sub(a).cross(c.sub(a)); for (let k = 0; k < 3; k++) { const kk = key(i + k), v = acc.get(kk) || [0, 0, 0]; v[0] += fn.x; v[1] += fn.y; v[2] += fn.z; acc.set(kk, v); } }
+  for (let i = 0; i < n; i++) { const v = acc.get(key(i)), l = Math.hypot(v[0], v[1], v[2]) || 1; N[i * 3] = v[0] / l; N[i * 3 + 1] = v[1] / l; N[i * 3 + 2] = v[2] / l; }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+}
+function crag(n, sd) { const r = x => 1 - Math.abs(Math.sin(x)); return Math.sin(n.x * 3.1 + sd) * Math.sin(n.y * 2.7 + sd * 1.7) * Math.sin(n.z * 3.4 + sd * .6) * .55 + (r(n.x * 6.3 + n.y * 2.1 + sd) * r(n.z * 5.7 - n.y * 3.3 + sd * 2.3) - .35) * .45 + Math.sin(n.x * 13 + n.z * 11 + sd * 3) * Math.sin(n.y * 12 - sd) * .08; }
+function rockGeo(r, k = .22, sd = 1, det = 3) {
+  const g = new THREE.IcosahedronGeometry(r, det), q = g.attributes.position, v = new V3(), n = new V3(), col = new Float32Array(q.count * 3);
+  const cuts = []; for (let j = 0; j < 6; j++) { const a = sd * 2.39 + j * 2.1, b = Math.sin(sd * 1.7 + j * 1.3) * 1.2; cuts.push([new V3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), r * (.78 + .12 * Math.sin(sd + j * 3.7))]); }
+  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); n.copy(v).normalize(); const c = crag(n, sd); v.multiplyScalar(1 + c * k);
+    for (const [pn, d] of cuts) { const t = v.dot(pn); if (t > d) v.addScaledVector(pn, d - t); } // chiselled faces
+    v.y *= .92; q.setXYZ(i, v.x, v.y, v.z); const sh = .72 + Math.max(-.3, Math.min(.35, c * .9)) + Math.sin(n.x * 21 + n.z * 17 + sd) * .05; col[i * 3] = sh * 1.04; col[i * 3 + 1] = sh; col[i * 3 + 2] = sh * .94; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return smoothNormals(g);
+}
+function slabGeo(w, h, d, sd = 2) { // a rounded stone slab: a box with soft edges and a weathered face
+  const g = new THREE.BoxGeometry(w, h, d, 8, 8, 3).toNonIndexed(), q = g.attributes.position, v = new V3(), cl = new V3(), n = new V3(), rr = Math.min(w, h, d) * .42, hx = w / 2 - rr, hy = h / 2 - rr, hz = d / 2 - rr, col = new Float32Array(q.count * 3);
+  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); cl.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z))); n.copy(v).sub(cl); const l = n.length() || 1; v.copy(cl).addScaledVector(n, rr / l); n.copy(v).normalize(); const c = crag(n, sd); v.multiplyScalar(1 + c * .07); q.setXYZ(i, v.x, v.y, v.z); const sh = .74 + Math.max(-.25, Math.min(.3, c * .8)); col[i * 3] = sh * 1.04; col[i * 3 + 1] = sh; col[i * 3 + 2] = sh * .94; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return smoothNormals(g);
+}
 function padMesh(kind) {
-  const geo = kind === 'rock' ? lumpy(new THREE.DodecahedronGeometry(.12, 0), .15, 9) : new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const m = { rock: gm('rock', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), flatShading: true, roughness: .95 }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
+  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const m = { rock: gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
   return new THREE.Mesh(geo, m);
 }
 function headMesh(kind, elCol) {
@@ -2378,7 +2401,7 @@ function kitMat(el, k, sk) {
   const o = {
     P: { color: L(H.P), roughness: .45, metalness: H.am * .7 }, S: { color: L(H.S), roughness: .6, metalness: H.am * .3 }, D: { color: L(H.D), roughness: .5, metalness: .4 },
     T: { color: L(H.T), roughness: .36, metalness: .75 }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
-    rock: { color: L(0x6e5a48), roughness: .95, flatShading: true }, moss: { color: L(0x3f6a2a), roughness: .9, flatShading: true }, bark: { color: L(0x4a3424), roughness: .95, flatShading: true },
+    rock: { color: L(0x6e5a48), roughness: .88 }, moss: { color: L(0x3f6a2a), roughness: .9, flatShading: true }, bark: { color: L(0x4a3424), roughness: .95, flatShading: true },
     leaf: { color: L(0x3f8a34), roughness: .7, side: THREE.DoubleSide }, wood: { color: L(0x5a3a22), roughness: .7 }, cloth: { color: L(H.P), roughness: .9, side: THREE.DoubleSide },
     ember: { color: L(0x2a1008), emissive: L(0xff5a10), emissiveIntensity: 1.2, roughness: .5 }, pearl: { color: L(0xeaf8ff), emissive: L(0x7fd8ff), emissiveIntensity: .9, roughness: .15 },
     gold: { color: L(0xe8b84a), roughness: .36, metalness: .78 }, steel: { color: L(0xc8d2dc), roughness: .34, metalness: .72 }, dark: { color: L(0x15121c), roughness: .45, metalness: .3 },
@@ -2415,8 +2438,8 @@ const KGEO = {
   disc: () => kg('disc', () => new THREE.CylinderGeometry(.06, .06, .015, 20).rotateX(Math.PI / 2)),
   mask: () => kg('mask', () => new THREE.SphereGeometry(.112, 16, 10, -Math.PI * .45, Math.PI * .9, Math.PI * .38, Math.PI * .32)),
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 8, 6).scale(1, 1.5, .35)),
-  slab: () => kg('slab', () => lumpy(new THREE.BoxGeometry(.28, .3, .1, 3, 3, 1), .1, 7)),
-  lump: () => kg('lump', () => lumpy(new THREE.DodecahedronGeometry(.08, 0), .18, 9)),
+  slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
+  lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
   disk2: () => kg('disk2', () => new THREE.RingGeometry(.05, .09, 20))
 };
 // bake every kit piece on a bone into one mesh per material, so a fully kitted fighter costs a handful of draw calls on phones
@@ -2528,7 +2551,7 @@ function gearUp(f) {
   if (f.el === 'earth') for (const side of ['Left', 'Right']) att(side + 'ForeArm', padMesh('rock'), [0, .12, 0], 1.25);
   if (f.el === 'fire' || f.el === 'water' || f.el === 'air') att('Hips', new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 6, 20).rotateX(Math.PI / 2), f.el === 'fire' ? gm('ember', {}) : gm('sash' + f.el, { color: f.el === 'water' ? 0x5ec8d8 : 0xffffff, roughness: .6 })), [0, .08, 0]);
   if (f.el === 'air') att('Neck', new THREE.Mesh(new THREE.TorusGeometry(.1, .04, 6, 16).rotateX(Math.PI / 2), gm('scarf', { color: 0xdfe8ee, roughness: .9 })), [0, .02, 0]);
-  if (O.chest === 'rock') att('Spine2', new THREE.Mesh(lumpy(new THREE.BoxGeometry(.3, .2, .07, 3, 2, 1), .08, 7), f.el === 'metal' ? gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) : gm('rock', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), flatShading: true, roughness: .95 })), [0, .06, .12], 1.35);
+  if (O.chest === 'rock') att('Spine2', f.el === 'metal' ? new THREE.Mesh(lumpy(new THREE.BoxGeometry(.3, .2, .07, 3, 2, 1), .08, 7), gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 })) : new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
   const bracers = SG.bracers || O.bracers;
   if (bracers) for (const side of ['Left', 'Right']) att(side + 'ForeArm', new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .17, 10), gm('ember', { color: 0x2a1008, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: .5 })), [0, .14, 0]);
   const head = SG.head !== undefined ? SG.head : O.head;
