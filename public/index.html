@@ -2701,6 +2701,26 @@ function cheerPose(f, b, fwd, side) {
   if (t > .75) { const c = ((t - .75) * 1.5) % 1, air = .55; y = c < air ? 4 * .26 * (c / air) * (1 - c / air) : -Math.sin((c - air) / (1 - air) * Math.PI) * .07; y *= hb; }
   b.g.position.y += y * e;
 }
+// Aura special wind-up: gather the power with arms crossed and a low coil, then burst open (arms skyward for storms, both palms pushed at the target for waves and volleys, flung wide for blasts) and hold it
+function ultPose(f, b, fwd, d, k) {
+  const B = b.bones, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), back = x => { const c = 1.6, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
+  const side = _cp2.set(fwd.z, 0, -fwd.x), a = f.castA, gather = sm(k / .3), rel = Math.max(0, Math.min(1, (k - .3) / .18)), r = back(rel), coil = gather * (1 - sm(rel));
+  // gather: forearms crossed in front of the chest
+  const lG = _cp3.copy(fwd).multiplyScalar(.55).addScaledVector(side, -.55).add(_cp1.set(0, -.25, 0)).normalize(), rG = _cp4.copy(fwd).multiplyScalar(.55).addScaledVector(side, .55).add(_cp1.set(0, -.25, 0)).normalize();
+  const lGF = _cp5.copy(fwd).multiplyScalar(.2).addScaledVector(side, -.9).add(_cp1.set(0, .35, 0)).normalize(), rGF = _cp6.copy(fwd).multiplyScalar(.2).addScaledVector(side, .9).add(_cp1.set(0, .35, 0)).normalize();
+  // release direction per kind of special
+  let lR, rR;
+  if (a.k === 'storm') { lR = new V3(0, 1, 0).addScaledVector(side, .28).addScaledVector(fwd, .1).normalize(); rR = new V3(0, 1, 0).addScaledVector(side, -.28).addScaledVector(fwd, .1).normalize(); }
+  else if (a.k === 'proj' || a.k === 'spread') { lR = d.clone().addScaledVector(side, .14).normalize(); rR = d.clone().addScaledVector(side, -.14).normalize(); }
+  else { lR = new V3(0, .55, 0).addScaledVector(side, .85).addScaledVector(fwd, .2).normalize(); rR = new V3(0, .55, 0).addScaledVector(side, -.85).addScaledVector(fwd, .2).normalize(); }
+  const lA = lG.clone().lerp(lR, r).normalize(), rA = rG.clone().lerp(rR, r).normalize(), lF = lGF.clone().lerp(lR, r).normalize(), rF = rGF.clone().lerp(rR, r).normalize();
+  pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, lF); pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, rF);
+  // body: coil down and curl in, then rise with the chest open
+  const kn = .38 * coil; rotW(sb.lUp, side, -kn * 1.4); rotW(sb.rUp, side, -kn * 1.4); rotW(sb.lLeg, side, kn * 2.6); rotW(sb.rLeg, side, kn * 2.6); rotW(sb.lFoot, side, -kn * 1.2); rotW(sb.rFoot, side, -kn * 1.2);
+  if (sb.sp1) rotW(sb.sp1, side, .3 * coil - .16 * sm(rel) * (a.k === 'storm' ? 1.4 : 1));
+  if (sb.neck) rotW(sb.neck, side, .2 * coil - (a.k === 'storm' ? .28 : .1) * sm(rel));
+  b.g.position.y += -kn * .3 + .07 * Math.sin(Math.min(1, rel * 1.4) * Math.PI);
+}
 // round-start arrival: drop in from above, land in a low crouch with one hand down, look up, then rise smoothly into the stance
 const ENT_FALL = .24;
 function entryPose(f, b) {
@@ -3341,7 +3361,8 @@ class F {
           const d = this.aim.clone(); d.y = Math.max(-.3, Math.min(.5, d.y)); d.normalize();
           const an = this.castAnim, k = 1 - Math.max(0, this.castT) / (this.castMax || .3);
           const arm = (side, dir) => { const B = b.bones; if (side) { pointBone(B.lArm, B.lFore, dir); pointBone(B.lFore, B.lHand, dir); } else { pointBone(B.rArm, B.rFore, dir); pointBone(B.rFore, B.rHand, dir); } };
-          if (an === 'stomp') { const dn = fwd.clone().multiplyScalar(.6).add(new V3(0, -1, 0)).normalize(); arm(0, dn); arm(1, dn); b.g.position.y -= Math.sin(Math.min(1, k * 1.6) * Math.PI) * .35; }
+          if (this.castA.ult && !this.castA.anim && an !== 'grab' && an !== 'draw') ultPose(this, b, fwd, d, k);
+          else if (an === 'stomp') { const dn = fwd.clone().multiplyScalar(.6).add(new V3(0, -1, 0)).normalize(); arm(0, dn); arm(1, dn); b.g.position.y -= Math.sin(Math.min(1, k * 1.6) * Math.PI) * .35; }
           else if (an === 'jab') arm(this.jabSide ? 1 : 0, d);
           else if (an === 'spin') { const r = new V3(fwd.z, 0, -fwd.x); arm(0, r); arm(1, r.clone().negate()); if (b.root) b.root.rotation.y = Math.PI + (1 - k) * Math.PI * 2; }
           else if (an === 'lash') { const ar = this.castA.arc || .7, sw = (k * 2 - 1) * ar; const dl = fwd.clone().applyAxisAngle(UP, sw + .25), dr = fwd.clone().applyAxisAngle(UP, sw - .25); arm(1, dl); arm(0, dr); }
