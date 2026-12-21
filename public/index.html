@@ -3242,7 +3242,11 @@ class F {
       const STY = STYLE[this.el], rs = STY ? STY.rs : 1;
       b.act.Run.timeScale = air ? .25 : Math.max(.6, speed / 8.5) * rs;
       b.act.Walk.timeScale = Math.max(.6, speed / 3) * rs;
+      // the mixer only rewrites a bone when its animated value changes, so the game's own pose tweaks piled up frame after frame and then snapped back; restore the clean animated pose first so every tweak starts fresh
+      if (!b.allBones) { b.allBones = []; b.root.traverse(o => { if (o.isBone) b.allBones.push(o); }); b.pose = b.allBones.map(o => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }
+      else for (let i = 0; i < b.allBones.length; i++) { const o = b.allBones[i], P = b.pose[i]; o.position.copy(P[0]); o.quaternion.copy(P[1]); o.scale.copy(P[2]); }
       b.mixer.update(dt);
+      for (let i = 0; i < b.allBones.length; i++) { const o = b.allBones[i], P = b.pose[i]; P[0].copy(o.position); P[1].copy(o.quaternion); P[2].copy(o.scale); }
       const cheer0 = (state === 'between' || state === 'over') && this.alive && this.team === lastWin;
       styleTick(this, dt, speed, posing || guarding || cheer0 || this.tauntT > 0);
       if (b.root && !(casting && this.castA && this.castA.anim === 'spin')) b.root.rotation.y = Math.PI;
