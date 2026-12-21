@@ -2697,7 +2697,7 @@ function styleTick(f, dt, speed, busy) {
     rotW(B.lUp, _sf, -S.spread * gw); rotW(B.rUp, _sf, S.spread * gw);
     if (S.knee) { const k = S.knee * gw; rotW(B.lUp, _ss, -k * 1.4); rotW(B.rUp, _ss, -k * 1.4); rotW(B.lLeg, _ss, k * 2.6); rotW(B.rLeg, _ss, k * 2.6); rotW(B.lFoot, _ss, -k * 1.2); rotW(B.rFoot, _ss, -k * 1.2); b.g.position.y -= k * .32; }
   }
-  if (S.bob[0]) { const a = S.bob[0] * (S.float ? w : gw); b.g.position.y += S.float ? (Math.sin(t * S.bob[1]) * .5 + .5) * a : Math.abs(Math.sin(t * S.bob[1])) * a; }
+  if (S.bob[0]) { const a = S.bob[0] * (S.float ? w : gw); const sb = Math.sin(t * S.bob[1]); b.g.position.y += S.float ? (sb * .5 + .5) * a : sb * sb * a; }
   // arm stance while standing or walking
   const aw = w * Math.max(0, 1 - speed / 9) * (f.grounded ? 1 : .4);
   if (busy || aw < .05 || !b.bones.rArm) return;
@@ -3221,12 +3221,12 @@ class F {
     if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
     // knockdown: a heavy hit throws the fighter flat, a thud of dust when they land, then they spring back up
-    if (this.knockT > 0) { this.knockT -= dt; const p = 1 - Math.max(0, this.knockT) / this.knockMax, e = p < .3 ? 1 - Math.pow(1 - p / .3, 3) : p < .62 ? 1 : 1 - Math.pow((p - .62) / .38, 2), ang = e * 1.35;
+    if (this.knockT > 0) { this.knockT -= dt; const p = 1 - Math.max(0, this.knockT) / this.knockMax, e = p < .3 ? 1 - Math.pow(1 - p / .3, 3) : p < .62 ? 1 : (u => 1 - u * u * (3 - 2 * u))((p - .62) / .38), ang = e * 1.35;
       if (p >= .3 && !this.knockHit) { this.knockHit = true; dustRing(this.pos, 14, 3); }
       const d = this.hitDir; let lz = -1, lx = 0; if (d) { const ry = b.g.rotation.y; lz = d.x * Math.sin(ry) + d.z * Math.cos(ry); lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); const n = Math.hypot(lx, lz) || 1; lx /= n; lz /= n; }
       b.g.rotation.x += ang * lz; b.g.rotation.z -= ang * lx; b.g.position.y += Math.sin(ang) * .12; this.flinch = 0; }
     // hit reaction: the body snaps away from the blow (side hits tip sideways), bigger hits stagger longer
-    if (this.flinch > 0) { this.flinch -= dt; const fm = this.flinchMax || .25, u = Math.max(0, this.flinch) / fm, t = Math.sin(Math.pow(u, .6) * Math.PI) * (this.flinchK || .32);
+    if (this.flinch > 0) { this.flinch -= dt; const fm = this.flinchMax || .25, pr = 1 - Math.max(0, this.flinch) / fm, sm = x => x * x * (3 - 2 * x), t = (pr < .2 ? 1 - Math.pow(1 - pr / .2, 3) : 1 - sm((pr - .2) / .8)) * (this.flinchK || .32); // snap into the hit, ease back out with no jolt at the end
       if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
       else b.g.rotation.x -= t; } blobTick(this);
     travTick(this, dt); surfaceTick(this, dt);
