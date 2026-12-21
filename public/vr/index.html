@@ -2559,7 +2559,13 @@ function gearUp(f) {
   if (f.el === 'earth') for (const side of ['Left', 'Right']) att(side + 'ForeArm', padMesh('rock'), [0, .12, 0], 1.25);
   if (f.el === 'fire' || f.el === 'water' || f.el === 'air') att('Hips', new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 6, 20).rotateX(Math.PI / 2), f.el === 'fire' ? gm('ember', {}) : gm('sash' + f.el, { color: f.el === 'water' ? 0x5ec8d8 : 0xffffff, roughness: .6 })), [0, .08, 0]);
   if (f.el === 'air') att('Neck', new THREE.Mesh(new THREE.TorusGeometry(.1, .04, 6, 16).rotateX(Math.PI / 2), gm('scarf', { color: 0xdfe8ee, roughness: .9 })), [0, .02, 0]);
-  if (O.chest === 'rock') att('Spine2', f.el === 'metal' ? new THREE.Mesh(slabGeo(.3, .2, .07, 4), gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 })) : new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
+  if (O.chest === 'rock') if (f.el === 'metal') { // a curved steel breastplate that wraps the chest, with a raised centre ridge and a rolled collar, instead of a flat panel
+    const bp = new THREE.Group(), pm = gm('chromeplate', { color: 0xeef2f6, roughness: .18, metalness: .9, side: THREE.DoubleSide });
+    bp.add(new THREE.Mesh(new THREE.SphereGeometry(.15, 40, 20, Math.PI / 2 - 1.05, 2.1, .75, 1.25).scale(1.08, 1.05, .78), pm));
+    bp.add(new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .2, 10).scale(1, 1, 1.4).translate(0, -.02, .118), pm));
+    bp.add(new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 8, 28, Math.PI * .9).rotateX(Math.PI / 2).rotateY(Math.PI * .05).scale(1.05, 1, .75).translate(0, .095, .01), pm));
+    att('Spine2', bp, [0, .03, .01], 1.2);
+  } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
   const bracers = SG.bracers || O.bracers;
   if (bracers) for (const side of ['Left', 'Right']) att(side + 'ForeArm', new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .17, 10), gm('ember', { color: 0x2a1008, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: .5 })), [0, .14, 0]);
   const head = SG.head !== undefined ? SG.head : O.head;
