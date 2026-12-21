@@ -2568,7 +2568,7 @@ function gearUp(f) {
   // eyes glow with Aura
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(elCol), toneMapped: false, transparent: true, opacity: .0 });
   b.eyes = eyeM;
-  for (const s of [-1, 1]) att('Head', new THREE.Mesh(new THREE.SphereGeometry(.014, 8, 6), eyeM), [s * .034, .085, .095]);
+  for (const s of [-1, 1]) att('Head', new THREE.Mesh(new THREE.SphereGeometry(.014, 12, 8).scale(1.8, .65, .6).rotateZ(-s * .18), eyeM), [s * .034, .085, .095]); // almond eye lights
   // cape / robe
   const cp = O.cape || (SG.cape !== undefined ? { col: SG.cape, w: .42, h: .7 } : null);
   if (cp) {
@@ -2724,7 +2724,7 @@ function styleTick(f, dt, speed, busy) {
 }
 function gearTick(f, dt, speed) {
   const b = f.body; if (!b.model) return;
-  if (b.eyes) b.eyes.opacity = f.aura >= 100 ? .85 + Math.sin(GT.value * 8) * .15 : f.aura / 100 * .35;
+  if (b.eyes) b.eyes.opacity = f.aura >= 100 ? .85 + Math.sin(GT.value * 8) * .15 : .5 + f.aura / 100 * .3;
   if (b.glowK) b.glowK.value = f.aura >= 100 ? 1.1 + Math.sin(GT.value * 8) * .35 : .12 + f.aura / 100 * .45;
   if (b.hammer) b.hammer.visible = !projs.some(q => q.o === f && q.a.ret);
   if (b.cape) {
@@ -2833,7 +2833,10 @@ function makeBody(teamCol, elCol, skinId, el) {
         if (!/visor/i.test(o.material.name) && o.geometry.attributes.aReg) { heroMat(o.material, el, teamCol, SK, new THREE.Color(elCol), rimK, glowK); if (SK.em) { o.material.userData.skinEm = SK.em; o.material.userData.skinEmI = SK.emI; } mats.push(o.material); return; }
         if (!/visor/i.test(o.material.name)) { const rc = new THREE.Color(elCol); o.material.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.rimK = rimK; sh.fragmentShader = 'uniform vec3 rimC;uniform float rimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * pow(rf, 2.6) * rimK; }'); }; }
         if (!/visor/i.test(o.material.name)) { if (SK.col !== undefined) { o.material.color.setHex(SK.col); if (SK.rough !== undefined) o.material.roughness = SK.rough; if (SK.metal !== undefined) o.material.metalness = SK.metal; if (SK.em) { o.material.userData.skinEm = SK.em; o.material.userData.skinEmI = SK.emI; } } else o.material.color.copy(tint).lerp(new THREE.Color(0xffffff), .35); o.material.userData.base = tint.getHex(); mats.push(o.material); }
-        else { o.material.emissive = new THREE.Color(elCol); o.material.emissiveIntensity = .6; }
+        else { // the face visor: dark tinted glass that catches reflections, with the fighter's colour glowing around its curved edge
+          const ec = new THREE.Color(elCol); o.material.color = ec.clone().multiplyScalar(.05); o.material.emissive = ec.clone(); o.material.emissiveIntensity = .1; o.material.roughness = .08; o.material.metalness = .75; o.material.envMapIntensity = 2;
+          o.material.onBeforeCompile = sh => { sh.uniforms.vC = { value: ec }; sh.fragmentShader = 'uniform vec3 vC;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += vC * (pow(rf, 2.4) * 1.3 + .04); }'); };
+          o.material.customProgramCacheKey = () => 'visor'; }
       }
     });
     const mixer = new THREE.AnimationMixer(root);
