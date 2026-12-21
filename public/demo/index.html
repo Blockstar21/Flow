@@ -2702,6 +2702,26 @@ function cheerPose(f, b, fwd, side) {
   if (t > .75) { const c = ((t - .75) * 1.5) % 1, air = .55; y = c < air ? 4 * .26 * (c / air) * (1 - c / air) : -Math.sin((c - air) / (1 - air) * Math.PI) * .07; y *= hb; }
   b.g.position.y += y * e;
 }
+// round-start arrival: drop in from above, land in a low crouch with one hand down, look up, then rise smoothly into the stance
+const ENT_FALL = .24;
+function entryPose(f, b) {
+  const t = f.entT, B = b.bones, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  if (t < 0) { b.g.position.y += 60; return; } // not arrived yet: held out of sight above the arena
+  if (t < ENT_FALL) { const u = t / ENT_FALL; b.g.position.y += 2.6 * (1 - u * u); }
+  const w = t < ENT_FALL ? .3 * t / ENT_FALL : t < ENT_FALL + .07 ? .3 + .7 * sm((t - ENT_FALL) / .07) : t < .66 ? 1 : 1 - sm((t - .66) / .7);
+  const hd = t < .5 ? w : w * (1 - sm((t - .5) / .25)); // the head lifts first, then the body follows
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  const k = .82 * w, kl = k * 1.1, kr = k * .8;
+  rotW(sb.lUp, side, -kl * 1.4); rotW(sb.rUp, side, -kr * 1.4); rotW(sb.lLeg, side, kl * 2.6); rotW(sb.rLeg, side, kr * 2.6); rotW(sb.lFoot, side, -kl * 1.2); rotW(sb.rFoot, side, -kr * 1.2);
+  b.g.position.y -= k * .36;
+  if (sb.spine) rotW(sb.spine, side, .22 * w);
+  if (sb.sp1) rotW(sb.sp1, side, .32 * w);
+  if (sb.neck) rotW(sb.neck, side, .3 * hd - .12 * (w - hd));
+  const rA = _cp3.set(0, -1, 0).addScaledVector(fwd, .35).addScaledVector(side, -.22).normalize(), rF = _cp4.copy(rA).addScaledVector(fwd, .25).normalize();
+  const lA = _cp5.set(0, -.35, 0).addScaledVector(fwd, -.45).addScaledVector(side, .75).normalize(), lF = _cp6.copy(lA).addScaledVector(fwd, -.2).normalize();
+  BONE_W = sm(w); pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, rF); pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, lF); BONE_W = 1;
+}
 const _cp1 = new V3(), _cp2 = new V3(), _cp3 = new V3(), _cp4 = new V3(), _cp5 = new V3(), _cp6 = new V3(), _cp7 = new V3();
 function styleTick(f, dt, speed, busy) {
   const b = f.body, S = STYLE[f.el]; if (!b.model || !S) return;
@@ -3300,7 +3320,9 @@ class F {
       b.mixer.update(dt);
       for (let i = 0; i < b.allBones.length; i++) { const o = b.allBones[i], P = b.pose[i]; P[0].copy(o.position); P[1].copy(o.quaternion); P[2].copy(o.scale); }
       const cheer0 = (state === 'between' || state === 'over') && this.alive && this.team === lastWin;
-      styleTick(this, dt, speed, posing || guarding || cheer0 || this.tauntT > 0);
+      if (state === 'count' && this.entT != null) { const was = this.entT; this.entT += dt; if (was < ENT_FALL && this.entT >= ENT_FALL) entranceFx(this); }
+      const ent = state === 'count' && this.entT != null && this.entT < 1.4;
+      styleTick(this, dt, speed, posing || guarding || cheer0 || this.tauntT > 0 || ent);
       if (b.root && !(casting && this.castA && this.castA.anim === 'spin')) b.root.rotation.y = Math.PI;
       const cheer = (state === 'between' || state === 'over') && this.alive && this.team === lastWin;
       this.cheerT = cheer ? (this.cheerT || 0) + dt : 0; this.cheerK = cheer ? Math.min(1, (this.cheerK || 0) + dt / .4) : 0;
@@ -3311,6 +3333,7 @@ class F {
         if (cheer) cheerPose(this, b, fwd, side);
         else { const k = Math.sin(Math.min(1, (1.2 - this.tauntT) / .25) * Math.PI * .5); const fist = fwd.clone().multiplyScalar(.4).add(UP).normalize(); pointBone(B.rArm, B.rFore, fwd.clone().lerp(fist, k).normalize()); pointBone(B.rFore, B.rHand, UP.clone()); b.g.position.y += Math.abs(Math.sin(GT.value * 9)) * .12 * k; }
       } else if (this.tauntT > 0) this.tauntT -= dt;
+      if (ent && b.bones.rArm) entryPose(this, b);
       if (posing || guarding) {
         b.g.updateMatrixWorld(true);
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y));
@@ -5856,10 +5879,11 @@ function startRound() {
   lastWin = -1;
   clearArena(); recReset(); slowT = 0; roundClock = 0; spawnArena(); rollRound();
   for (const f of fighters) f.reset(spawnFor(f), f.team ? Math.PI : 0);
-  if (!tut) for (const f of fighters) if (f.alive !== false) entranceFx(f);
   for (const L of locals) { L.yaw = L.f.team ? Math.PI : 0; L.pitch = .22; L.camPos.copy(L.f.pos).add(new V3(0, 4, L.f.team ? 8 : -8)); }
   state = 'count'; timer = 3; warmShaders();
   VSARM = score[0] + score[1] === 0 && !tut && !PRACTICE && !REPLAY && !XR.on && !(STG && STG.wave > 0); if (!VSARM) vsHide();
+  // fighters drop into the arena one side at a time: the other side lands while the intro camera circles them, your side lands as it swings back behind you
+  { const me = locals[0] && locals[0].f; for (const f of fighters) f.entT = tut || f.alive === false ? null : VSARM && me && f.team === me.team ? -1.35 : -.05; }
   if (READYQ || (NET.on && NET.host && G && G.ph === 'ready')) { READYQ = false; enterReady(); }
   updatePips();
 }
