@@ -3237,7 +3237,7 @@ class F {
     travTick(this, dt); surfaceTick(this, dt);
     if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
-    this.animate(dt, speedNow);
+    this.animate(dt, speedNow); armSmooth(this, dt);
     gearTick(this, dt, speedNow);
     if (this.launched > 0) { this.launchT = (this.launchT || 0) + dt; this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; } else { this.root = Math.max(this.root, .05); if (this.kind === 'bot' && this.auth && !this.techUsed && this.launchT > .45 && Math.random() < dt * 1.4) airTech(this); } } else this.launchT = 0;
     if (this.grounded) this.techUsed = false;
@@ -5138,6 +5138,13 @@ function airTech(f) {
   if (GHOSTS_ON && f.body && f.body.model) spawnGhost(f); sfxDodge(f);
   if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) callout(L, 'Air recovery'); }
   return true;
+}
+// arms and hands ease toward each new pose over a few hundredths of a second, so switching attack sides, starting or ending a cast never pops the arm across in a single frame
+function armSmooth(f, dt) {
+  const B = f.body && f.body.bones; if (!B || !B.rArm || !f.body.model) return;
+  const list = f.body._arms || (f.body._arms = [B.lArm, B.lFore, B.lHand, B.rArm, B.rFore, B.rHand].filter(Boolean)), k = 1 - Math.exp(-dt * 26);
+  if (!f.body._armQ || f.body._armQ.length !== list.length) { f.body._armQ = list.map(o => o.quaternion.clone()); return; }
+  for (let i = 0; i < list.length; i++) { const q = f.body._armQ[i]; q.slerp(list[i].quaternion, k); list[i].quaternion.copy(q); }
 }
 function perfectDodge(f) {
   f.pdUsed = true; f.flow = Math.min(100, f.flow + DODGE_COST + 6); f.aura = Math.min(100, f.aura + 12);
