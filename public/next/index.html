@@ -2753,6 +2753,23 @@ function ultPose(f, b, fwd, d, k) {
   if (sb.neck) rotW(sb.neck, side, .2 * coil - (a.k === 'storm' ? .28 : .1) * sm(rel));
   b.g.position.y += -kn * .3 + .07 * Math.sin(Math.min(1, rel * 1.4) * Math.PI);
 }
+// in the air: a real jump pose instead of a slowed-down run: one knee drives up with the arms swinging up on the way up, both knees tuck at the top, and the legs reach down with the arms out for balance on the way down
+function airPose(f, b) {
+  const sb = styleBones(b), B = b.bones, sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), W = sm(f._airW), vy = f.vy || 0;
+  const up = sm((vy - 1) / 7), down = sm((-vy - 2) / 10), top = Math.max(0, 1 - up - down);
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  // legs: lead knee up (rising), both tucked (top), reaching down (falling)
+  const lead = .55 * up + .45 * top + .12 * down, trail = .12 * up + .4 * top + .06 * down, kneeL = .9 * up + .95 * top + .25 * down, kneeT = .35 * up + .9 * top + .15 * down;
+  rotW(sb.lUp, side, -lead * W); rotW(sb.lLeg, side, kneeL * W); rotW(sb.rUp, side, -trail * W + .18 * up * W); rotW(sb.rLeg, side, kneeT * W);
+  rotW(sb.lFoot, side, -.3 * kneeL * W); rotW(sb.rFoot, side, -.3 * kneeT * W);
+  if (sb.sp1) rotW(sb.sp1, side, (.12 * top - .06 * up + .05 * down) * W);
+  // arms: swing up and forward on the way up, out to the sides on the way down
+  const aUpL = _cp3.set(0, .55, 0).addScaledVector(fwd, .55).addScaledVector(side, .35).normalize(), aUpR = _cp4.set(0, .55, 0).addScaledVector(fwd, .55).addScaledVector(side, -.35).normalize();
+  const aDnL = _cp5.set(0, -.25, 0).addScaledVector(side, .95).addScaledVector(fwd, .15).normalize(), aDnR = _cp6.set(0, -.25, 0).addScaledVector(side, -.95).addScaledVector(fwd, .15).normalize();
+  const wa = W * .75 * Math.max(up, down, top * .6); if (wa > .01) { const lA = aUpL.clone().lerp(aDnL, sm(down + top * .5)).normalize(), rA = aUpR.clone().lerp(aDnR, sm(down + top * .5)).normalize();
+    BONE_W = wa; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); pointBone(B.rFore, B.rHand, rA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); BONE_W = 1; }
+}
 // landing: the knees soak up the drop (deeper for bigger falls), the body dips and springs back, quickly enough not to slow you down
 function landPose(f, b) {
   const sb = styleBones(b), u = 1 - Math.max(0, f.landT) / f.landMax, sm = x => x * x * (3 - 2 * x), w = (u < .22 ? sm(u / .22) : 1 - sm((u - .22) / .78)) * f.landK;
@@ -3400,6 +3417,8 @@ class F {
         else { const k = Math.sin(Math.min(1, (1.2 - this.tauntT) / .25) * Math.PI * .5); const fist = fwd.clone().multiplyScalar(.4).add(UP).normalize(); pointBone(B.rArm, B.rFore, fwd.clone().lerp(fist, k).normalize()); pointBone(B.rFore, B.rHand, UP.clone()); b.g.position.y += Math.abs(Math.sin(GT.value * 9)) * .12 * k; }
       } else if (this.tauntT > 0) this.tauntT -= dt;
       if (ent && b.bones.rArm) entryPose(this, b);
+      { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
+        this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && b.bones.rArm) landPose(this, b); }
       if (posing || guarding) {
         b.g.updateMatrixWorld(true);
