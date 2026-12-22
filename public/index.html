@@ -809,7 +809,7 @@ function renderAcctBtn() {
 // profile: title, level rewards track, effects, element mastery
 function progHTML(l) {
   const track = [...SKINS, ...TITLES, ...FLAIR].filter(k => !k.el && k.lv > 1).sort((a, b) => a.lv - b.lv);
-  const next = track.find(k => k.lv > l), ti = myTitle(), fx = myFx();
+  const next = track.find(k => k.lv > l && !itemOK(k)), ti = myTitle(), fx = myFx(); // skip rewards already earned another way (the Shadow skin also unlocks with your first win)
   const tag = k => k.ty === 'Skin' ? `<i class="sw" style="--c:#${(k.col || 0x888888).toString(16).padStart(6, '0')}"></i>` : k.ty === 'Title' ? '<i class="tt">T</i>' : '<i class="fxi">✦</i>';
   return `<div class="ptitle">Title: <b>${escH(titleName(ti))}</b>${next ? `<span>Next reward at level ${next.lv}: ${escH(next.n)} (${next.ty.toLowerCase()})</span>` : '<span>Every level reward unlocked</span>'}</div>
     <h4>Level rewards</h4><div class="rtrack" id="rtrack">${track.map(k => `<div class="rc${l >= k.lv ? ' got' : ''}${next === k ? ' nx' : ''}"><small>Lv ${k.lv}</small>${tag(k)}<b>${escH(k.n)}</b><em>${k.ty}</em></div>`).join('')}</div>
@@ -3291,6 +3291,7 @@ class F {
   }
   step(dt) {
     const b = this.body;
+    if (!(Number.isFinite(this.pos.x) && Number.isFinite(this.pos.y) && Number.isFinite(this.pos.z))) { if (Number.isFinite(this.prev.x) && Number.isFinite(this.prev.y) && Number.isFinite(this.prev.z)) this.pos.copy(this.prev); else this.pos.set(0, 0, 0); this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); this.vy = 0; } // safety net: a bad number from any input or effect never makes a fighter vanish for the rest of the match
     this.v.subVectors(this.pos, this.prev).divideScalar(Math.max(dt, 1e-4)); this.prev.copy(this.pos);
     for (let i = 0; i < this.cd.length; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     this.flowT -= dt; if (this.flowT <= 0) this.flow = Math.min(100, this.flow + 24 * dt);
@@ -6247,7 +6248,8 @@ const dragAim = new Map();
 const joy = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
 $('joy').addEventListener('touchstart', e => { unlockAudio(); const t = e.changedTouches[0]; joy.id = t.identifier; e.preventDefault(); moveJoy(t); }, { passive: false });
 function moveJoy(t) {
-  const r = $('joy').getBoundingClientRect(); let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2);
+  const r = $('joy').getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return; // the stick can have no size for a moment (rotating the phone, the HUD hiding): dividing by zero would send the fighter's position to NaN and make them vanish
+  let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2);
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
   joy.x = x; joy.y = y; $('knob').style.transform = `translate(${x * 40}px,${y * 40}px)`;
 }
