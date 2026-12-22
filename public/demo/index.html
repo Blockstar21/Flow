@@ -3228,7 +3228,7 @@ class F {
         this.hv.lerp(tmpMv.set(tx, 0, tz), 1 - E); dxh = tx * dt + (hx0 - tx) * q; dzh = tz * dt + (hz0 - tz) * q; }
       if (this.hangT > 0) { this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); dxh = dzh = 0; } else if (this.mantleT > .05) { this.hv.set(0, 0, 0); dxh = dzh = 0; }
       { const kd = this.grounded ? 5 : 1.6, Ek = Math.exp(-kd * dt), qk = (1 - Ek) / kd;
-        this.pos.x += dxh + this.kb.x * qk; this.pos.z += dzh + this.kb.z * qk; this.kb.multiplyScalar(Ek); }
+        this._fx = this.pos.x; this._fz = this.pos.z; this.pos.x += dxh + this.kb.x * qk; this.pos.z += dzh + this.kb.z * qk; this.kb.multiplyScalar(Ek); }
       this.coyote = this.grounded ? .12 : this.coyote - dt;
       { const vy0 = this.vy; this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += (vy0 + this.vy) * .5 * dt; }
       if (this.hangT > 0) { this.pos.y = this.hangY; this.vy = 0; this.hangT -= dt; if (this.hangT <= 0 || !this.alive || this.root > 0 || this.launched > 0) ledgeMantle(this); }
@@ -3248,8 +3248,12 @@ class F {
         let lx = dx * c - dz * s, lz = dx * s + dz * c;
         const hw = w.w / 2 + .5, hd = w.d / 2 + .5;
         if (Math.abs(lx) < hw && Math.abs(lz) < hd) {
-          if (hw - Math.abs(lx) < hd - Math.abs(lz)) lx = Math.sign(lx || 1) * hw; else lz = Math.sign(lz || 1) * hd;
+          // push out through the face we came in by (where we were at the start of the frame), not just the nearest one, so running along a wall or round its corner slides smoothly instead of snapping, the same at any frame rate
+          const ox = this._fx ?? this.pos.x, oz = this._fz ?? this.pos.z, odx = ox - w.p.x, odz = oz - w.p.z, olx = odx * c - odz * s, olz = odx * s + odz * c, outX = Math.abs(olx) >= hw - 1e-3, outZ = Math.abs(olz) >= hd - 1e-3;
+          const pushX = outX && !outZ ? true : outZ && !outX ? false : hw - Math.abs(lx) < hd - Math.abs(lz);
+          if (pushX) lx = Math.sign((outX ? olx : lx) || 1) * hw; else lz = Math.sign((outZ ? olz : lz) || 1) * hd;
           this.pos.x = w.p.x + lx * c + lz * s; this.pos.z = w.p.z - lx * s + lz * c;
+          { const sg = pushX ? Math.sign(lx) : Math.sign(lz), nx = pushX ? c * sg : s * sg, nz = pushX ? -s * sg : c * sg, vn = this.hv.x * nx + this.hv.z * nz; if (vn < 0) { this.hv.x -= nx * vn; this.hv.z -= nz * vn; } } // stop pressing into the wall: only the speed along it is kept
           if (this.auth && this.alive && w.mat !== 'air' && state === 'play' && !REPLAY && (this.splatT || 0) <= 0 && this.lastHit && this.lastHit.o && this.lastHit.o.team !== this.team && GT.value - this.lastHit.t < .8 && this.kb.x * this.kb.x + this.kb.z * this.kb.z > 100) wallSplat(this, w);
           const dh = w.h - this.pos.y;
           if (!this.grounded && this.kind !== 'puppet' && w.mat !== 'air' && dh > 0 && dh < 2.4 && this.climbT <= 0 && w.h < 7 && this.mv.lengthSq() > .1) {
@@ -3788,7 +3792,7 @@ function spawnTower(o, a) {
 }
 function wallFloor(f) { let fl = 0; for (const w of walls) { if (w.h <= 0 || w.mat === 'air' || f.pos.y < w.h - .6) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = f.pos.x - w.p.x, dz = f.pos.z - w.p.z; if (Math.abs(dx * c - dz * s) < w.w / 2 + .15 && Math.abs(dx * s + dz * c) < w.d / 2 + .15) fl = Math.max(fl, w.h); } return fl; }
 function towerFloor(f) { let fl = 0; for (const t of towers) if (Math.hypot(f.pos.x - t.p.x, f.pos.z - t.p.z) < t.r + .2 && f.pos.y >= t.top - 1.2) fl = Math.max(fl, t.top); return fl; }
-function towerPush(f) { for (const t of towers) { const dx = f.pos.x - t.p.x, dz = f.pos.z - t.p.z, d = Math.hypot(dx, dz), rr = t.r + .55; if (d < rr && f.pos.y < t.top - 1.2) { const k = rr / (d || 1); f.pos.x = t.p.x + dx * k; f.pos.z = t.p.z + dz * k; } } }
+function towerPush(f) { for (const t of towers) { const dx = f.pos.x - t.p.x, dz = f.pos.z - t.p.z, d = Math.hypot(dx, dz), rr = t.r + .55; if (d < rr && f.pos.y < t.top - 1.2) { const k = rr / (d || 1); f.pos.x = t.p.x + dx * k; f.pos.z = t.p.z + dz * k; if (d > 1e-4 && f.hv) { const nx = dx / d, nz = dz / d, vn = f.hv.x * nx + f.hv.z * nz; if (vn < 0) { f.hv.x -= nx * vn; f.hv.z -= nz * vn; } } } } }
 function updateTowers(dt) {
   for (let i = towers.length - 1; i >= 0; i--) {
     const t = towers[i]; t.t += dt; t.life -= dt;
