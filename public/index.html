@@ -2642,6 +2642,7 @@ function moveFx(f, dt, speed) {
   if (f.wallRun > 0) tz = (f.wallN.x * fz - f.wallN.z * fx) * -.45;
   const k = 1 - Math.exp(-10 * dt); M.lx += (tx - M.lx) * k; M.lz += (tz - M.lz) * k;
   g.rotation.x += M.lx; g.rotation.z = M.lz;
+  if (f.dodgeT > 0 && f._dlx) g.rotation.z -= Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI) * .55 * f._dlx; // a sidestep leans the way it goes, a backstep leans back, a forward dodge dives
   // skid: reversing hard at speed kicks up dust
   if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY(.1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
   // landings: a roll if you come down moving fast, a squash and dust ring after a big drop
@@ -2767,6 +2768,16 @@ function airPose(f, b) {
   const aDnL = _cp5.set(0, -.25, 0).addScaledVector(side, .95).addScaledVector(fwd, .15).normalize(), aDnR = _cp6.set(0, -.25, 0).addScaledVector(side, -.95).addScaledVector(fwd, .15).normalize();
   const wa = W * .75 * Math.max(up, down, top * .6); if (wa > .01) { const lA = aUpL.clone().lerp(aDnL, sm(down + top * .5)).normalize(), rA = aUpR.clone().lerp(aDnR, sm(down + top * .5)).normalize();
     BONE_W = wa; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); pointBone(B.rFore, B.rHand, rA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); BONE_W = 1; }
+}
+// dodging: knees tuck and the arms come in close, so a dive or sidestep reads as a quick evasive move instead of a stiff tilt
+function dodgePose(f, b) {
+  const sb = styleBones(b), B = b.bones, e = Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI);
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), k = .5 * e;
+  rotW(sb.lUp, side, -k * 1.5); rotW(sb.rUp, side, -k * 1.2); rotW(sb.lLeg, side, k * 2.4); rotW(sb.rLeg, side, k * 2.2);
+  if (sb.sp1) rotW(sb.sp1, side, .2 * e);
+  const lA = _cp3.copy(fwd).multiplyScalar(.5).add(_cp5.set(0, -.6, 0)).addScaledVector(side, .35).normalize(), rA = _cp4.copy(fwd).multiplyScalar(.5).add(_cp5.set(0, -.6, 0)).addScaledVector(side, -.35).normalize();
+  BONE_W = e * .8; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, _cp6.copy(fwd).addScaledVector(side, -.3).normalize()); pointBone(B.rFore, B.rHand, _cp6.copy(fwd).addScaledVector(side, .3).normalize()); BONE_W = 1;
 }
 // landing: the knees soak up the drop (deeper for bigger falls), the body dips and springs back, quickly enough not to slow you down
 function landPose(f, b) {
@@ -3039,7 +3050,7 @@ class F {
     const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
     if (!this.grounded) {
       if (this.airDash) return false;
-      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
+      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeMax = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
       this.kb.addScaledVector(d, 20); this.vy = Math.max(this.vy, 3); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
       for (let k = 0; k < 16; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .12), rv(.4), COL.air, R(.4, .8), .35, 0, .6, 2);
       if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Air dash'); }
@@ -3052,7 +3063,7 @@ class F {
       if (tut) tutEvent('dodge');
       sfxDodge(this); return true;
     }
-    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false; this.chainSprint = .65;
+    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeMax = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false; this.chainSprint = .65;
     this.kb.addScaledVector(d, 24); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
     if (tut) tutEvent('dodge');
@@ -3342,8 +3353,9 @@ class F {
     let dy = this.yaw - b.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     b.g.rotation.y += dy * Math.min(1, dt * 22);
     if (this.shield) { this.shield.visible = this.blocking && this.alive; if (this.shield.visible) { const k = GT.value - this.blockStart < .22 ? 1.25 : 1; this.shield.scale.setScalar(k); const u = this.shield.material.uniforms; if (u) { u.op.value = .9 + Math.sin(GT.value * 10) * .1; u.hit.value = Math.max(0, u.hit.value - 1 / 60 * 2.5); } } }
-    b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .45 : 0), this.pos.z);
-    b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / .35 * Math.PI) * .7 : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
+    b.g.position.set(this.pos.x, this.burrow > 0 ? -2.2 : this.pos.y - (this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / (this.dodgeMax || .35) * Math.PI) * .45 : 0), this.pos.z);
+    if (this.dodgeT > 0 && this.dodgeDir) { const ry = b.g.rotation.y; this._dlz = this.dodgeDir.x * Math.sin(ry) + this.dodgeDir.z * Math.cos(ry); this._dlx = this.dodgeDir.x * Math.cos(ry) - this.dodgeDir.z * Math.sin(ry); } // which way the dodge goes, seen from the body
+    b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / (this.dodgeMax || .35) * Math.PI) * .7 * (this._dlz ?? 1) : this.slideT > 0 ? -.85 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.hangT > 0) { b.g.rotation.x += .18; b.g.position.y += Math.sin(GT.value * 18) * .015; }
     if (this.mantleT > 0) { this.mantleT -= dt; const k = Math.sin(Math.max(0, this.mantleT) / .35 * Math.PI); b.g.rotation.x += k * .5; }
     if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .16; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
@@ -3417,6 +3429,7 @@ class F {
       if (ent && b.bones.rArm) entryPose(this, b);
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
+      if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
       if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && b.bones.rArm) landPose(this, b); }
       if (posing || guarding) {
         b.g.updateMatrixWorld(true);
