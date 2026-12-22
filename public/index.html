@@ -2821,6 +2821,24 @@ function slidePose(f, b) {
   const trail = _cp3.set(0, -1, 0).addScaledVector(fwd, -.45).addScaledVector(side, -.55).normalize(), lead = _cp4.copy(fwd).multiplyScalar(.85).addScaledVector(side, .35).add(_cp5.set(0, .15, 0)).normalize();
   BONE_W = e; pointBone(B.rArm, B.rFore, trail); pointBone(B.rFore, B.rHand, trail); pointBone(B.lArm, B.lFore, lead); pointBone(B.lFore, B.lHand, lead); BONE_W = 1;
 }
+// gliding: arms spread wide like wings with a slow sway, body tipped forward and legs trailing together
+function glidePose(f, b) {
+  const sb = styleBones(b), B = b.bones, w = f._glW, t = GT.value; b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), sw = Math.sin(t * 1.7) * .12;
+  const lA = _cp3.copy(side).add(_cp5.set(0, .12 + sw, 0)).addScaledVector(fwd, -.12).normalize(), rA = _cp4.copy(side).negate().add(_cp5.set(0, .12 - sw, 0)).addScaledVector(fwd, -.12).normalize();
+  BONE_W = w; pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, rA); BONE_W = 1;
+  if (sb.sp1) rotW(sb.sp1, side, .22 * w); if (sb.neck) rotW(sb.neck, side, -.25 * w);
+  rotW(sb.lUp, side, .18 * w); rotW(sb.rUp, side, .14 * w); rotW(sb.lLeg, side, .25 * w); rotW(sb.rLeg, side, .35 * w); rotW(sb.lFoot, side, .4 * w); rotW(sb.rFoot, side, .4 * w);
+  b.g.rotation.z += Math.sin(t * 1.7 + 1) * .06 * w;
+}
+// wall running: the hand on the open side swings out for balance and the wall-side arm tucks in, with the head turned along the run
+function wallRunPose(f, b) {
+  const B = b.bones, sb = styleBones(b), w = Math.min(1, f.wallRun / .15, 1); b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), n = f.wallN, wallLeft = -(n.x * side.x + n.z * side.z) > 0;
+  const open = _cp3.copy(side).multiplyScalar(wallLeft ? -1 : 1).add(_cp5.set(0, .3, 0)).addScaledVector(fwd, -.2).normalize(), tuck = _cp4.copy(fwd).multiplyScalar(.5).add(_cp5.set(0, -.4, 0)).addScaledVector(side, wallLeft ? .2 : -.2).normalize();
+  BONE_W = w * .85; if (wallLeft) { pointBone(B.rArm, B.rFore, open); pointBone(B.rFore, B.rHand, open); pointBone(B.lArm, B.lFore, tuck); } else { pointBone(B.lArm, B.lFore, open); pointBone(B.lFore, B.lHand, open); pointBone(B.rArm, B.rFore, tuck); } BONE_W = 1;
+  if (sb.sp1) rotW(sb.sp1, side, .15 * w);
+}
 // landing: the knees soak up the drop (deeper for bigger falls), the body dips and springs back, quickly enough not to slow you down
 function landPose(f, b) {
   const sb = styleBones(b), u = 1 - Math.max(0, f.landT) / f.landMax, sm = x => x * x * (3 - 2 * x), w = (u < .22 ? sm(u / .22) : 1 - sm((u - .22) / .78)) * f.landK;
@@ -3473,6 +3491,8 @@ class F {
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
       if (this.slideT > 0 && b.bones.rArm && !posing && this.alive) slidePose(this, b);
+      { const gl = this.alive && !this.grounded && this.glide && !posing && !(this.launched > 0) && !(this.hangT > 0) ? 1 : 0; this._glW = (this._glW || 0) + (gl - (this._glW || 0)) * (1 - Math.exp(-dt * 8)); if (this._glW > .01 && b.bones.rArm) glidePose(this, b); }
+      if (this.wallRun > 0 && !this.grounded && this.alive && !posing && b.bones.rArm) wallRunPose(this, b);
       if (b.bones.rArm && !posing && this.alive && (this.hangT > 0 || this.mantleT > 0 || this.climbT > 0 || (this.wallSlide && !this.grounded))) climbPose(this, b);
       { const sw = this.alive && this.grounded && !posing && !guarding && this.sprint && !(this.slideT > 0) && !(this.dodgeT > 0) ? (this.trav ? 1 : .7) : 0; this._sprW = (this._sprW || 0) + (sw - (this._sprW || 0)) * (1 - Math.exp(-dt * 7)); if (this._sprW > .01) sprintPose(this, b); }
       if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && b.bones.rArm) landPose(this, b); }
