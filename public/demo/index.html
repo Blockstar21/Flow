@@ -2649,7 +2649,8 @@ function moveFx(f, dt, speed) {
   if (!gr) { M.air += dt; M.vmin = Math.min(M.vmin, f.vy || 0); }
   else if (!M.wasG) {
     if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) { f.rollT = .42; dustRing(f.pos, 10, 2.2); }
-    else if (M.vmin < -17) { f.squashT = .2; dustRing(f.pos, 14, 3); if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
+    else { if (M.air > .25 && M.vmin < -5) { f.landK = Math.min(1, (-M.vmin - 4) / 14); f.landT = .16 + .12 * f.landK; f.landMax = f.landT; } }
+    if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) {} else if (M.vmin < -17) { dustRing(f.pos, 14, 3); if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
     M.air = 0; M.vmin = 0;
   }
   M.wasG = gr;
@@ -2750,6 +2751,16 @@ function ultPose(f, b, fwd, d, k) {
   if (sb.sp1) rotW(sb.sp1, side, .3 * coil - .16 * sm(rel) * (a.k === 'storm' ? 1.4 : 1));
   if (sb.neck) rotW(sb.neck, side, .2 * coil - (a.k === 'storm' ? .28 : .1) * sm(rel));
   b.g.position.y += -kn * .3 + .07 * Math.sin(Math.min(1, rel * 1.4) * Math.PI);
+}
+// landing: the knees soak up the drop (deeper for bigger falls), the body dips and springs back, quickly enough not to slow you down
+function landPose(f, b) {
+  const sb = styleBones(b), u = 1 - Math.max(0, f.landT) / f.landMax, sm = x => x * x * (3 - 2 * x), w = (u < .22 ? sm(u / .22) : 1 - sm((u - .22) / .78)) * f.landK;
+  if (w <= .001) return;
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), k = .42 * w;
+  rotW(sb.lUp, side, -k * 1.4); rotW(sb.rUp, side, -k * 1.4); rotW(sb.lLeg, side, k * 2.6); rotW(sb.rLeg, side, k * 2.6); rotW(sb.lFoot, side, -k * 1.2); rotW(sb.rFoot, side, -k * 1.2);
+  if (sb.sp1) rotW(sb.sp1, side, .16 * w);
+  b.g.position.y -= k * .34;
 }
 // round-start arrival: drop in from above, land in a low crouch with one hand down, look up, then rise smoothly into the stance
 const ENT_FALL = .24;
@@ -3388,6 +3399,7 @@ class F {
         else { const k = Math.sin(Math.min(1, (1.2 - this.tauntT) / .25) * Math.PI * .5); const fist = fwd.clone().multiplyScalar(.4).add(UP).normalize(); pointBone(B.rArm, B.rFore, fwd.clone().lerp(fist, k).normalize()); pointBone(B.rFore, B.rHand, UP.clone()); b.g.position.y += Math.abs(Math.sin(GT.value * 9)) * .12 * k; }
       } else if (this.tauntT > 0) this.tauntT -= dt;
       if (ent && b.bones.rArm) entryPose(this, b);
+      if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && b.bones.rArm) landPose(this, b); }
       if (posing || guarding) {
         b.g.updateMatrixWorld(true);
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y));
