@@ -2399,11 +2399,11 @@ function kitMat(el, k, sk) {
   const o = {
     P: { color: L(H.P), roughness: .45, metalness: H.am * .7 }, S: { color: L(H.S), roughness: .6, metalness: H.am * .3 }, D: { color: L(H.D), roughness: .5, metalness: .4 },
     T: { color: L(H.T), roughness: .36, metalness: .75 }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
-    rock: { color: L(0x6e5a48), roughness: .88 }, moss: { color: L(0x3f6a2a), roughness: .9, flatShading: true }, bark: { color: L(0x4a3424), roughness: .95, flatShading: true },
+    rock: { color: L(0x6e5a48), roughness: .88 }, moss: { color: L(0x3f6a2a), roughness: .9 }, bark: { color: L(0x4a3424), roughness: .95 },
     leaf: { color: L(0x3f8a34), roughness: .7, side: THREE.DoubleSide }, wood: { color: L(0x5a3a22), roughness: .7 }, cloth: { color: L(H.P), roughness: .9, side: THREE.DoubleSide },
     ember: { color: L(0x2a1008), emissive: L(0xff5a10), emissiveIntensity: 1.2, roughness: .5 }, pearl: { color: L(0xeaf8ff), emissive: L(0x7fd8ff), emissiveIntensity: .9, roughness: .15 },
     gold: { color: L(0xe8b84a), roughness: .36, metalness: .78 }, steel: { color: L(0xc8d2dc), roughness: .34, metalness: .72 }, dark: { color: L(0x15121c), roughness: .45, metalness: .3 },
-    feather: { color: L(0xf2e8cc), emissive: L(0xffe2a0), emissiveIntensity: .1, roughness: .5, side: THREE.DoubleSide }, petal: { color: L(0xff8fb1), roughness: .6, side: THREE.DoubleSide }, wing: { color: L(0xd8e0e8), roughness: .3, metalness: .7, side: THREE.DoubleSide }, beard: { color: L(0x9a3c18), roughness: .95, flatShading: true }, fur: { color: L(0x5c4a3a), roughness: 1, flatShading: true }, rune: { color: L(0x1a2a3a), emissive: L(0x6ac8ff), emissiveIntensity: 1.4, roughness: .4 }
+    feather: { color: L(0xf2e8cc), emissive: L(0xffe2a0), emissiveIntensity: .1, roughness: .5, side: THREE.DoubleSide }, petal: { color: L(0xff8fb1), roughness: .6, side: THREE.DoubleSide }, wing: { color: L(0xd8e0e8), roughness: .3, metalness: .7, side: THREE.DoubleSide }, beard: { color: L(0x9a3c18), roughness: .78 }, fur: { color: L(0x5c4a3a), roughness: 1, flatShading: true }, rune: { color: L(0x1a2a3a), emissive: L(0x6ac8ff), emissiveIntensity: 1.4, roughness: .4 }
   }[k] || { color: 0xffffff };
   if (pal) { // mastery skins recolor the natural pieces too (crystal rocks, autumn leaves, blue embers)
     const pc = L(pal.P), sc = L(pal.S), tc = L(pal.T), gc = L(pal.G || pal.T);
@@ -2436,6 +2436,16 @@ const KGEO = {
     P.push(new THREE.Vector2(R + .006, -.004), new THREE.Vector2(R + .011, -.011), new THREE.Vector2(R + .006, -.016), new THREE.Vector2(R - th, -.008));
     for (let i = 12; i >= 0; i--) { const a = i / 12 * Math.PI / 2; P.push(new THREE.Vector2(Math.max(.0005, Math.sin(a) * (R - th)), Math.cos(a) * (R - th) - .004)); }
     return new THREE.LatheGeometry(P, 28); }),
+  beard: () => kg('beard', () => { // a full beard: grooved into strands that wave down to a soft point, curving gently forward
+    const h = .12, g = new THREE.ConeGeometry(.025, h, 40, 16).translate(0, h / 2, 0), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = y / h, a = Math.atan2(z, x), r = Math.hypot(x, z); if (r < 1e-6) continue;
+      const k = 1 + .14 * Math.sin(a * 13 + t * 5) * (1 - t * .5) + .05 * Math.sin(a * 5 - 1); const r2 = r * k * (1 - .25 * t * t);
+      p.setXYZ(i, Math.cos(a) * r2 + .004 * Math.sin(t * 9), y, Math.sin(a) * r2 + .012 * t * t); }
+    g.computeVertexNormals(); return g; }),
+  braid: () => kg('braid', () => { // a plaited braid: overlapping knots that shrink toward a bound tip
+    const P = []; for (let i = 0; i < 7; i++) { const t = i / 6, r = .016 * (1 - t * .45); P.push(new THREE.SphereGeometry(r, 16, 12).scale(1, 1.45, 1).rotateZ((i % 2 ? 1 : -1) * .45).translate((i % 2 ? 1 : -1) * r * .35, .012 + t * .092, 0)); }
+    P.push(new THREE.TorusGeometry(.0085, .003, 8, 20).rotateX(Math.PI / 2).translate(0, .104, 0)); P.push(new THREE.ConeGeometry(.007, .025, 14).translate(0, .118, 0));
+    return mergeKeep(P); }),
   cone: () => kg('cone', () => new THREE.ConeGeometry(.025, .12, 16, 3).translate(0, .06, 0)),
   horn: () => kg('horn', () => { const c = new THREE.CatmullRomCurve3([new V3(0, 0, 0), new V3(.03, .06, -.02), new V3(.05, .1, -.08), new V3(.045, .12, -.16)]); const g = new THREE.TubeGeometry(c, 12, .016, 6); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const t = i / q.count; } return g; }),
   helm: () => kg('helm', () => new THREE.SphereGeometry(.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * .58)),
@@ -2456,7 +2466,12 @@ const KGEO = {
   wfin: () => kg('wfin', () => extr([[0, 0], [.08, .02], [.13, .1], [.04, .07]], .01)),
   flame: () => kg('flame', () => extr([[0, 0], [.04, .05], [.02, .09], [.035, .14], [0, .1], [-.02, .15], [-.035, .08], [-.03, .03]], .01)),
   bolt: () => kg('bolt', () => extr([[.02, .1], [-.03, .01], [0, .01], [-.025, -.09], [.035, .02], [.005, .02]], .012)),
-  leafp: () => kg('leafp', () => { const g = new THREE.CircleGeometry(.07, 10); g.scale(.55, 1.4, 1); g.translate(0, -.08, 0); return g; }),
+  leafp: () => kg('leafp', () => { // a real leaf: pointed tip, folded along the midrib, finely toothed edge and a tip that curls outward, instead of a flat oval
+    const NU = 10, NV = 18, P = [], I = [];
+    for (let j = 0; j <= NV; j++) { const v = j / NV, w = .041 * Math.pow(Math.sin(Math.PI * Math.pow(v, .75)), .9) * (1 + .07 * Math.sin(v * 46) * v) + .002;
+      for (let i = 0; i <= NU; i++) { const u = i / NU * 2 - 1; P.push(u * w, .018 - .196 * v, .011 * Math.abs(u) * (1 - v * .4) + .022 * v * v - .004 * (1 - u * u)); } }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; I.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }),
   feather: () => kg('feather', () => { const g = new THREE.CircleGeometry(.07, 10); g.scale(.4, 2.2, 1); g.translate(0, .13, 0); return g; }),
   cuff: () => kg('cuff', () => { // a bracer with real thickness and rolled rims at both ends
     const V = (x, y) => new THREE.Vector2(x, y), P = [V(.062, -.07), V(.071, -.076), V(.078, -.07), V(.082, -.06), V(.094, 0), V(.106, .056), V(.116, .064), V(.12, .072), V(.112, .078), V(.1, .07), V(.085, 0), V(.07, -.062), V(.062, -.07)];
@@ -2557,8 +2572,8 @@ function kitBuild(f, att) {
     att('Head', mesh(KGEO.helm(), M('steel'), 0, 0, 0, 1.04, 1.02, 1.04), [0, .07, 0]);
     att('Head', mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.85, .9, 1.85), [0, .095, 0]);
     both((s, sd) => { for (let i = 0; i < 3; i++) att('Head', mesh(KGEO.feather(), M('wing'), -.2, sd * 1.35, sd * (-.25 - i * .32), .85, .9 - i * .12, .85), [sd * .115, .12, -.01]); });
-    att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .25, 0, 0, 2.3, 1.25, 1.5), [0, .015, .085]);
-    both((s, sd) => att('Head', mesh(KGEO.cone(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
+    att('Head', mesh(KGEO.beard(), M('beard'), Math.PI + .25, 0, 0, 2.3, 1.25, 1.5), [0, .015, .085]);
+    both((s, sd) => att('Head', mesh(KGEO.braid(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
     ring('Neck', 9, .115, -.03, (i, a) => mesh(KGEO.lump(), M('fur'), i, a, 0, .75, .5, .75));
     both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .045, 0], 1.25); });
     both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('dark'), Math.PI, 0, 0, .85, 1.15, .85), [0, .15, 0]));
@@ -2607,7 +2622,7 @@ function gearUp(f) {
     const cape = att('Spine2', new THREE.Mesh(geo, mat), [0, .16, -.13]);
     if (cape) { cape.castShadow = true; b.cape = cape; b.capeW = 0; }
   }
-  if (SG.rock) { const rm = gm('rock-' + f.sk, { color: new THREE.Color(SG.rock[0]).convertSRGBToLinear(), emissive: new THREE.Color(SG.rock[1]).convertSRGBToLinear(), emissiveIntensity: .35, flatShading: true, roughness: .35, metalness: .25 }); b.root.traverse(o => { if (o.isMesh && o.material === GEARM.rock) o.material = rm; }); }
+  if (SG.rock) { const rm = gm('rock-' + f.sk, { color: new THREE.Color(SG.rock[0]).convertSRGBToLinear(), emissive: new THREE.Color(SG.rock[1]).convertSRGBToLinear(), emissiveIntensity: .35, roughness: .35, metalness: .25 }); b.root.traverse(o => { if (o.isMesh && o.material === GEARM.rock) o.material = rm; }); }
   try { kitUp(f, att); } catch (e) { console.warn('kit', e); }
   if (f.el === 'thor') { const hm = new THREE.Mesh(pGeo.hammer, pMat.hammer); hm.rotation.set(0, 0, Math.PI / 2); const h = att('RightHand', hm, [0, .09, .02], .42); if (h) b.hammer = h; }
   b.auraKind = O.aura;
