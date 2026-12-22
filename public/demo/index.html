@@ -2645,6 +2645,9 @@ function moveFx(f, dt, speed) {
   g.rotation.x += M.lx; g.rotation.z = M.lz;
   if (f.dodgeT > 0 && f._dlx) g.rotation.z -= Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI) * .55 * f._dlx; // a sidestep leans the way it goes, a backstep leans back, a forward dodge dives
   // skid: reversing hard at speed kicks up dust
+  // hard stop: let go of the stick at a run and the fighter plants a foot and brakes
+  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY(.1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
+  M.spPrev = speed;
   if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY(.1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
   // landings: a roll if you come down moving fast, a squash and dust ring after a big drop
   if (!gr) { M.air += dt; M.vmin = Math.min(M.vmin, f.vy || 0); }
@@ -2850,6 +2853,16 @@ function launchPose(f, b) {
   rotW(sb.lUp, side, (-.45 + Math.sin(t * .8) * .2) * w); rotW(sb.lLeg, side, .8 * w); rotW(sb.rUp, side, (.1 + Math.sin(t * .8 + 1.5) * .2) * w); rotW(sb.rLeg, side, .35 * w);
   b.g.rotation.x += (-.35 - .25 * up - jo * 1.2) * w; b.g.rotation.z += Math.sin(t * .5) * .1 * w;
   if (f._jolt > 0) f._jolt -= 1 / 60;
+}
+// braking: the lead foot plants out front, the back knee bends, the body leans back and the arms come forward for balance, then it settles into the stance
+function stopPose(f, b) {
+  const sb = styleBones(b), B = b.bones, u = 1 - f.stopT / .32, sm = x => x * x * (3 - 2 * x), e = (u < .2 ? sm(u / .2) : 1 - sm((u - .2) / .8)) * (f.stopK || 1); if (e <= .01) return;
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  rotW(sb.lUp, side, -.55 * e); rotW(sb.lLeg, side, .25 * e); rotW(sb.lFoot, side, .35 * e); rotW(sb.rUp, side, .15 * e); rotW(sb.rLeg, side, .9 * e); rotW(sb.rFoot, side, -.3 * e);
+  if (sb.sp1) rotW(sb.sp1, side, -.18 * e); b.g.position.y -= .1 * e;
+  const lA = _cp3.copy(fwd).multiplyScalar(.7).addScaledVector(side, .5).add(_cp5.set(0, -.15, 0)).normalize(), rA = _cp4.copy(fwd).multiplyScalar(.7).addScaledVector(side, -.5).add(_cp5.set(0, -.15, 0)).normalize();
+  BONE_W = e * .8; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); BONE_W = 1;
 }
 // landing: the knees soak up the drop (deeper for bigger falls), the body dips and springs back, quickly enough not to slow you down
 function landPose(f, b) {
@@ -3503,6 +3516,7 @@ class F {
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
       if (this.slideT > 0 && b.bones.rArm && !posing && this.alive) slidePose(this, b);
+      if (this.stopT > 0) { this.stopT -= dt; if (this.grounded && !posing && b.bones.rArm && this.mv.lengthSq() < .01) stopPose(this, b); else this.stopT = 0; }
       { const gl = this.alive && !this.grounded && this.glide && !posing && !(this.launched > 0) && !(this.hangT > 0) ? 1 : 0; this._glW = (this._glW || 0) + (gl - (this._glW || 0)) * (1 - Math.exp(-dt * 8)); if (this._glW > .01 && b.bones.rArm) glidePose(this, b); }
       if (this.wallRun > 0 && !this.grounded && this.alive && !posing && b.bones.rArm) wallRunPose(this, b);
       { const ln = this.alive && this.launched > 0 && !this.grounded && !(this.flipT > 0) ? 1 : 0; this._lnW = (this._lnW || 0) + (ln - (this._lnW || 0)) * (1 - Math.exp(-dt * (ln ? 12 : 9))); if (this._lnW > .01 && b.bones.rArm) launchPose(this, b); }
