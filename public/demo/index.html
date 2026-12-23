@@ -2646,7 +2646,7 @@ function kitBuild(f, att) {
     att('Head', mesh(KGEO.beard(), M('beard'), Math.PI + .25, 0, 0, 2.3, 1.25, 1.5), [0, .015, .085]);
     both((s, sd) => att('Head', mesh(KGEO.braid(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
     ring('Neck', 9, .115, -.03, (i, a) => mesh(KGEO.lump(), M('fur'), i, a, 0, .75, .5, .75));
-    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .045, 0], 1.25); });
+    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.1, 1.05, 1.1)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.3, .7, 1.3); r.position.y = .01; g.add(r); for (let i = 0; i < 2; i++) { const l = mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.06 - i * .07, .5, 1.02 - i * .07); l.position.y = -.03 - i * .036; l.rotation.x = .06 + i * .06; g.add(l); } g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .045, 0], 1.25); }); // a rune-banded steel pauldron with two plates stepping down the arm, instead of a wide flat dish
     both(s => { att(s + 'ForeArm', mesh(KGEO.cuff(), M('leather'), Math.PI, 0, 0, .72, 1, .72), [0, .16, 0]); att(s + 'ForeArm', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.02, .7, 1.02), [0, .2, 0]); });
     // the belt of strength: a broad studded leather belt with gold edging over the waist (it hides the boxy pouches too) and a big rune buckle
     att('Hips', mesh(KGEO.sash(), M('leather'), 0, 0, 0, 1.02, .85, 1.02), [0, .005, .005]);
