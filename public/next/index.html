@@ -3575,6 +3575,7 @@ class F {
       if (this.hangT > 0) { this.hv.set(0, 0, 0); this.kb.set(0, 0, 0); dxh = dzh = 0; } else if (this.mantleT > .05) { this.hv.set(0, 0, 0); dxh = dzh = 0; }
       { const kd = this.grounded ? 5 : 1.6, Ek = Math.exp(-kd * dt), qk = (1 - Ek) / kd;
         this._fx = this.pos.x; this._fz = this.pos.z; this.pos.x += dxh + this.kb.x * qk; this.pos.z += dzh + this.kb.z * qk; this.kb.multiplyScalar(Ek); }
+      if (this.grounded && !REPLAY && this.alive) { const ks = this.kb.x * this.kb.x + this.kb.z * this.kb.z; if (ks > 20) { const kl = Math.sqrt(ks); if (Math.random() < Math.min(.9, kl / 12)) dust.emit(this.pos.clone().setY((this.floor || 0) + .08).add(rv(.18, 0)), new V3(this.kb.x * .12, R(.4, 1), this.kb.z * .12).add(rv(.4, 0)), COL.dirt2, R(.2, .36), R(.3, .45), 0, .6, 1); this._skidD = (this._skidD || 0) + kl * dt; if (ks > 42 && this._skidD > .7) { this._skidD = 0; decal(this.pos, 0x1a140e, .32, 2.2, .28, false); } } } // knocked back along the ground: the feet scrape a trail of dust and leave scuff marks, so the push reads as a slide instead of gliding
       this.coyote = this.grounded ? .12 : this.coyote - dt;
       { const vy0 = this.vy; this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += (vy0 + this.vy) * .5 * dt; }
       if (this.hangT > 0) { this.pos.y = this.hangY; this.vy = 0; this.hangT -= dt; if (this.hangT <= 0 || !this.alive || this.root > 0 || this.launched > 0) ledgeMantle(this); }
