@@ -2589,7 +2589,7 @@ function kitBuild(f, att) {
   if (el === 'earth') {
     att('Head', mesh(KGEO.band(), M('rock'), 0, 0, 0, 1.75, 1.6, 1.75), [0, .1, 0]);
     { const cr = new THREE.Group(), hs = [.75, 1, .85, 1.25, .85, 1, .75, .65, .6]; for (let i = 0; i < 9; i++) { const a = (i - 4) * .5, c = mesh(KGEO.crag(), M('rock'), -.12 - Math.abs(i - 4) * .03, a, (i % 2 - .5) * .14, 1, hs[i], 1); c.position.set(Math.sin(a) * .1, 0, Math.cos(a) * .1 - .005); cr.add(c); } att('Head', cr, [0, .1, 0]); } // a crown of jagged stone shards, tallest at the brow, instead of four round knobs
-    both(s => att(s + 'Leg', mesh(KGEO.lump(), M('rock'), .4, 0, 0, 1.1, 1, .8), [0, .03, .07]));
+    both(s => { for (let i = 0; i < 2; i++) { const r = mesh(kg('rockTier' + i, () => rockGeo(.088 - i * .01, .3, 2.1 + i * 1.7, 3).scale(1, .56, .95)), M('rock'), -.15 - i * .1, i * .7, 0, 1.22 - i * .14, 1.22 - i * .14, 1.22 - i * .14); r.position.set(0, -i * .085, -i * .01); att(s + 'Leg', r, [0, -i * .05, -.06 - i * .006]); } }); // stacked stone knee plates on the front of the knee, instead of a lump that sat behind it
     ring('Hips', 5, .17, -.02, (i, a) => mesh(KGEO.tasset(), M('rock'), 0, a, 0, 1.1, 1, 1.4));
     const sl = mesh(KGEO.slab(), M('rock'), .1, 0, 0); att('Spine2', sl, [0, .07, -.16]); att('Spine2', mesh(KGEO.slab(), M('moss'), .1, 0, 0, .95, .2, .95), [0, .23, -.16]);
   } else if (el === 'fire') {
