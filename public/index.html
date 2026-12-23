@@ -5614,7 +5614,7 @@ function wallSplat(f, w) {
 }
 // ledge grab: jump at a wall or tower top just out of reach and you catch the edge, hang for a beat, then pull yourself up (Jump pulls up at once)
 function ledgeGrab(f, top, nx, nz) {
-  f.hangT = .3; f.hangY = top - 1.95; f.hangTop = top; f.hangN = f.hangN || new V3(); f.hangN.set(nx, 0, nz); f.vy = 0; f.wallRun = 0; f.wallSlide = false; f.yaw = Math.atan2(nx, nz);
+  f.hangT = .3; f.hangY = top - 1.95; f.hangTop = top; f.hangN = f.hangN || new V3(); f.hangN.set(nx, 0, nz); f.vy = 0; f.wallRun = 0; f.wallSlide = false; f.yaw = Math.atan2(nx, nz); if (!REPLAY) { const ex = f.pos.x + Math.sin(f.yaw) * .32, ez = f.pos.z + Math.cos(f.yaw) * .32, sx = Math.cos(f.yaw), sz = -Math.sin(f.yaw); for (const hs of [-1, 1]) for (let i = 0; i < (FXK < .6 ? 2 : 4); i++) dust.emit(new V3(ex + sx * hs * .22, top + .02, ez + sz * hs * .22), new V3(R(-.4, .4), R(.2, .8), R(-.4, .4)), COL.dirt2, R(.12, .22), R(.35, .5), 0, .6, 1); for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(new V3(ex + R(-.3, .3), top - .05, ez + R(-.3, .3)), new V3(R(-.2, .2), -R(1, 2.5), R(-.2, .2)), COL.dirt2, R(.06, .1), R(.5, .8), 0, .6, 1); } /* catching a ledge knocks grit off the edge under both hands, and a little falls away below */
   for (let k = 0; k < 8; k++) dust.emit(f.pos.clone().setY(top).add(new V3(nx * .3, 0, nz * .3)).add(rv(.3, 0)), rv(1, 1), COL.dirt2, R(.25, .45), .4, 0, .6, 1);
   if (typeof sfxLand === 'function') sfxLand(f);
   if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) callout(L, 'Ledge grab'); }
