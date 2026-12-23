@@ -2632,6 +2632,7 @@ function kitBuild(f, att) {
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) att('Spine2', mesh(KGEO.feather(), M('feather'), -.3, sd * .45, sd * (.75 + i * .24), 1.5, 1.9 - i * .17, 1.5), [sd * .07, .17, -.22]);
     att('Spine2', mesh(el === 'zeus' ? KGEO.bolt() : KGEO.disc(), M('glow'), 0, 0, 0, el === 'zeus' ? 1.1 : 1, el === 'zeus' ? 1.1 : 1, 1), [0, .075, .185]);
     if (el === 'light') att('Head', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.75, .8, 1.75), [0, .1, 0]);
+    if (el === 'light') { const sb = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = mesh(kg('sunRay', () => new THREE.ConeGeometry(.007, .04, 8).translate(0, .02, 0)), M('gold'), 0, 0, -a, 1.8, i % 2 ? .9 : 1.6, .6); r.position.set(-Math.sin(a) * .052, Math.cos(a) * .052, -.004); sb.add(r); } att('Spine2', sb, [0, .075, .208]); } // a sunburst of gold rays, long and short, around Light's glowing chest medallion
   } else if (el === 'sand') {
     att('Head', mesh(KGEO.mask(), M('cloth'), 0, 0, 0, 1.04, 1, 1.04), [0, .055, .01]);
     att('Spine2', mesh(KGEO.scale(), M('T'), -.12, 0, 0, .85, .85, .85), [0, .075, .192]); // a scarab gem set flat on the breastplate, instead of a plate jutting straight out like a tongue
