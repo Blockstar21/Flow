@@ -2372,8 +2372,11 @@ function slabGeo(w, h, d, sd = 2) { // a rounded stone slab: a box with soft edg
   return smoothNormals(g);
 }
 function padMesh(kind) {
-  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : KGEO.shell().clone().scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); // dome over the shoulder, open side toward the elbow
-  const m = { rock: gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true }), shell: gm('shell', { color: 0x5ec8d8, roughness: .25, metalness: .4, envMapIntensity: 1.2 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
+  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : kind === 'shell' ? kg('scallopPad', () => { // a scallop seashell: ribs fanning out from the top with a scalloped rim, instead of a smooth plain dome
+      const g = KGEO.shell().clone(), q = g.attributes.position; let ymax = -1e9, ymin = 1e9; for (let i = 0; i < q.count; i++) { ymax = Math.max(ymax, q.getY(i)); ymin = Math.min(ymin, q.getY(i)); }
+      for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), t = (ymax - y) / (ymax - ymin), rib = 1 + (.07 * Math.pow(Math.abs(Math.cos(a * 5.5)), 2.5) - .03) * Math.min(1, t * 1.6); q.setXYZ(i, x * rib, y + .012 * Math.pow(Math.abs(Math.cos(a * 5.5)), 2) * t * t, z * rib); }
+      g.computeVertexNormals(); return g.scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); }) : KGEO.shell().clone().scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); // dome over the shoulder, open side toward the elbow
+  const m = { rock: gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true }), shell: gm('shell', { color: 0x8ed8e2, emissive: 0x0a2a34, roughness: .18, metalness: .35, envMapIntensity: 1.3 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
   return new THREE.Mesh(geo, m);
 }
 function headMesh(kind, elCol) {
