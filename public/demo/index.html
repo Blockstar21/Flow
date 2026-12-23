@@ -2430,6 +2430,10 @@ function hoodGeo() { return kg('hoodc', () => {
     if (v.z < 0) { const b = -v.z / R; v.z *= 1 + .22 * b; v.y -= .045 * b * deep; }
     const w = Math.max(0, v.z / R) * Math.max(0, v.y / R); v.y += .02 * w * w; v.z += .018 * w * w;
     p.setXYZ(i, v.x, v.y, v.z); }
+  { // open the front so the face shows: drop the triangles over the face, so the hood frames it instead of covering it like an egg
+    const idx = g.index.array, keep = [], c = new V3(), a = new V3(), b = new V3(), d = new V3();
+    for (let i = 0; i < idx.length; i += 3) { a.fromBufferAttribute(p, idx[i]); b.fromBufferAttribute(p, idx[i + 1]); d.fromBufferAttribute(p, idx[i + 2]); c.copy(a).add(b).add(d).multiplyScalar(1 / 3).normalize(); const ex = c.x / .62, ey = (c.y + .18) / .78; if (c.z > .25 && ex * ex + ey * ey < 1) continue; keep.push(idx[i], idx[i + 1], idx[i + 2]); }
+    g.setIndex(keep); }
   g.computeVertexNormals();
   const hem = []; for (let ix = 0; ix < WS; ix++) hem.push(new V3().fromBufferAttribute(p, HS * (WS + 1) + ix));
   return mergeKeep([g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hem, true, 'centripetal'), 96, .007, 8, true)]);
@@ -2584,7 +2588,7 @@ function kitBuild(f, att) {
     if (el === 'light') att('Head', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.75, .8, 1.75), [0, .1, 0]);
   } else if (el === 'sand') {
     att('Head', mesh(KGEO.mask(), M('cloth'), 0, 0, 0, 1.04, 1, 1.04), [0, .055, .01]);
-    att('Spine2', mesh(KGEO.scale(), M('T'), Math.PI / 2, 0, 0, 1.2, 1.2, 1.2), [0, .06, .14]);
+    att('Spine2', mesh(KGEO.scale(), M('T'), Math.PI / 2, 0, 0, 1.2, 1.2, 1.2), [0, .075, .185]);
     both(s => { for (let i = 0; i < 3; i++) att(s + 'ForeArm', mesh(KGEO.band(), M('cloth'), (i - 1) * .25, 0, 0, 1.05, 1.4, 1.05), [0, .05 + i * .05, 0]); });
     ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), M('cloth'), -.1, a, 0, 1.2, 1.5, .6));
   }
@@ -2622,7 +2626,7 @@ function gearUp(f) {
     bp.add(new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 8, 28, Math.PI * .9).rotateX(Math.PI / 2).rotateY(Math.PI * .05).scale(1.05, 1, .75).translate(0, .095, .01), pm));
     att('Spine2', bp, [0, .03, .01], 1.2);
   } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
-  const CUIR = { zeus: [0xe2b84a, .26, .85, 0], light: [0xf2dc96, .26, .85, 0], fire: [0xa8200e, .32, .7, 0x3a0600], water: [0xbfe6f4, .18, .55, 0x0a2230], poseidon: [0x1f8f86, .22, .7, 0x02201c], shadow: [0x1a1424, .3, .6, 0x14062a] }, CU = CUIR[f.el];
+  const CUIR = { zeus: [0xe2b84a, .26, .85, 0], light: [0xf2dc96, .26, .85, 0], fire: [0xa8200e, .32, .7, 0x3a0600], air: [0xf2a63a, .4, .25, 0x2a1200], sand: [0xb8873e, .38, .6, 0x1a0e00], water: [0xbfe6f4, .18, .55, 0x0a2230], poseidon: [0x1f8f86, .22, .7, 0x02201c], shadow: [0x1a1424, .3, .6, 0x14062a] }, CU = CUIR[f.el];
   if (CU) { // a sculpted cuirass over the chest (gold for Zeus and Light, red steel for Fire, pearl for Water, sea-green bronze for Sea, black lacquer for Shadow) over the chest, with a centre ridge, a rolled collar and rims over the shoulders, so the boxy vest straps underneath no longer show
     const gc = gm('cuirass-' + f.el, { color: new THREE.Color(CU[0]).convertSRGBToLinear(), roughness: CU[1], metalness: CU[2], emissive: new THREE.Color(CU[3]), side: THREE.DoubleSide }), bp = new THREE.Group();
     const shell = new THREE.SphereGeometry(.16, 44, 24, Math.PI / 2 - 1.3, 2.6, .38, 1.5).scale(1.14, 1.08, .84), q = shell.attributes.position;
