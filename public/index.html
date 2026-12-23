@@ -2864,6 +2864,26 @@ function tuckPose(f, b, k) {
   const lF = _cp5.copy(fwd).multiplyScalar(.25).addScaledVector(up, -.95).addScaledVector(side, -.12).normalize(), rF = _cp6.copy(fwd).multiplyScalar(.25).addScaledVector(up, -.95).addScaledVector(side, .12).normalize();
   BONE_W = k * .85; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lF); pointBone(B.rFore, B.rHand, rF); BONE_W = 1;
 }
+// riding: low and side-on with the knees bent and the arms out for balance, swaying with the board (dash surfs and element travel on a rock, sand, metal, wave or vine board)
+function surfPose(f, b, w) {
+  const sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+    const t = GT.value * 6 + (f._ph || 0); b.g.position.y -= .22 * w; b.g.rotation.z += Math.sin(t) * .06 * w;
+    if (sb.hips) rotW(sb.hips, UP, .55 * w); if (sb.sp1) rotW(sb.sp1, UP, -.3 * w);
+    rotW(sb.lUp, side, -.75 * w); rotW(sb.lLeg, side, 1.25 * w); rotW(sb.rUp, side, -.2 * w); rotW(sb.rLeg, side, 1.1 * w); rotW(sb.lFoot, side, -.35 * w); rotW(sb.rFoot, side, -.4 * w);
+    const lA = _cp3.copy(side).multiplyScalar(.9).add(_cp5.set(0, .1, 0)).addScaledVector(fwd, .35).normalize(), rA = _cp4.copy(side).multiplyScalar(-.9).add(_cp5.set(0, -.05, 0)).addScaledVector(fwd, -.3).normalize();
+    BONE_W = w * .85; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA); pointBone(B.rFore, B.rHand, rA); BONE_W = 1;
+}
+// hovering travel (Air's wind glide, Shadow's shade drift): the legs drift together behind, the body leans into the glide and the arms trail back
+function hoverPose(f, b, w) {
+  const sb = styleBones(b), B = b.bones, t = GT.value * 2.2 + (f._ph || 0); b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  b.g.rotation.x += .2 * w; b.g.position.y += Math.sin(t) * .05 * w;
+  rotW(sb.lUp, side, (.1 + Math.sin(t) * .06) * w); rotW(sb.rUp, side, (.28 - Math.sin(t) * .06) * w); rotW(sb.lLeg, side, .35 * w); rotW(sb.rLeg, side, .6 * w); rotW(sb.lFoot, side, .55 * w); rotW(sb.rFoot, side, .55 * w);
+  if (sb.neck) rotW(sb.neck, side, -.25 * w);
+  const lA = _cp3.copy(fwd).multiplyScalar(-.6).addScaledVector(side, .55).add(_cp5.set(0, -.5, 0)).normalize(), rA = _cp4.copy(fwd).multiplyScalar(-.6).addScaledVector(side, -.55).add(_cp5.set(0, -.5, 0)).normalize();
+  BONE_W = w * .75; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA); pointBone(B.rFore, B.rHand, rA); BONE_W = 1;
+}
 // dash moves get a body to match: a fire jet flies head-first like a rocket with the arms swept back, a wave or sand surf rides low and side-on with the arms out for balance, and Metal's rail charge drops a shoulder and drives the head down
 function dashPose(f, b, w) {
   const sb = styleBones(b), B = b.bones, da = f.dashA || {}, kind = da.trail === 'fire' ? 'jet' : (da.ram && (f.el === 'metal' || f.el === 'iron')) ? 'charge' : 'surf';
@@ -2875,12 +2895,7 @@ function dashPose(f, b, w) {
     if (sb.neck) rotW(sb.neck, side, -.55 * w);
     const lA = _cp3.copy(fwd).multiplyScalar(-.85).addScaledVector(side, .35).add(_cp5.set(0, -.35, 0)).normalize(), rA = _cp4.copy(fwd).multiplyScalar(-.85).addScaledVector(side, -.35).add(_cp5.set(0, -.35, 0)).normalize();
     BONE_W = w * .85; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA); pointBone(B.rFore, B.rHand, rA); BONE_W = 1;
-  } else if (kind === 'surf') {
-    const t = GT.value * 6 + (f._ph || 0); b.g.position.y -= .22 * w; b.g.rotation.z += Math.sin(t) * .06 * w;
-    if (sb.hips) rotW(sb.hips, UP, .55 * w); if (sb.sp1) rotW(sb.sp1, UP, -.3 * w);
-    rotW(sb.lUp, side, -.75 * w); rotW(sb.lLeg, side, 1.25 * w); rotW(sb.rUp, side, -.2 * w); rotW(sb.rLeg, side, 1.1 * w); rotW(sb.lFoot, side, -.35 * w); rotW(sb.rFoot, side, -.4 * w);
-    const lA = _cp3.copy(side).multiplyScalar(.9).add(_cp5.set(0, .1, 0)).addScaledVector(fwd, .35).normalize(), rA = _cp4.copy(side).multiplyScalar(-.9).add(_cp5.set(0, -.05, 0)).addScaledVector(fwd, -.3).normalize();
-    BONE_W = w * .85; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA); pointBone(B.rFore, B.rHand, rA); BONE_W = 1;
+  } else if (kind === 'surf') { surfPose(f, b, w);
   } else {
     b.g.rotation.x += .38 * w; b.g.position.y -= .12 * w;
     if (sb.sp1) rotW(sb.sp1, UP, .45 * w); if (sb.spine) rotW(sb.spine, side, .15 * w); if (sb.neck) rotW(sb.neck, side, -.35 * w);
@@ -3568,7 +3583,8 @@ class F {
     if (b.model) {
       const air = !this.grounded;
       const t = { Idle: 0, Walk: 0, Run: 0 };
-      if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
+      const T0 = TRAV[this.el], ride = T0 && (T0.board || T0.hover) && (this.travK || 0) > .35 && this.grounded && this.alive;
+      if (ride) t.Idle = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
       for (const n in t) { b.w[n] += (t[n] - b.w[n]) * Math.min(1, dt * 10); b.act[n].setEffectiveWeight(b.w[n]); }
       const STY = STYLE[this.el], rs = STY ? STY.rs : 1;
       b.act.Run.timeScale = air ? .25 : Math.max(.6, speed / 8.5) * rs;
@@ -3597,6 +3613,7 @@ class F {
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0 && this.dashA) && !this.diving && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
+      { const T1 = TRAV[this.el], k = (this.travK || 0); if (T1 && k > .01 && b.bones.rArm && !posing && !guarding && this.alive && !(this.dashT > 0)) { if (T1.board) surfPose(this, b, k); else if (T1.hover) hoverPose(this, b, k); } }
       { const pd = this.alive && !this.grounded && (this.pound || this.diving) && !(this.launched > 0) ? 1 : 0; this._pdW = (this._pdW || 0) + (pd - (this._pdW || 0)) * (1 - Math.exp(-dt * (pd ? 18 : 12))); if (this._pdW > .01 && b.bones.rArm && !posing) poundPose(this, b, this._pdW); }
       if (this.heroT > 0) { this.heroT -= dt; if (this.mv && this.mv.lengthSq() > .3) this.heroT = Math.min(this.heroT, .2); if (this.alive && this.grounded && b.bones.rArm && !posing) heroLandPose(this, b); }
       { const ds = this.alive && this.dashT > 0 && this.dashA && !(this.launched > 0) ? 1 : 0; this._dsW = (this._dsW || 0) + (ds - (this._dsW || 0)) * (1 - Math.exp(-dt * (ds ? 16 : 9))); if (this._dsW > .01 && b.bones.rArm) dashPose(this, b, this._dsW); }
