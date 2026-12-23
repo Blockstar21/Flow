@@ -2532,6 +2532,8 @@ const KGEO = {
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
   lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
+  crag: () => kg('crag', () => { const g = rockGeo(.05, .3, 7.3, 2).scale(.75, 2.1, .6), p = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = g.boundingBox.max.y - y0; // a jagged stone shard that narrows to a broken point, for Earth's crown
+    for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - y0) / h, k = 1 - t * t * .78; p.setXYZ(i, p.getX(i) * k, p.getY(i) - y0, p.getZ(i) * k); } g.computeVertexNormals(); return g; }),
   disk2: () => kg('disk2', () => new THREE.RingGeometry(.05, .09, 20))
 };
 // bake every kit piece on a bone into one mesh per material, so a fully kitted fighter costs a handful of draw calls on phones
@@ -2568,7 +2570,7 @@ function kitBuild(f, att) {
   const T = ELS[el] ? (ELS[el].type || el) : el;
   if (el === 'earth') {
     att('Head', mesh(KGEO.band(), M('rock'), 0, 0, 0, 1.75, 1.6, 1.75), [0, .1, 0]);
-    for (let i = 0; i < 4; i++) att('Head', mesh(KGEO.lump(), M('rock'), i, i, 0, .55, .7, .55), [Math.sin(i * 1.57 + .8) * .1, .15, Math.cos(i * 1.57 + .8) * .1]);
+    { const cr = new THREE.Group(), hs = [.75, 1, .85, 1.25, .85, 1, .75, .65, .6]; for (let i = 0; i < 9; i++) { const a = (i - 4) * .5, c = mesh(KGEO.crag(), M('rock'), -.12 - Math.abs(i - 4) * .03, a, (i % 2 - .5) * .14, 1, hs[i], 1); c.position.set(Math.sin(a) * .1, 0, Math.cos(a) * .1 - .005); cr.add(c); } att('Head', cr, [0, .1, 0]); } // a crown of jagged stone shards, tallest at the brow, instead of four round knobs
     both(s => att(s + 'Leg', mesh(KGEO.lump(), M('rock'), .4, 0, 0, 1.1, 1, .8), [0, .03, .07]));
     ring('Hips', 5, .17, -.02, (i, a) => mesh(KGEO.tasset(), M('rock'), 0, a, 0, 1.1, 1, 1.4));
     const sl = mesh(KGEO.slab(), M('rock'), .1, 0, 0); att('Spine2', sl, [0, .07, -.16]); att('Spine2', mesh(KGEO.slab(), M('moss'), .1, 0, 0, .95, .2, .95), [0, .23, -.16]);
