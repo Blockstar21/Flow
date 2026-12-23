@@ -2668,7 +2668,7 @@ function gearUp(f) {
   const att = (bn, mesh, p, sc = 1) => { const bo = findBone(b.root, bn); if (!bo) return null; mesh.position.set(p[0] * S, p[1] * S, p[2] * S); mesh.scale.multiplyScalar(S * sc); mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); bo.add(mesh); return mesh; };
   b.root.scale.set(...O.build);
   const pads = SG.pads !== undefined ? SG.pads : O.pads;
-  if (pads) for (const side of ['Left', 'Right']) att(side + 'Arm', padMesh(pads), [0, .04, 0], pads === 'rock' ? 1.9 : 1.6);
+  if (pads) for (const side of ['Left', 'Right']) att(side + 'Arm', padMesh(pads), [0, .04, 0], pads === 'rock' ? 1.9 : pads === 'gold' || pads === 'chrome' ? 1.38 : 1.6); // metal shoulder guards sized to the shoulder, so they frame the arm instead of swallowing it
   if (f.el === 'earth') for (const side of ['Left', 'Right']) att(side + 'ForeArm', padMesh('rock'), [0, .12, 0], 1.25);
   if (f.el === 'air') att('Neck', new THREE.Mesh(new THREE.TorusGeometry(.1, .04, 14, 40).rotateX(Math.PI / 2), gm('scarf', { color: 0xdfe8ee, roughness: .9 })), [0, .02, 0]);
   if (O.chest === 'rock') if (f.el === 'metal') { // a curved steel breastplate that wraps the chest, with a raised centre ridge and a rolled collar, instead of a flat panel
