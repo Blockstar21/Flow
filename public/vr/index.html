@@ -2324,7 +2324,7 @@ function capeGeo(w, h) {
 function capeMat(col, em, trim) {
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(col).convertSRGBToLinear().lerp(new THREE.Color(col), .35), emissive: em, emissiveIntensity: em ? .8 : 0, roughness: .8, side: THREE.DoubleSide });
   const tc = new THREE.Color(trim).convertSRGBToLinear();
-  m.onBeforeCompile = sh => { sh.uniforms.uTrim = { value: tc }; sh.fragmentShader = 'uniform vec3 uTrim;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float yy = vUv.y; diffuseColor.rgb *= mix(.72, 1.06, smoothstep(1., .35, yy)); float band = smoothstep(.115, .1, yy) * smoothstep(.03, .045, yy); diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, band * .9); diffuseColor.rgb *= 1. - smoothstep(.03, .0, yy) * .4; }'); };
+  m.onBeforeCompile = sh => { sh.uniforms.uTrim = { value: tc }; sh.fragmentShader = 'uniform vec3 uTrim;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float uu = vUv.x * 2. - 1., tt = 1. - vUv.y, fv = sin(uu * 10.996 + .6); diffuseColor.rgb *= 1. - .26 * max(0., fv) * (.25 + tt) + .08 * max(0., -fv) * tt; }\n  { float yy = vUv.y; diffuseColor.rgb *= mix(.72, 1.06, smoothstep(1., .35, yy)); float band = smoothstep(.115, .1, yy) * smoothstep(.03, .045, yy); diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, band * .9); diffuseColor.rgb *= 1. - smoothstep(.03, .0, yy) * .4; }'); };
   m.customProgramCacheKey = () => 'cape';
   m.defines = { USE_UV: '' };
   return m;
