@@ -2570,7 +2570,7 @@ function kitBuild(f, att) {
     both((s, sd) => { for (let i = 0; i < 3; i++) att(s + 'Hand', mesh(KGEO.cone(), M('glow'), 0, 0, 0, .55, 1.4, .55), [(i - 1) * .022, .06, .015]); });
   } else if (el === 'light' || el === 'zeus') {
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) att('Spine2', mesh(KGEO.feather(), M('feather'), -.3, sd * .45, sd * (.75 + i * .24), 1.5, 1.9 - i * .17, 1.5), [sd * .07, .17, -.22]);
-    att('Spine2', mesh(el === 'zeus' ? KGEO.bolt() : KGEO.disc(), M('glow'), 0, 0, 0, el === 'zeus' ? 1.1 : 1, el === 'zeus' ? 1.1 : 1, 1), [0, .06, .15]);
+    att('Spine2', mesh(el === 'zeus' ? KGEO.bolt() : KGEO.disc(), M('glow'), 0, 0, 0, el === 'zeus' ? 1.1 : 1, el === 'zeus' ? 1.1 : 1, 1), [0, .075, .185]);
     if (el === 'light') att('Head', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.75, .8, 1.75), [0, .1, 0]);
   } else if (el === 'sand') {
     att('Head', mesh(KGEO.mask(), M('cloth'), 0, 0, 0, 1.04, 1, 1.04), [0, .055, .01]);
@@ -2613,6 +2613,15 @@ function gearUp(f) {
     bp.add(new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 8, 28, Math.PI * .9).rotateX(Math.PI / 2).rotateY(Math.PI * .05).scale(1.05, 1, .75).translate(0, .095, .01), pm));
     att('Spine2', bp, [0, .03, .01], 1.2);
   } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
+  if (f.el === 'zeus' || f.el === 'light') { // a sculpted gold cuirass over the chest, with a centre ridge, a rolled collar and rims over the shoulders, so the boxy vest straps underneath no longer show
+    const gc = gm('cuirass-' + f.el, { color: new THREE.Color(f.el === 'zeus' ? 0xe2b84a : 0xf2dc96).convertSRGBToLinear(), roughness: .26, metalness: .85, side: THREE.DoubleSide }), bp = new THREE.Group();
+    const shell = new THREE.SphereGeometry(.16, 44, 24, Math.PI / 2 - 1.3, 2.6, .38, 1.5).scale(1.14, 1.08, .84), q = shell.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); q.setZ(i, z + .012 * Math.exp(-x * x / .0009) * (z > 0 ? 1 : 0) + .008 * Math.exp(-((Math.abs(x) - .055) ** 2) / .0012) * Math.exp(-((y + .01) ** 2) / .004)); }
+    shell.computeVertexNormals(); bp.add(new THREE.Mesh(shell, gc));
+    bp.add(new THREE.Mesh(new THREE.TorusGeometry(.1, .013, 10, 30, Math.PI * 1.05).rotateX(Math.PI / 2).rotateY(Math.PI * -.025).scale(.75, 1, .62).translate(0, .158, .012), gc));
+    for (const sd of [-1, 1]) bp.add(new THREE.Mesh(new THREE.TorusGeometry(.075, .011, 8, 22, Math.PI * .9).rotateZ(Math.PI * .05).rotateY(Math.PI / 2).translate(sd * .115, .07, 0), gc));
+    att('Spine2', bp, [0, .045, .012], 1.2);
+  }
   const bracers = SG.bracers || O.bracers;
   if (bracers) for (const side of ['Left', 'Right']) att(side + 'ForeArm', new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .17, 10), gm('ember', { color: 0x2a1008, emissive: 0xff5a10, emissiveIntensity: 1.4, roughness: .5 })), [0, .14, 0]);
   const head = SG.head !== undefined ? SG.head : O.head;
