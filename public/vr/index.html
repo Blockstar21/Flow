@@ -2507,7 +2507,10 @@ const KGEO = {
     for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), t = -y / .26; q.setXYZ(i, x * (1 - t * .45), y, Math.sin(t * 2.4) * .025 + Math.cos(x * 40) * .006); }
     g.computeVertexNormals(); return g; }),
   bead: () => kg('bead', () => new THREE.SphereGeometry(.018, 14, 10)),
-  disc: () => kg('disc', () => new THREE.CylinderGeometry(.06, .06, .015, 20).rotateX(Math.PI / 2)),
+  disc: () => kg('disc', () => { // a domed medallion: a raised lens face inside a rolled bezel rim, instead of a flat coin
+    const P = [], V = (x, y) => new THREE.Vector2(x, y); P.push(V(0, -.0075)); P.push(V(.058, -.0075)); P.push(V(.062, -.004)); P.push(V(.063, .003)); P.push(V(.06, .0075)); P.push(V(.054, .0075));
+    for (let i = 0; i <= 10; i++) { const t = i / 10, r = .052 * (1 - t); P.push(V(r, .0075 + .016 * Math.sqrt(1 - Math.pow(1 - t, 2) * 1) * (t < 1 ? 1 : 1) * (1 - Math.pow(r / .052, 2) * .25))); }
+    return new THREE.LatheGeometry(P, 36).rotateX(Math.PI / 2); }),
   mask: () => kg('mask', () => new THREE.SphereGeometry(.112, 16, 10, -Math.PI * .45, Math.PI * .9, Math.PI * .38, Math.PI * .32)),
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
