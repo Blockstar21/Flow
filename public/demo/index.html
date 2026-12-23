@@ -2677,7 +2677,7 @@ function gearUp(f) {
   eyeM.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(-mvPosition.xyz) * .06, 1.);'); };
   eyeM.customProgramCacheKey = () => 'eyeglow';
   b.eyes = eyeM;
-  for (const s of [-1, 1]) att('Head', new THREE.Mesh(new THREE.SphereGeometry(.012, 14, 8).scale(1.8, .6, .6).rotateZ(-s * .2), eyeM), [s * .03, .102, .095]); // almond eye lights
+  b.eyeMs = []; for (const s of [-1, 1]) { const em = att('Head', new THREE.Mesh(new THREE.SphereGeometry(.012, 14, 8).scale(1.8, .6, .6).rotateZ(-s * .2), eyeM), [s * .03, .102, .095]); if (em) { em.userData.sy = em.scale.y; b.eyeMs.push(em); } } // almond eye lights
   // cape / robe
   const cp = O.cape || (SG.cape !== undefined ? { col: SG.cape, w: .42, h: .7 } : null);
   if (cp) {
@@ -3119,6 +3119,10 @@ function styleTick(f, dt, speed, busy) {
 function gearTick(f, dt, speed) {
   const b = f.body; if (!b.model) return;
   if (b.eyes) b.eyes.opacity = f.aura >= 100 ? .85 + Math.sin(GT.value * 8) * .15 : .62 + f.aura / 100 * .23;
+  // the eyes blink now and then, squint shut for a moment when hit, and stay wide while Aura is full
+  if (b.eyeMs && b.eyeMs.length) { f._blT = (f._blT == null ? 1 + Math.random() * 3 : f._blT) - dt; if (f._blT < -.13) f._blT = 2.2 + Math.random() * 3.5 + (Math.random() < .2 ? -2 : 0);
+    const bl = f._blT < 0 ? Math.sin(-f._blT / .13 * Math.PI) : 0, sq = f.flinch > 0 ? Math.min(1, f.flinch / .12) * .75 : 0, open = Math.max(.08, (1 - Math.max(bl, sq)) * (f.aura >= 100 ? 1.25 : 1) * (f.alive ? 1 : .15));
+    for (const m of b.eyeMs) m.scale.y = m.userData.sy * open; }
   if (b.glowK) b.glowK.value = f.aura >= 100 ? 1.1 + Math.sin(GT.value * 8) * .35 : .12 + f.aura / 100 * .45;
   if (b.hammer) b.hammer.visible = !projs.some(q => q.o === f && q.a.ret);
   if (b.cape) {
