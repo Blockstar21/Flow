@@ -2359,7 +2359,12 @@ function rockGeo(r, k = .22, sd = 1, det = 3) {
   const cuts = []; for (let j = 0; j < 6; j++) { const a = sd * 2.39 + j * 2.1, b = Math.sin(sd * 1.7 + j * 1.3) * 1.2; cuts.push([new V3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), r * (.78 + .12 * Math.sin(sd + j * 3.7))]); }
   for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); n.copy(v).normalize(); const c = crag(n, sd); v.multiplyScalar(1 + c * k);
     for (const [pn, d] of cuts) { const t = v.dot(pn); if (t > d) v.addScaledVector(pn, d - t); } // chiselled faces
-    v.y *= .92; q.setXYZ(i, v.x, v.y, v.z); const sh = .72 + Math.max(-.3, Math.min(.35, c * .9)) + Math.sin(n.x * 21 + n.z * 17 + sd) * .05; col[i * 3] = sh * 1.04; col[i * 3 + 1] = sh; col[i * 3 + 2] = sh * .94; }
+    let cut = 0; for (const [pn, d] of cuts) cut = Math.max(cut, 1 - Math.min(1, Math.abs(v.dot(pn) - d) / (r * .06)));
+    v.y *= .92; q.setXYZ(i, v.x, v.y, v.z);
+    // stone colouring: layered strata, dark crevices, pale chipped edges on the cut faces and moss settling on the tops
+    const strata = Math.sin(v.y / r * 9 + Math.sin(n.x * 5 + sd) * 1.4) * .07, crev = Math.min(0, c) * 1.3, sh = .7 + Math.max(-.38, Math.min(.32, c * .8 + crev)) + strata + cut * .16 + Math.sin(n.x * 21 + n.z * 17 + sd) * .04;
+    const moss = Math.max(0, Math.min(1, (n.y - .55) * 3.2 + Math.sin(n.x * 13 + n.z * 11 + sd * 3) * .35)) * (1 - cut);
+    col[i * 3] = sh * 1.05 * (1 - moss * .55); col[i * 3 + 1] = sh * (1 - moss * .55) + moss * .5; col[i * 3 + 2] = sh * .92 * (1 - moss * .7) + moss * .08; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return smoothNormals(g);
 }
@@ -2369,12 +2374,15 @@ function slabGeo(w, h, d, sd = 2) { // a rounded stone slab: a box with soft edg
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return smoothNormals(g);
 }
+// stone for Earth's armor: grey-brown rock whose vertex colours carry the strata, crevices, chipped edges and moss
+function rockvMat() { if (GEARM.rockv) return GEARM.rockv;
+  return GEARM.rockv = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x857a70).convertSRGBToLinear(), roughness: .92, vertexColors: true }); }
 function padMesh(kind) {
-  const geo = kind === 'rock' ? rockGeo(.12, .36, 1.3) : kind === 'shell' ? kg('scallopPad', () => { // a scallop seashell: ribs fanning out from the top with a scalloped rim, instead of a smooth plain dome
+  const geo = kind === 'rock' ? rockGeo(.12, .42, 1.3, 4) : kind === 'shell' ? kg('scallopPad', () => { // a scallop seashell: ribs fanning out from the top with a scalloped rim, instead of a smooth plain dome
       const g = KGEO.shell().clone(), q = g.attributes.position; let ymax = -1e9, ymin = 1e9; for (let i = 0; i < q.count; i++) { ymax = Math.max(ymax, q.getY(i)); ymin = Math.min(ymin, q.getY(i)); }
       for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), t = (ymax - y) / (ymax - ymin), rib = 1 + (.07 * Math.pow(Math.abs(Math.cos(a * 5.5)), 2.5) - .03) * Math.min(1, t * 1.6); q.setXYZ(i, x * rib, y + .012 * Math.pow(Math.abs(Math.cos(a * 5.5)), 2) * t * t, z * rib); }
       g.computeVertexNormals(); return g.scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); }) : KGEO.shell().clone().scale(1.1, 1.1, 1.1).rotateX(Math.PI).translate(0, .06, 0); // dome over the shoulder, open side toward the elbow
-  const m = { rock: gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true }), shell: gm('shell', { color: 0x8ed8e2, emissive: 0x0a2a34, roughness: .18, metalness: .35, envMapIntensity: 1.3 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
+  const m = { rock: rockvMat(), shell: gm('shell', { color: 0x8ed8e2, emissive: 0x0a2a34, roughness: .18, metalness: .35, envMapIntensity: 1.3 }), gold: gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 }), jade: gm('jade', { color: 0x2f9e6a, roughness: .2, metalness: .3 }), chrome: gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) }[kind];
   return new THREE.Mesh(geo, m);
 }
 function headMesh(kind, elCol) {
@@ -2633,7 +2641,7 @@ function gearUp(f) {
     bp.add(new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .2, 10).scale(1, 1, 1.4).translate(0, -.02, .118), pm));
     bp.add(new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 8, 28, Math.PI * .9).rotateX(Math.PI / 2).rotateY(Math.PI * .05).scale(1.05, 1, .75).translate(0, .095, .01), pm));
     att('Spine2', bp, [0, .03, .01], 1.2);
-  } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
+  } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), rockvMat()), [0, .06, .12], 1.35);
   const CUIR = { zeus: [0xe2b84a, .26, .85, 0], light: [0xf2dc96, .26, .85, 0], fire: [0xa8200e, .32, .7, 0x3a0600], air: [0xf2a63a, .4, .25, 0x2a1200], sand: [0xb8873e, .38, .6, 0x1a0e00], water: [0xbfe6f4, .18, .55, 0x0a2230], poseidon: [0x1f8f86, .22, .7, 0x02201c], shadow: [0x1a1424, .3, .6, 0x14062a] }, CU = CUIR[f.el];
   if (CU) { // a sculpted cuirass over the chest (gold for Zeus and Light, red steel for Fire, pearl for Water, sea-green bronze for Sea, black lacquer for Shadow) over the chest, with a centre ridge, a rolled collar and rims over the shoulders, so the boxy vest straps underneath no longer show
     const gc = gm('cuirass-' + f.el, { color: new THREE.Color(CU[0]).convertSRGBToLinear(), roughness: CU[1], metalness: CU[2], emissive: new THREE.Color(CU[3]), side: THREE.DoubleSide }), bp = new THREE.Group();
