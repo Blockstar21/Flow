@@ -2407,7 +2407,7 @@ function kitMat(el, k, sk) {
   const H = pal || HPAL[el] || HPAL.air, L = h => new THREE.Color(h).convertSRGBToLinear(), ec = L(pal && pal.G || (ELS[el] ? ELS[el].col : 0xffffff));
   const o = {
     P: { color: L(H.P), roughness: .45, metalness: H.am * .7 }, S: { color: L(H.S), roughness: .6, metalness: H.am * .3 }, D: { color: L(H.D), roughness: .5, metalness: .4 },
-    T: { color: L(H.T), roughness: .36, metalness: .75 }, sash: { color: L(H.S), roughness: .85, metalness: .05, side: THREE.DoubleSide }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
+    T: { color: L(H.T), roughness: .36, metalness: .75 }, leather: { color: L(0x4a2c1a), roughness: .62, metalness: .1 }, sash: { color: L(H.S), roughness: .85, metalness: .05, side: THREE.DoubleSide }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
     rock: { color: L(0x6e5a48), roughness: .88 }, moss: { color: L(0x3f6a2a), roughness: .9 }, bark: { color: L(0x4a3424), roughness: .95 },
     leaf: { color: L(0x3f8a34), roughness: .7, side: THREE.DoubleSide }, wood: { color: L(0x5a3a22), roughness: .7 }, cloth: { color: L(H.P), roughness: .9, side: THREE.DoubleSide },
     ember: { color: L(0x2a1008), emissive: L(0xff5a10), emissiveIntensity: 1.2, roughness: .5 }, pearl: { color: L(0xeaf8ff), emissive: L(0x7fd8ff), emissiveIntensity: .9, roughness: .15 },
@@ -2606,9 +2606,12 @@ function kitBuild(f, att) {
     both((s, sd) => att('Head', mesh(KGEO.braid(), M('beard'), Math.PI + .2, 0, sd * .15, .9, 1.1, .9), [sd * .03, -.03, .1]));
     ring('Neck', 9, .115, -.03, (i, a) => mesh(KGEO.lump(), M('fur'), i, a, 0, .75, .5, .75));
     both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('steel'), 0, 0, 0, 1.28, .95, 1.28)); const r = mesh(KGEO.band(), M('rune'), 0, 0, 0, 1.45, .7, 1.45); r.position.y = .01; g.add(r); g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .045, 0], 1.25); });
-    both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('dark'), Math.PI, 0, 0, .85, 1.15, .85), [0, .15, 0]));
-    att('Hips', mesh(KGEO.band(), M('gold'), 0, 0, 0, 2.75, 2.2, 2.6), [0, .1, 0]);
-    att('Hips', mesh(KGEO.disc(), M('rune'), 0, 0, 0, .75, .75, 1), [0, .1, .16]);
+    both(s => { att(s + 'ForeArm', mesh(KGEO.cuff(), M('leather'), Math.PI, 0, 0, .72, 1, .72), [0, .16, 0]); att(s + 'ForeArm', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.02, .7, 1.02), [0, .2, 0]); });
+    // the belt of strength: a broad studded leather belt with gold edging over the waist (it hides the boxy pouches too) and a big rune buckle
+    att('Hips', mesh(KGEO.sash(), M('leather'), 0, 0, 0, 1.02, .85, 1.02), [0, .005, .005]);
+    for (const y of [-.058, .068]) att('Hips', mesh(KGEO.band(), M('gold'), 0, 0, 0, 3.4, .55, 3.25), [0, y, .02]);
+    ring('Hips', 12, .232, .005, (i, a) => mesh(KGEO.bead(), M('gold'), 0, 0, 0, .75, .75, .75));
+    { const bk = new THREE.Group(); bk.add(mesh(KGEO.disc(), M('gold'), 0, 0, 0, 1.15, 1.15, 1.4)); const rn = mesh(KGEO.disc(), M('rune'), 0, 0, 0, .78, .78, 1); rn.position.z = .012; bk.add(rn); att('Hips', bk, [0, .006, .228]); }
     ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('S') : M('fur'), -.1, a, 0, 1.15, 1.25, 1));
   }
   if (T === 'lightning' && el !== 'zeus' && el !== 'thor') att('Spine2', mesh(KGEO.bolt(), M('glow')), [0, .06, .15]);
