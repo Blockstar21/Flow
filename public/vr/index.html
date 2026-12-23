@@ -2884,6 +2884,7 @@ function sprintPose(f, b) {
   const sb = styleBones(b), w = f._sprW; b.g.updateMatrixWorld(true);
   const side = _cp2.set(Math.cos(b.g.rotation.y), 0, -Math.sin(b.g.rotation.y));
   if (sb.spine) rotW(sb.spine, side, .1 * w); if (sb.sp1) rotW(sb.sp1, side, .12 * w); if (sb.neck) rotW(sb.neck, side, -.14 * w);
+  if (sb.lArm && b.bones.lFore) { rotW(b.bones.lFore, side, -.55 * w); rotW(b.bones.rFore, side, -.55 * w); rotW(b.bones.lHand, side, -.2 * w); rotW(b.bones.rHand, side, -.2 * w); } // the elbows bend tight so the arms pump like a sprinter's instead of swinging loose
 }
 // a small puff of dust kicks up from the planted foot on each sprinting stride
 function footPuff(f, n, st = 1) {
