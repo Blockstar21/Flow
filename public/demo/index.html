@@ -2596,7 +2596,7 @@ function kitBuild(f, att) {
   } else if (el === 'fire') {
     att('Head', mesh(KGEO.helm(), M('P')), [0, .075, -.004]);
     both((s, sd) => att('Head', mesh(KGEO.horn(), M('gold'), 0, 0, -sd * .5, sd, 1, 1), [sd * .085, .13, .02]));
-    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('P'), 0, 0, 0, 1.15, .9, 1.15)); for (let i = 0; i < 3; i++) { const c = mesh(KGEO.cone(), M('gold'), (i - 1) * .5, 0, -sd * .35); c.position.set(0, .06, (i - 1) * .045); g.add(c); } g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .05, 0], 1.25); });
+    both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('P'), 0, 0, 0, 1.15, .9, 1.15)); for (let i = 0; i < 3; i++) { const c = mesh(KGEO.thorn(), M('gold'), (i - 1) * .5, 0, -sd * .35, 1.1, i === 1 ? 1.35 : 1, 1.1); c.position.set(0, .06, (i - 1) * .045); g.add(c); } const rim = mesh(KGEO.band(), M('ember'), 0, 0, 0, 1.72, .6, 1.72); rim.position.y = -.004; g.add(rim); g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .05, 0], 1.25); }); // hooked gold spikes and a glowing ember rim on Fire's shoulder guards, instead of straight cones on a plain bowl
     ring('Hips', 6, .165, -.01, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('D') : M('P'), -.12, a, 0));
     att('Spine2', mesh(KGEO.flame(), M('ember'), 0, 0, 0, 1.2, 1.2, 1), [0, .07, .185]);
   } else if (el === 'water' || el === 'poseidon') {
