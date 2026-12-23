@@ -2537,7 +2537,7 @@ const KGEO = {
     const P = [], V = (x, y) => new THREE.Vector2(x, y); P.push(V(0, -.0075)); P.push(V(.058, -.0075)); P.push(V(.062, -.004)); P.push(V(.063, .003)); P.push(V(.06, .0075)); P.push(V(.054, .0075));
     for (let i = 0; i <= 10; i++) { const t = i / 10, r = .052 * (1 - t); P.push(V(r, .0075 + .016 * Math.sqrt(1 - Math.pow(1 - t, 2) * 1) * (t < 1 ? 1 : 1) * (1 - Math.pow(r / .052, 2) * .25))); }
     return new THREE.LatheGeometry(P, 36).rotateX(Math.PI / 2); }),
-  mask: () => kg('mask', () => new THREE.SphereGeometry(.112, 16, 10, -Math.PI * .45, Math.PI * .9, Math.PI * .38, Math.PI * .32)),
+  mask: () => kg('mask', () => { const g = new THREE.SphereGeometry(.112, 48, 20, -Math.PI * .45, Math.PI * .9, Math.PI * .38, Math.PI * .32), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), k = 1 + .025 * Math.sin(a * 9 + y * 30) * Math.min(1, Math.abs(a) * 1.4) + .02 * Math.exp(-a * a / .02) * (y > 0 ? 1 : 0); q.setXYZ(i, x * k, y - .006 * Math.cos(a * 4.5) * (y < -.02 ? 1 : 0), z * k); } g.computeVertexNormals(); return g; }), // a cloth face wrap with soft folds that gather toward the sides, a ridge over the nose and a gently scalloped lower edge, instead of a smooth low-poly band
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
   lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
