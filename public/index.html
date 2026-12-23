@@ -2398,7 +2398,7 @@ function kitMat(el, k, sk) {
   const H = pal || HPAL[el] || HPAL.air, L = h => new THREE.Color(h).convertSRGBToLinear(), ec = L(pal && pal.G || (ELS[el] ? ELS[el].col : 0xffffff));
   const o = {
     P: { color: L(H.P), roughness: .45, metalness: H.am * .7 }, S: { color: L(H.S), roughness: .6, metalness: H.am * .3 }, D: { color: L(H.D), roughness: .5, metalness: .4 },
-    T: { color: L(H.T), roughness: .36, metalness: .75 }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
+    T: { color: L(H.T), roughness: .36, metalness: .75 }, sash: { color: L(H.S), roughness: .85, metalness: .05, side: THREE.DoubleSide }, glow: { color: ec.clone().multiplyScalar(.4), emissive: ec, emissiveIntensity: 1.6, roughness: .3 },
     rock: { color: L(0x6e5a48), roughness: .88 }, moss: { color: L(0x3f6a2a), roughness: .9 }, bark: { color: L(0x4a3424), roughness: .95 },
     leaf: { color: L(0x3f8a34), roughness: .7, side: THREE.DoubleSide }, wood: { color: L(0x5a3a22), roughness: .7 }, cloth: { color: L(H.P), roughness: .9, side: THREE.DoubleSide },
     ember: { color: L(0x2a1008), emissive: L(0xff5a10), emissiveIntensity: 1.2, roughness: .5 }, pearl: { color: L(0xeaf8ff), emissive: L(0x7fd8ff), emissiveIntensity: .9, roughness: .15 },
@@ -2477,6 +2477,15 @@ const KGEO = {
     const V = (x, y) => new THREE.Vector2(x, y), P = [V(.062, -.07), V(.071, -.076), V(.078, -.07), V(.082, -.06), V(.094, 0), V(.106, .056), V(.116, .064), V(.12, .072), V(.112, .078), V(.1, .07), V(.085, 0), V(.07, -.062), V(.062, -.07)];
     return new THREE.LatheGeometry(P, 28); }),
   band: () => kg('band', () => new THREE.TorusGeometry(.062, .014, 12, 36).rotateX(Math.PI / 2)),
+  sash: () => kg('sash', () => { // a wrapped cloth sash: soft rolled edges, a gentle bulge and shallow folds that run around it, so the waist reads as fabric instead of a row of boxy pouches
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10, y = (t - .5) * .15, r = .19 + Math.sin(t * Math.PI) * .008 - Math.pow(Math.abs(t - .5) * 2, 6) * .008; pts.push(new THREE.Vector2(r, y)); }
+    const g = new THREE.LatheGeometry(pts, 48), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), f = 1 + .035 * Math.sin(a * 7 + y * 28) + .015 * Math.sin(a * 13 - y * 40); q.setXYZ(i, x * f * 1.17, y + .006 * Math.sin(a * 7), z * f * (z > 0 ? 1.14 : 1.02)); }
+    g.computeVertexNormals(); return g; }),
+  sashTail: () => kg('sashTail', () => { // the knotted end of the sash: two tapering cloth tails that hang and curl slightly
+    const g = new THREE.PlaneGeometry(.07, .26, 4, 12).translate(0, -.13, 0), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), t = -y / .26; q.setXYZ(i, x * (1 - t * .45), y, Math.sin(t * 2.4) * .025 + Math.cos(x * 40) * .006); }
+    g.computeVertexNormals(); return g; }),
   bead: () => kg('bead', () => new THREE.SphereGeometry(.018, 14, 10)),
   disc: () => kg('disc', () => new THREE.CylinderGeometry(.06, .06, .015, 20).rotateX(Math.PI / 2)),
   mask: () => kg('mask', () => new THREE.SphereGeometry(.112, 16, 10, -Math.PI * .45, Math.PI * .9, Math.PI * .38, Math.PI * .32)),
@@ -2582,6 +2591,7 @@ function kitBuild(f, att) {
     ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('S') : M('fur'), -.1, a, 0, 1.15, 1.25, 1));
   }
   if (T === 'lightning' && el !== 'zeus' && el !== 'thor') att('Spine2', mesh(KGEO.bolt(), M('glow')), [0, .06, .15]);
+  if (el !== 'thor') { att('Hips', mesh(KGEO.sash(), M('sash')), [0, .005, .005]); const k = new THREE.Group(); k.add(mesh(KGEO.knot ? KGEO.knot() : new THREE.SphereGeometry(.034, 12, 10), M('sash'), 0, 0, 0, 1.2, 1, .8)); for (const sd of [-1, 1]) { const tl = mesh(KGEO.sashTail(), M('sash'), 0, 0, sd * .18); tl.position.set(sd * .02, -.01, .01); k.add(tl); } att('Hips', k, [.11, .01, .17]); }
 }
 function gearUp(f) {
   const b = f.body; if (!b.model) return;
