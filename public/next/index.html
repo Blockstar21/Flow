@@ -2529,8 +2529,8 @@ const KGEO = {
     for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), ph = a / (Math.PI * 2) * 2 + y / .06, fr = ph - Math.floor(ph), lay = .0075 * Math.pow(fr, 1.4) * (1 - Math.pow(Math.abs(y) / .06, 8)), f = 1 + lay / .19 + .022 * Math.sin(a * 7 + y * 28) + .01 * Math.sin(a * 13 - y * 40); q.setXYZ(i, x * f * 1.15, y + .005 * Math.sin(a * 7), z * f * (z > 0 ? 1.12 : 1.02)); } // the cloth winds around the waist in overlapping turns, each with a ledge where it laps the one before, instead of one smooth inflated tube
     g.computeVertexNormals(); return g; }),
   sashTail: () => kg('sashTail', () => { // the knotted end of the sash: two tapering cloth tails that hang and curl slightly
-    const g = new THREE.PlaneGeometry(.07, .26, 4, 12).translate(0, -.13, 0), q = g.attributes.position;
-    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), t = -y / .26; q.setXYZ(i, x * (1 - t * .45), y, Math.sin(t * 2.4) * .025 + Math.cos(x * 40) * .006); }
+    const g = new THREE.PlaneGeometry(.07, .26, 12, 24).translate(0, -.13, 0), q = g.attributes.position; // pleated along its length, twisting a little as it hangs, with a swallowtail cut at the end instead of a flat strip
+    for (let i = 0; i < q.count; i++) { const x0 = q.getX(i), y0 = q.getY(i), t = -y0 / .26, x = x0 * (1 - t * .35), u = x0 / .035, cut = Math.max(0, (t - .82) / .18) * (1 - Math.abs(u)) * .034, z = Math.sin(t * 2.4) * .025 + Math.sin(u * Math.PI * 1.5) * .0055 * (.4 + t), tw = t * .55, c = Math.cos(tw), sn = Math.sin(tw); q.setXYZ(i, x * c - z * sn, y0 + cut, x * sn + z * c); }
     g.computeVertexNormals(); return g; }),
   bead: () => kg('bead', () => new THREE.SphereGeometry(.018, 14, 10)),
   disc: () => kg('disc', () => { // a domed medallion: a raised lens face inside a rolled bezel rim, instead of a flat coin
