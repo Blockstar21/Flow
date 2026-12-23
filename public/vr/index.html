@@ -2647,7 +2647,7 @@ function moveFx(f, dt, speed) {
   if (f.dodgeT > 0 && f._dlx) g.rotation.z -= Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI) * .55 * f._dlx; // a sidestep leans the way it goes, a backstep leans back, a forward dodge dives
   // skid: reversing hard at speed kicks up dust
   // hard stop: let go of the stick at a run and the fighter plants a foot and brakes
-  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY(.1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
+  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY(.1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
   M.spPrev = speed;
   if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY(.1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
   // landings: a roll if you come down moving fast, a squash and dust ring after a big drop
@@ -2966,6 +2966,16 @@ function hitPose(f, b, speed) {
     lA.copy(fwd).multiplyScalar(.8).addScaledVector(side, .45).add(_cp5.set(0, -.35, 0)).normalize(); rA.copy(fwd).multiplyScalar(.8).addScaledVector(side, -.45).add(_cp5.set(0, -.35, 0)).normalize();
   }
   BONE_W = k * .6; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); BONE_W = 1;
+}
+// ice: the arms come out for balance and the knees soften; while the feet slide out from under the input the arms windmill and the body sways, and letting go on ice glides with the feet still instead of running in place
+function icePose(f, b, w, slip) {
+  const sb = styleBones(b), B = b.bones, t = GT.value * 9 + (f._ph || 0); b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  b.g.rotation.z += Math.sin(t * .45) * (.04 + .1 * slip) * w; b.g.position.y -= .05 * w;
+  rotW(sb.lUp, side, -.2 * w); rotW(sb.rUp, side, -.2 * w); rotW(sb.lLeg, side, .38 * w); rotW(sb.rLeg, side, .38 * w);
+  if (sb.sp1) rotW(sb.sp1, side, .08 * w);
+  const wm = slip * .75, lA = _cp3.copy(side).multiplyScalar(.85).add(_cp5.set(0, -.15 + Math.sin(t) * wm, 0)).addScaledVector(fwd, Math.cos(t) * wm).normalize(), rA = _cp4.copy(side).multiplyScalar(-.85).add(_cp5.set(0, -.15 + Math.sin(t + Math.PI) * wm, 0)).addScaledVector(fwd, Math.cos(t + Math.PI) * wm).normalize();
+  BONE_W = w * .7; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, _cp6.copy(lA).add(_cp5.set(0, .25, 0)).normalize()); pointBone(B.rFore, B.rHand, _cp6.copy(rA).add(_cp5.set(0, .25, 0)).normalize()); BONE_W = 1;
 }
 // braking: the lead foot plants out front, the back knee bends, the body leans back and the arms come forward for balance, then it settles into the stance
 function stopPose(f, b) {
@@ -3602,7 +3612,8 @@ class F {
       const air = !this.grounded;
       const t = { Idle: 0, Walk: 0, Run: 0 };
       const T0 = TRAV[this.el], ride = T0 && (T0.board || T0.hover) && (this.travK || 0) > .35 && this.grounded && this.alive;
-      if (ride) t.Idle = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
+      const iceG = this.grounded && this.alive && onIce(this) && !(this.slideT > 0) && !(this.dodgeT > 0); this._iceS = iceG && this.auth && speed > 2.2 && !(this.mv && this.mv.lengthSq() > .05);
+      if (ride || this._iceS) t.Idle = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
       for (const n in t) { b.w[n] += (t[n] - b.w[n]) * Math.min(1, dt * 10); b.act[n].setEffectiveWeight(b.w[n]); }
       const STY = STYLE[this.el], rs = STY ? STY.rs : 1;
       b.act.Run.timeScale = air ? .25 : Math.max(.6, speed / 8.5) * rs;
@@ -3631,6 +3642,8 @@ class F {
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0 && this.dashA) && !this.diving && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
+      { const ok = this.alive && this.grounded && onIce(this) && !posing && !guarding && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.knockT > 0), hs = Math.hypot(this.hv.x, this.hv.z), mvl = this.mv ? Math.sqrt(this.mv.lengthSq()) : 0, want = mvl * 8.5 * (this.E.spd || 1), slip = ok ? Math.min(1, (this._iceS ? hs / 5 : Math.hypot(this.hv.x - (this.mv ? this.mv.x : 0) * want, this.hv.z - (this.mv ? this.mv.z : 0) * want) / 6)) : 0;
+        this._iceW = (this._iceW || 0) + ((ok ? 1 : 0) - (this._iceW || 0)) * (1 - Math.exp(-dt * 6)); this._slip = (this._slip || 0) + (slip - (this._slip || 0)) * (1 - Math.exp(-dt * 8)); if (this._iceW > .01 && b.bones.rArm) icePose(this, b, this._iceW, this._slip); }
       if (b.bones.rArm && this.alive && !(this.knockT > 0) && !(this.launched > 0)) hitPose(this, b, speed); else this._flPrev = this.flinch;
       { const T1 = TRAV[this.el], k = (this.travK || 0); if (T1 && k > .01 && b.bones.rArm && !posing && !guarding && this.alive && !(this.dashT > 0)) { if (T1.board) surfPose(this, b, k); else if (T1.hover) hoverPose(this, b, k); } }
       { const pd = this.alive && !this.grounded && (this.pound || this.diving) && !(this.launched > 0) ? 1 : 0; this._pdW = (this._pdW || 0) + (pd - (this._pdW || 0)) * (1 - Math.exp(-dt * (pd ? 18 : 12))); if (this._pdW > .01 && b.bones.rArm && !posing) poundPose(this, b, this._pdW); }
