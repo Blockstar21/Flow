@@ -2550,7 +2550,7 @@ function kitBuild(f, att) {
     att('Head', mesh(KGEO.band(), M('T'), 0, 0, 0, 1.75, 1, 1.75), [0, .085, .005]);
     both((s, sd) => att(s + 'ForeArm', mesh(KGEO.wfin(), M('S'), 0, sd * Math.PI / 2, 0, sd, 1, 1), [0, .12, -.03]));
     ring('Hips', 12, .16, -.03, (i, a) => mesh(KGEO.scale(), i % 2 ? M('S') : M('P'), -.25, a, 0));
-    att('Spine2', mesh(KGEO.disc(), M('pearl'), 0, 0, 0, .8, .8, 1), [0, .07, .14]);
+    att('Spine2', mesh(KGEO.disc(), M('pearl'), 0, 0, 0, .8, .8, 1), [0, .075, .185]);
   } else if (el === 'air') {
     ring('Neck', 16, .085, .0, (i) => mesh(KGEO.bead(), i === 0 ? M('T') : M('wood'), 0, 0, 0, i === 0 ? 1.6 : 1, i === 0 ? 1.6 : 1, i === 0 ? 1.6 : 1));
     both(s => att(s + 'ForeArm', mesh(KGEO.cuff(), M('cloth'), 0, 0, 0, 1, 1.1, 1), [0, .17, 0]));
@@ -2618,8 +2618,9 @@ function gearUp(f) {
     bp.add(new THREE.Mesh(new THREE.TorusGeometry(.105, .012, 8, 28, Math.PI * .9).rotateX(Math.PI / 2).rotateY(Math.PI * .05).scale(1.05, 1, .75).translate(0, .095, .01), pm));
     att('Spine2', bp, [0, .03, .01], 1.2);
   } else att('Spine2', new THREE.Mesh(slabGeo(.3, .2, .07, 3), gm('rockv', { color: new THREE.Color(0x6a5644).convertSRGBToLinear(), roughness: .9, vertexColors: true })), [0, .06, .12], 1.35);
-  if (f.el === 'zeus' || f.el === 'light' || f.el === 'fire') { // a sculpted cuirass (gold for Zeus and Light, red steel for Fire) over the chest, with a centre ridge, a rolled collar and rims over the shoulders, so the boxy vest straps underneath no longer show
-    const gc = gm('cuirass-' + f.el, { color: new THREE.Color(f.el === 'zeus' ? 0xe2b84a : f.el === 'fire' ? 0xa8200e : 0xf2dc96).convertSRGBToLinear(), roughness: f.el === 'fire' ? .32 : .26, metalness: f.el === 'fire' ? .7 : .85, emissive: new THREE.Color(f.el === 'fire' ? 0x3a0600 : 0x000000), side: THREE.DoubleSide }), bp = new THREE.Group();
+  const CUIR = { zeus: [0xe2b84a, .26, .85, 0], light: [0xf2dc96, .26, .85, 0], fire: [0xa8200e, .32, .7, 0x3a0600], water: [0xbfe6f4, .18, .55, 0x0a2230], poseidon: [0x1f8f86, .22, .7, 0x02201c], shadow: [0x1a1424, .3, .6, 0x14062a] }, CU = CUIR[f.el];
+  if (CU) { // a sculpted cuirass over the chest (gold for Zeus and Light, red steel for Fire, pearl for Water, sea-green bronze for Sea, black lacquer for Shadow) over the chest, with a centre ridge, a rolled collar and rims over the shoulders, so the boxy vest straps underneath no longer show
+    const gc = gm('cuirass-' + f.el, { color: new THREE.Color(CU[0]).convertSRGBToLinear(), roughness: CU[1], metalness: CU[2], emissive: new THREE.Color(CU[3]), side: THREE.DoubleSide }), bp = new THREE.Group();
     const shell = new THREE.SphereGeometry(.16, 44, 24, Math.PI / 2 - 1.3, 2.6, .38, 1.5).scale(1.14, 1.08, .84), q = shell.attributes.position;
     for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); q.setZ(i, z + .012 * Math.exp(-x * x / .0009) * (z > 0 ? 1 : 0) + .008 * Math.exp(-((Math.abs(x) - .055) ** 2) / .0012) * Math.exp(-((y + .01) ** 2) / .004)); }
     shell.computeVertexNormals(); bp.add(new THREE.Mesh(shell, gc));
