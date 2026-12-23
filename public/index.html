@@ -2376,7 +2376,13 @@ function padMesh(kind) {
 }
 function headMesh(kind, elCol) {
   const g = new THREE.Group();
-  if (kind === 'flame') { const m = new THREE.Mesh(new THREE.ConeGeometry(.09, .34, 8).translate(0, .17, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, .3), toneMapped: false })); m.position.set(0, .14, -.02); m.rotation.x = -.4; g.add(m); g.userData.flame = m; }
+  if (kind === 'flame') { // a crest of fire: three curling flame tongues of different heights wrapped around a hot core, flickering, instead of a single eight-sided cone
+    const tongue = kg('flameTongue', () => { const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new THREE.Vector2(.075 * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * .5 + .0001), .6) * (1 - t) * (1 + .18 * Math.sin(t * 9)), t * .34)); } const geo = new THREE.LatheGeometry(pts, 18), q = geo.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), t = y / .34, tw = t * 1.6, c = Math.cos(tw), sn = Math.sin(tw); q.setXYZ(i, x * c - z * sn + Math.sin(t * 5) * .025 * t, y, (x * sn + z * c) * .8 - t * t * .05); } geo.computeVertexNormals(); return geo; });
+    const mOut = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .9, .25), toneMapped: false, transparent: true, opacity: .92 }), mIn = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, .9), toneMapped: false });
+    const m = new THREE.Group();
+    for (const [x, sc, rz, ry] of [[0, 1, 0, 0], [-.045, .68, .35, 1.2], [.045, .62, -.35, -1.1]]) { const t = new THREE.Mesh(tongue, mOut); t.position.x = x; t.scale.set(sc, sc, sc); t.rotation.set(0, ry, rz); m.add(t); }
+    const core = new THREE.Mesh(tongue, mIn); core.scale.set(.55, .6, .55); core.position.y = .005; m.add(core);
+    m.position.set(0, .14, -.02); m.rotation.x = -.4; g.add(m); g.userData.flame = m; m.material = mOut; }
   else if (kind === 'hood') { const m = new THREE.Mesh(hoodGeo(), gm('hood' + elCol, { color: elCol, roughness: .95, side: THREE.DoubleSide })); m.position.set(0, .07, -.02); m.rotation.x = -.35; g.add(m); }
   else if (kind === 'laurel' || kind === 'crown' || kind === 'icecrown' || kind === 'crest') {
     const mat = kind === 'icecrown' ? gm('ice', { color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .6, roughness: .05, flatShading: true }) : kind === 'crest' ? gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) : gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 });
@@ -2448,7 +2454,7 @@ const KGEO = {
     return mergeKeep(P); }),
   cone: () => kg('cone', () => new THREE.ConeGeometry(.025, .12, 16, 3).translate(0, .06, 0)),
   horn: () => kg('horn', () => { const c = new THREE.CatmullRomCurve3([new V3(0, 0, 0), new V3(.03, .06, -.02), new V3(.05, .1, -.08), new V3(.045, .12, -.16)]); const g = new THREE.TubeGeometry(c, 12, .016, 6); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const t = i / q.count; } return g; }),
-  helm: () => kg('helm', () => new THREE.SphereGeometry(.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * .58)),
+  helm: () => kg('helm', () => new THREE.SphereGeometry(.128, 36, 18, 0, Math.PI * 2, 0, Math.PI * .5).scale(1, .95, 1.06)),
   greathelm: () => kg('greathelm', () => { // a forged great helm: flared neck guard, a slightly tapered barrel, a rounded crown
     const V = (x, y) => new THREE.Vector2(x, y), P = [V(.001, .135), V(.05, .132), V(.085, .124), V(.108, .108), V(.118, .085), V(.121, .04), V(.123, -.04), V(.128, -.09), V(.138, -.112), V(.142, -.122), V(.132, -.124), V(.11, -.118)].reverse();
     return new THREE.LatheGeometry(P, 32); }),
@@ -2533,7 +2539,7 @@ function kitBuild(f, att) {
     ring('Hips', 5, .17, -.02, (i, a) => mesh(KGEO.tasset(), M('rock'), 0, a, 0, 1.1, 1, 1.4));
     const sl = mesh(KGEO.slab(), M('rock'), .1, 0, 0); att('Spine2', sl, [0, .07, -.16]); att('Spine2', mesh(KGEO.slab(), M('moss'), .1, 0, 0, .95, .2, .95), [0, .23, -.16]);
   } else if (el === 'fire') {
-    att('Head', mesh(KGEO.helm(), M('D')), [0, .07, 0]);
+    att('Head', mesh(KGEO.helm(), M('P')), [0, .075, -.004]);
     both((s, sd) => att('Head', mesh(KGEO.horn(), M('gold'), 0, 0, -sd * .5, sd, 1, 1), [sd * .085, .13, .02]));
     both((s, sd) => { const g = new THREE.Group(); g.add(mesh(KGEO.shell(), M('P'), 0, 0, 0, 1.15, .9, 1.15)); for (let i = 0; i < 3; i++) { const c = mesh(KGEO.cone(), M('gold'), (i - 1) * .5, 0, -sd * .35); c.position.set(0, .06, (i - 1) * .045); g.add(c); } g.rotation.x = Math.PI; att(s + 'Arm', g, [0, .05, 0], 1.25); });
     ring('Hips', 6, .165, -.01, (i, a) => mesh(KGEO.tasset(), i % 2 ? M('D') : M('P'), -.12, a, 0));
@@ -2629,7 +2635,7 @@ function gearUp(f) {
   }
   const head = SG.head !== undefined ? SG.head : O.head;
   if (head) { const h = att('Head', headMesh(head, SG.cape === 0x14141a ? 0x14141a : O.hood || 0xe8eef2), [0, 0, 0]); if (h) b.headGear = h; }
-  if (SG.flame && b.headGear && b.headGear.userData.flame) b.headGear.userData.flame.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(...SG.flame), toneMapped: false });
+  if (SG.flame && b.headGear && b.headGear.userData.flame) { const fm = new THREE.MeshBasicMaterial({ color: new THREE.Color(...SG.flame), toneMapped: false, transparent: true, opacity: .92 }), fl = b.headGear.userData.flame; fl.material = fm; fl.children.forEach((c, i) => { if (i < 3) c.material = fm; }); }
   // eyes glow with Aura
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(elCol).lerp(new THREE.Color(0xffffff), .45), toneMapped: false, transparent: true, opacity: .0, depthWrite: false });
   // the eyes sit just behind the visor glass, so they are drawn pulled 6 cm toward the camera along the view ray: they shine through the visor from the front, but the back of the head still hides them
