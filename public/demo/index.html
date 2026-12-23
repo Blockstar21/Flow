@@ -2756,7 +2756,7 @@ function moveFx(f, dt, speed) {
   // flips and rolls turn around the body's middle, not the feet
   const spin = (th, cy, ty) => { g.rotation.x += th; g.position.y += ty - cy * Math.cos(th); g.position.x -= fx * cy * Math.sin(th); g.position.z -= fz * cy * Math.sin(th); };
   if (f.flipT > 0) { f.flipT -= dt; const u = 1 - Math.max(0, f.flipT) / .55, e = u * u * (3 - 2 * u); spin(-e * Math.PI * 2, .95, .95); }
-  else if (f.rollT > 0) { f.rollT -= dt; const u = 1 - Math.max(0, f.rollT) / .42; spin(u * Math.PI * 2, .9, .9 - Math.sin(u * Math.PI) * .45); }
+  else if (f.rollT > 0) { f.rollT -= dt; const u = 1 - Math.max(0, f.rollT) / .42; spin(u * Math.PI * 2, .9, .9 - Math.sin(u * Math.PI) * .45); if (!REPLAY && gr && Math.random() < (FXK < .6 ? .45 : .85)) dust.emit(f.pos.clone().setY((f.floor || 0) + .08).add(rv(.25, 0)), new V3(-vx * .12, R(.3, .9), -vz * .12).add(rv(.4, 0)), COL.dirt2, R(.22, .38), R(.35, .5), 0, .6, 1); } // a landing roll leaves a trail of dust where the shoulders and back hit the ground
   if (f.stretchT > 0 && !(f.squashT > 0)) { f.stretchT -= dt; const q = Math.sin(Math.max(0, f.stretchT) / .2 * Math.PI) * .09; if (!M.base) M.base = g.scale.clone(); g.scale.set(M.base.x * (1 - q * .5), M.base.y * (1 + q), M.base.z * (1 - q * .5)); } else if (f.squashT > 0) { f.squashT -= dt; const q = Math.sin(Math.max(0, f.squashT) / .2 * Math.PI) * .16; if (!M.base) M.base = g.scale.clone(); g.scale.set(M.base.x * (1 + q * .6), M.base.y * (1 - q), M.base.z * (1 + q * .6)); } else if (M.base) { g.scale.copy(M.base); M.base = null; }
   // afterimages on dashes, dodges, flips and fast traversal (desktop High graphics)
   if (GHOSTS_ON && f.alive && b.model && (f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0 || (f.trav && speed > 11))) { f.ghostT = (f.ghostT || 0) - dt; if (f.ghostT <= 0) { f.ghostT = .055; spawnGhost(f); } }
@@ -5626,7 +5626,7 @@ function ledgeGrab(f, top, nx, nz) {
 }
 function ledgeMantle(f) {
   f.hangT = 0; if (!f.alive) return; const n = f.hangN || new V3();
-  f.vy = Math.sqrt(2 * 32 * Math.max(.5, f.hangTop - f.pos.y + .45)); f.kb.copy(n).multiplyScalar(4.5); f.climbT = .6; f.mantleT = .35;
+  f.vy = Math.sqrt(2 * 32 * Math.max(.5, f.hangTop - f.pos.y + .45)); f.kb.copy(n).multiplyScalar(4.5); f.climbT = .6; f.mantleT = .35; if (!REPLAY) for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(new V3(f.pos.x - n.x * .1 + R(-.3, .3), f.hangTop + .05, f.pos.z - n.z * .1 + R(-.3, .3)), new V3(n.x * R(.3, .8), R(.4, 1), n.z * R(.3, .8)), COL.dirt2, R(.16, .28), R(.3, .45), 0, .6, 1); /* pulling up over the edge kicks a little dust off the top as the knee comes over */
 }
 // hop chain: jump again within a moment of landing while sprinting and you keep your speed and build a little more, up to 3 hops
 function hopChain(f, L) {
