@@ -2924,6 +2924,18 @@ function turnStep(f, b, dt, idle) {
   rotW(sb.lUp, UP, -a * .85); rotW(sb.rUp, UP, -a * .85); if (sb.sp1) rotW(sb.sp1, UP, a * .15);
   if (f._tStep > 0) { const k = Math.sin((1 - f._tStep / .24) * Math.PI), L = f._tSide > 0; rotW(L ? sb.lUp : sb.rUp, side, -.45 * k); rotW(L ? sb.lLeg : sb.rLeg, side, .85 * k); rotW(L ? sb.lFoot : sb.rFoot, side, -.25 * k); b.g.position.y += .03 * k; }
 }
+// starting to run from a standstill: a driving first stride, the lead knee up, the back leg pushing off long behind and the opposite arm punching forward, with a kick of dust from the back foot
+function startPose(f, b) {
+  const sb = styleBones(b), B = b.bones, u = 1 - Math.max(0, f.startT) / .3, sm = x => x * x * (3 - 2 * x), w = u < .25 ? sm(u / .25) : 1 - sm((u - .25) / .75); if (w <= .01) return;
+  b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x);
+  b.g.rotation.x += .22 * w; b.g.position.y -= .06 * w;
+  rotW(sb.lUp, side, -.8 * w); rotW(sb.lLeg, side, 1.05 * w); rotW(sb.lFoot, side, -.2 * w);
+  rotW(sb.rUp, side, .5 * w); rotW(sb.rLeg, side, .3 * w); rotW(sb.rFoot, side, .45 * w);
+  if (sb.neck) rotW(sb.neck, side, -.18 * w);
+  const rA = _cp3.copy(fwd).multiplyScalar(.85).add(_cp5.set(0, -.2, 0)).addScaledVector(side, -.15).normalize(), lA = _cp4.copy(fwd).multiplyScalar(-.7).add(_cp5.set(0, -.55, 0)).addScaledVector(side, .25).normalize();
+  BONE_W = w * .75; pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, _cp6.copy(rA).add(_cp5.set(0, .6, 0)).normalize()); pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, _cp6.copy(lA).add(_cp5.set(0, .3, 0)).addScaledVector(fwd, .5).normalize()); BONE_W = 1;
+}
 // braking: the lead foot plants out front, the back knee bends, the body leans back and the arms come forward for balance, then it settles into the stance
 function stopPose(f, b) {
   const sb = styleBones(b), B = b.bones, u = 1 - f.stopT / .32, sm = x => x * x * (3 - 2 * x), e = (u < .2 ? sm(u / .2) : 1 - sm((u - .2) / .8)) * (f.stopK || 1); if (e <= .01) return;
@@ -3592,6 +3604,10 @@ class F {
       { const ds = this.alive && this.dashT > 0 && this.dashA && !(this.launched > 0) ? 1 : 0; this._dsW = (this._dsW || 0) + (ds - (this._dsW || 0)) * (1 - Math.exp(-dt * (ds ? 16 : 9))); if (this._dsW > .01 && b.bones.rArm) dashPose(this, b, this._dsW); }
       if (b.bones.rArm && !posing && this.alive) { const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); if (this.flipT > 0) { const u = 1 - this.flipT / .55; tuckPose(this, b, sm(Math.min(u / .14, (1 - u) / .22, 1))); } else if (this.rollT > 0) { const u = 1 - this.rollT / .42; tuckPose(this, b, sm(Math.min(u / .12, (1 - u) / .3, 1))); } }
       if (this.slideT > 0 && b.bones.rArm && !posing && this.alive) slidePose(this, b);
+      { const okS = this.alive && this.grounded && !air && !posing && !guarding && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0) && !(this.knockT > 0);
+        if (speed < 1) this._still = .25; else this._still = (this._still || 0) - dt;
+        if (okS && speed > 2.5 && this._still > 0 && !(this.startT > 0)) { this.startT = .3; this._still = 0; const ft = styleBones(b).rFoot; if (ft) { const pp = ft.getWorldPosition(_cp3).setY((this.floor || 0) + .06), bv = _cp4.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); for (let i = 0; i < (FXK < .6 ? 2 : 4); i++) dust.emit(pp.clone().add(rv(.1, 0)), bv.clone().multiplyScalar(R(1, 2)).add(new V3(R(-.4, .4), R(.3, .9), R(-.4, .4))), COL.dirt2, R(.18, .3), R(.3, .4), 0, .6, 1); } }
+        if (this.startT > 0) { this.startT -= dt; if (okS && b.bones.rArm && speed > 1.5) startPose(this, b); else this.startT = 0; } }
       if (this.stopT > 0) { this.stopT -= dt; if (this.grounded && !posing && b.bones.rArm && this.mv.lengthSq() < .01) stopPose(this, b); else this.stopT = 0; }
       { const gl = this.alive && !this.grounded && this.glide && !posing && !(this.launched > 0) && !(this.hangT > 0) ? 1 : 0; this._glW = (this._glW || 0) + (gl - (this._glW || 0)) * (1 - Math.exp(-dt * 8)); if (this._glW > .01 && b.bones.rArm) glidePose(this, b); }
       if (this.wallRun > 0 && !this.grounded && this.alive && !posing && b.bones.rArm) wallRunPose(this, b);
