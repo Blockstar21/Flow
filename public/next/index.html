@@ -2409,7 +2409,7 @@ function headMesh(kind, elCol) {
     for (const [x, sc, rz, ry] of [[0, 1, 0, 0], [-.045, .68, .35, 1.2], [.045, .62, -.35, -1.1]]) { const t = new THREE.Mesh(tongue, mOut); t.position.x = x; t.scale.set(sc, sc, sc); t.rotation.set(0, ry, rz); m.add(t); }
     const core = new THREE.Mesh(tongue, mIn); core.scale.set(.55, .6, .55); core.position.y = .005; m.add(core);
     m.position.set(0, .14, -.02); m.rotation.x = -.4; g.add(m); g.userData.flame = m; m.material = mOut; }
-  else if (kind === 'hood') { const m = new THREE.Mesh(hoodGeo(), gm('hood' + elCol, { color: elCol, roughness: .95, side: THREE.DoubleSide })); m.position.set(0, .07, -.02); m.rotation.x = -.35; g.add(m); }
+  else if (kind === 'hood') { const m = new THREE.Mesh(hoodGeo(), gm('hood' + elCol, { color: elCol, roughness: .95, side: THREE.FrontSide })), inn = new THREE.Mesh(hoodGeo(), gm('hoodIn' + elCol, { color: new THREE.Color(elCol).multiplyScalar(.32), roughness: 1, side: THREE.BackSide })); m.add(inn); m.position.set(0, .055, -.03); m.rotation.x = -.5; m.scale.set(.88, .92, .9); g.add(m); } // the inside of the hood is in deep shadow, so it reads as cloth around the face instead of a pale glass bubble
   else if (kind === 'laurel' || kind === 'crown' || kind === 'icecrown' || kind === 'crest') {
     const mat = kind === 'icecrown' ? gm('ice', { color: 0xd8f2ff, emissive: 0x3a90c0, emissiveIntensity: .6, roughness: .05, flatShading: true }) : kind === 'crest' ? gm('chrome', { color: 0xeef2f6, roughness: .18, metalness: .9 }) : gm('gold', { color: 0xe8b84a, roughness: .32, metalness: .85 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.105, .014, 12, 48).rotateX(Math.PI / 2), mat); ring.position.y = .1; g.add(ring);
