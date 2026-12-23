@@ -2476,7 +2476,7 @@ const KGEO = {
   greathelm: () => kg('greathelm', () => { // a forged great helm: flared neck guard, a slightly tapered barrel, a rounded crown
     const V = (x, y) => new THREE.Vector2(x, y), P = [V(.001, .135), V(.05, .132), V(.085, .124), V(.108, .108), V(.118, .085), V(.121, .04), V(.123, -.04), V(.128, -.09), V(.138, -.112), V(.142, -.122), V(.132, -.124), V(.11, -.118)].reverse();
     return new THREE.LatheGeometry(P, 32); }),
-  slit: () => kg('slit', () => new THREE.BoxGeometry(.2, .018, .03)),
+  slit: () => kg('slit', () => { const arc = Math.PI * .3; return new THREE.TorusGeometry(.118, .0075, 8, 28, arc).scale(1, 1, 2.2).rotateX(Math.PI / 2).rotateY(-Math.PI / 2 + arc / 2).translate(0, 0, -.118); }), // a narrow eye slit that follows the curve of the helm, instead of a straight bar sticking out at the sides
   tasset: () => kg('tasset', () => { // a hip plate that curves around the hip and flares out at the bottom, with a raised centre ridge and a rolled rim, instead of a flat cut-out
     const NU = 12, NV = 12, th = .012, R = .17;
     const hw = v => v < .83 ? .06 - .01 * v / .83 : .05 * (1 - (v - .83) / .17) + .0015;
