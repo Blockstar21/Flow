@@ -2524,9 +2524,9 @@ const KGEO = {
     return new THREE.LatheGeometry(P, 28); }),
   band: () => kg('band', () => new THREE.TorusGeometry(.062, .014, 12, 36).rotateX(Math.PI / 2)),
   sash: () => kg('sash', () => { // a wrapped cloth sash: soft rolled edges, a gentle bulge and shallow folds that run around it, so the waist reads as fabric instead of a row of boxy pouches
-    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10, y = (t - .5) * .15, r = .19 + Math.sin(t * Math.PI) * .008 - Math.pow(Math.abs(t - .5) * 2, 6) * .008; pts.push(new THREE.Vector2(r, y)); }
-    const g = new THREE.LatheGeometry(pts, 48), q = g.attributes.position;
-    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), f = 1 + .035 * Math.sin(a * 7 + y * 28) + .015 * Math.sin(a * 13 - y * 40); q.setXYZ(i, x * f * 1.17, y + .006 * Math.sin(a * 7), z * f * (z > 0 ? 1.14 : 1.02)); }
+    const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, y = (t - .5) * .12, r = .19 + Math.sin(t * Math.PI) * .006 - Math.pow(Math.abs(t - .5) * 2, 6) * .009; pts.push(new THREE.Vector2(r, y)); }
+    const g = new THREE.LatheGeometry(pts, 96), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), ph = a / (Math.PI * 2) * 2 + y / .06, fr = ph - Math.floor(ph), lay = .0075 * Math.pow(fr, 1.4) * (1 - Math.pow(Math.abs(y) / .06, 8)), f = 1 + lay / .19 + .022 * Math.sin(a * 7 + y * 28) + .01 * Math.sin(a * 13 - y * 40); q.setXYZ(i, x * f * 1.15, y + .005 * Math.sin(a * 7), z * f * (z > 0 ? 1.12 : 1.02)); } // the cloth winds around the waist in overlapping turns, each with a ledge where it laps the one before, instead of one smooth inflated tube
     g.computeVertexNormals(); return g; }),
   sashTail: () => kg('sashTail', () => { // the knotted end of the sash: two tapering cloth tails that hang and curl slightly
     const g = new THREE.PlaneGeometry(.07, .26, 4, 12).translate(0, -.13, 0), q = g.attributes.position;
@@ -2541,6 +2541,7 @@ const KGEO = {
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
   lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
+  knot: () => kg('knot', () => new THREE.TorusKnotGeometry(.018, .0105, 72, 10, 2, 3).scale(1.25, 1, .62)), // a tied cloth knot with the fabric looping through itself, instead of a plain ball
   wrap: () => kg('wrap', () => { // a strip of cloth wound in a spiral up the forearm, each turn overlapping the last, instead of separate rings
     const N = 160, turns = 3.2, h = .17, w = .036, pos = [], idx = [];
     for (let i = 0; i <= N; i++) { const t = i / N, a = t * turns * Math.PI * 2, y = t * h - h / 2, r = .05 + Math.sin(t * Math.PI) * .006 + Math.sin(a * 3) * .0012;
