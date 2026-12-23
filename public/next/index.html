@@ -3488,7 +3488,7 @@ class F {
       case 'escape': escape(this, a, flat, replay); break;
       case 'wall': spawnWall(this, a, flat, o); break;
       case 'armor': this.armor = a.dur; this.armorA = a; break;
-      case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); break;
+      case 'dash': if (!replay) { this.kb.addScaledVector(flat, a.pow); this.vy = Math.max(this.vy, a.up); } this.dashT = .35; this.dashA = a; this.rammed = new Set(); if (this.grounded && !REPLAY) { const bx = -flat.x, bz = -flat.z, n = FXK < .6 ? 6 : 12; for (let i = 0; i < n; i++) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.25, 0)), new V3(bx * R(2, 5), R(.3, 1.4), bz * R(2, 5)).add(rv(1, 0)), COL.dirt2, R(.25, .45), R(.35, .55), 0, .6, 1); } /* dashing off the ground blasts a fan of dust back from the feet */ break;
       case 'grab': doGrab(this, a, flat); break;
       case 'stream': this.streamT = a.dur; this.streamA = a; this.streamAcc = 0; break;
       case 'whip': whip(this, a, o, aim); break;
