@@ -2537,6 +2537,12 @@ const KGEO = {
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
   lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
+  wrap: () => kg('wrap', () => { // a strip of cloth wound in a spiral up the forearm, each turn overlapping the last, instead of separate rings
+    const N = 160, turns = 3.2, h = .17, w = .036, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, a = t * turns * Math.PI * 2, y = t * h - h / 2, r = .05 + Math.sin(t * Math.PI) * .006 + Math.sin(a * 3) * .0012;
+      for (const e of [-1, 1]) { const yy = y + e * w / 2 + (e > 0 ? .0 : 0), rr = r + (e > 0 ? .0035 : 0); pos.push(Math.cos(a) * rr, yy, Math.sin(a) * rr); } }
+    for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }),
   crag: () => kg('crag', () => { const g = rockGeo(.05, .3, 7.3, 2).scale(.75, 2.1, .6), p = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = g.boundingBox.max.y - y0; // a jagged stone shard that narrows to a broken point, for Earth's crown
     for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - y0) / h, k = 1 - t * t * .78; p.setXYZ(i, p.getX(i) * k, p.getY(i) - y0, p.getZ(i) * k); } g.computeVertexNormals(); return g; }),
   disk2: () => kg('disk2', () => new THREE.RingGeometry(.05, .09, 20))
@@ -2619,8 +2625,8 @@ function kitBuild(f, att) {
     if (el === 'light') att('Head', mesh(KGEO.band(), M('gold'), 0, 0, 0, 1.75, .8, 1.75), [0, .1, 0]);
   } else if (el === 'sand') {
     att('Head', mesh(KGEO.mask(), M('cloth'), 0, 0, 0, 1.04, 1, 1.04), [0, .055, .01]);
-    att('Spine2', mesh(KGEO.scale(), M('T'), Math.PI / 2, 0, 0, 1.2, 1.2, 1.2), [0, .075, .185]);
-    both(s => { for (let i = 0; i < 3; i++) att(s + 'ForeArm', mesh(KGEO.band(), M('cloth'), (i - 1) * .25, 0, 0, 1.05, 1.4, 1.05), [0, .05 + i * .05, 0]); });
+    att('Spine2', mesh(KGEO.scale(), M('T'), -.12, 0, 0, .85, .85, .85), [0, .075, .192]); // a scarab gem set flat on the breastplate, instead of a plate jutting straight out like a tongue
+    both((s, sd) => att(s + 'ForeArm', mesh(KGEO.wrap(), M('cloth'), 0, sd > 0 ? 0 : Math.PI, 0, sd, 1, 1), [0, .1, 0]));
     ring('Hips', 7, .165, -.02, (i, a) => mesh(KGEO.tasset(), M('cloth'), -.1, a, 0, 1.2, 1.5, .6));
   }
   if (el === 'thor') {
