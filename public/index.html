@@ -2379,6 +2379,9 @@ function slabGeo(w, h, d, sd = 2) { // a rounded stone slab: a box with soft edg
 function rockvMat() { if (GEARM.rockv) return GEARM.rockv;
   return GEARM.rockv = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x857a70).convertSRGBToLinear(), roughness: .92, vertexColors: true }); }
 function padMesh(kind) {
+  if (kind === 'rock') { // a stone pauldron of three overlapping slabs stepping down the arm, instead of one big round boulder
+    const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(kg('rockTier' + i, () => rockGeo(.088 - i * .01, .3, 2.1 + i * 1.7, 3).scale(1, .56, .95)), rockvMat()); r.position.set(0, .03 - i * .04, -.004 + i * .006); r.rotation.set(.1 * i, i * .7, 0); r.scale.setScalar(1 - i * .05); r.castShadow = true; g.add(r); }
+    return g; }
   if (kind === 'leafpad') { // a shoulder guard of overlapping broad leaves in layers, like a living pauldron, instead of a glossy jade dome
     const g = new THREE.Group(), lm = [gm('leafpadA', { color: new THREE.Color(0x3f8a34).convertSRGBToLinear(), roughness: .65, side: THREE.DoubleSide }), gm('leafpadB', { color: new THREE.Color(0x2f6a2a).convertSRGBToLinear(), roughness: .7, side: THREE.DoubleSide }), gm('leafpadC', { color: new THREE.Color(0x6aa83a).convertSRGBToLinear(), roughness: .6, side: THREE.DoubleSide })];
     for (let row = 0; row < 3; row++) for (let i = 0; i < 5 + row; i++) { const a = (i / (4 + row) - .5) * 2.4, l = new THREE.Mesh(KGEO.leafp(), lm[(i + row) % 3]); l.position.set(Math.sin(a) * (.045 + row * .02), .07 - row * .028, Math.cos(a) * (.045 + row * .02) - .01); l.rotation.set(-.55 - row * .35, a, 0); l.scale.setScalar(.78 + row * .12); g.add(l); }
