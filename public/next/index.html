@@ -2882,6 +2882,8 @@ function airPose(f, b) {
   // a long drop: the arms wheel round for balance and the legs pedal, so a big fall reads as a fall instead of a frozen pose
   f._fallT = vy < -11 ? (f._fallT || 0) + (f._dtA || .016) : Math.max(0, (f._fallT || 0) - (f._dtA || .016) * 4); const fw = sm((f._fallT - .25) / .3) * W;
   if (fw > .01 && B.lArm) { const ph = (f._wph = (f._wph || 0) + (f._dtA || .016) * 11); const mk = (sd, o) => _cp5.set(0, Math.cos(ph + o) * .8, 0).addScaledVector(fwd, Math.sin(ph + o) * .8).addScaledVector(side, sd * .55).normalize(); BONE_W = fw * .85; pointBone(B.lArm, B.lFore, mk(1, 0).clone()); pointBone(B.rArm, B.rFore, mk(-1, Math.PI).clone()); BONE_W = 1; const pd = Math.sin(ph * .9) * .45 * fw; rotW(sb.lUp, side, -pd); rotW(sb.rUp, side, pd); }
+  { const hs = Math.hypot(f.hv.x, f.hv.z), lj = sm((hs - 8.5) / 3) * W * (1 - down) * (1 - sm((f._fallT || 0) / .3)); if (lj > .01) { const sw = (f._ljS = f._ljS ?? (Math.random() < .5 ? 1 : -1)), fl = sw > 0 ? sb.lUp : sb.rUp, bl = sw > 0 ? sb.rUp : sb.lUp, fk = sw > 0 ? sb.lLeg : sb.rLeg, bk = sw > 0 ? sb.rLeg : sb.lLeg; // a running long jump: the legs scissor wide, lead leg reaching out front and the back leg trailing, with the chest driving forward
+    rotW(fl, side, -.55 * lj); rotW(fk, side, -.45 * lj); rotW(bl, side, .7 * lj); rotW(bk, side, .55 * lj); if (sb.sp1) rotW(sb.sp1, side, .12 * lj); } else if (f.grounded) f._ljS = null; }
 }
 // dodging: knees tuck and the arms come in close, so a dive or sidestep reads as a quick evasive move instead of a stiff tilt
 function dodgePose(f, b) {
