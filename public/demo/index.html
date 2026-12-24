@@ -3744,7 +3744,7 @@ class F {
       this.floor = Math.max(towerFloor(this), wallFloor(this));
       this.slideT -= dt; this.climbT -= dt;
       if (this.grounded) { this.airDash = false; if (!this.wasGr) this.landedAt = GT.value; else if ((this.gT || 0) > .3) this.hopN = 0; } this.wasGr = this.grounded;
-      if (this.pound && this.pos.y <= this.floor + .001) { const pa = this.pound; this.pound = false; this.heroT = .5; gust(this, pa); shock(this.pos.clone().setY(.08), ELS[this.el] ? ELS[this.el].col : 0xffffff, pa.rad, .4); burst(this.pos.clone().setY(.2), 'rock', 16); shakeAt(this.pos, .6, 12); sfxImpact(this.pos, 'rock'); }
+      if (this.pound && this.pos.y <= this.floor + .001) { const pa = this.pound; this.pound = false; this.heroT = .5; gust(this, pa); shock(this.pos.clone().setY((this.floor || 0) + .08), ELS[this.el] ? ELS[this.el].col : 0xffffff, pa.rad, .4); burst(this.pos.clone().setY(.2), 'rock', 16); shakeAt(this.pos, .6, 12); sfxImpact(this.pos, 'rock'); }
       if (this.pos.y < this.floor) { if (this.vy < -14) burst(this.pos.clone(), 'rock', 6); this.pos.y = this.floor; this.vy = Math.max(0, this.vy); }
       const preX = this.pos.x, preZ = this.pos.z;
       const d = Math.hypot(this.pos.x, this.pos.z);
@@ -5210,9 +5210,10 @@ function decalTex(kind) {
   const t = new THREE.CanvasTexture(c); return DTEX[kind] = t;
 }
 function decal(p, col, r, life, op = .55, add = false, kind) {
-  if (p.y > 1.2) return;
+  const fl = ROOMS[MAPK] ? floorAt(p.x, p.z, Math.max(0, p.y) + .3) : 0; // scorch marks and cracks land on whatever floor is under them: a platform, a step or a slab of paving, not the ground beneath it
+  if (p.y > fl + 1.2) return;
   const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, map: kind ? decalTex(kind) : null, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
-  m.position.set(p.x, .05 + DECALS.length * .0005, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
+  m.position.set(p.x, fl + .05 + DECALS.length * .0005, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
   if (DECALS.length > (MOBILE ? 18 : 30)) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
 }
 // Every element leaves its own mark where it lands
