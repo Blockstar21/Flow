@@ -2917,7 +2917,7 @@ function pivotPose(f, b) {
   const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), ins = sd0 > 0 ? 1 : -1;
   const dn = _cp3.set(0, -1, 0).addScaledVector(sd, .55 * ins).addScaledVector(fw, -.15).normalize(), arm = ins > 0 ? B.lArm : B.rArm, fore = ins > 0 ? B.lFore : B.rFore, hand = ins > 0 ? B.lHand : B.rHand;
   BONE_W = .9 * k; pointBone(arm, fore, dn); pointBone(fore, hand, dn); BONE_W = 1;
-  const oUp = ins > 0 ? sb.rUp : sb.lUp, oLeg = ins > 0 ? sb.rLeg : sb.lLeg; if (oUp) rotW(oUp, fw, .35 * k * ins); if (oLeg) rotW(oLeg, sd, .2 * k);
+  const oUp = ins > 0 ? sb.rUp : sb.lUp, oLeg = ins > 0 ? sb.rLeg : sb.lLeg, iUp = ins > 0 ? sb.lUp : sb.rUp, iLeg = ins > 0 ? sb.lLeg : sb.rLeg; if (oUp) rotW(oUp, fw, .35 * k * ins); if (oLeg) rotW(oLeg, sd, .2 * k); if (iUp) rotW(iUp, sd, -.55 * k); if (iLeg) rotW(iLeg, sd, 1.1 * k); if (sb.sp1) rotW(sb.sp1, fw, -.25 * k * ins); // the inside knee bends deep so the body sinks low enough for the hand to reach the floor
   if (k > .5 && hand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = hand.getWorldPosition(_cp4).setY((f.floor || 0) + .08); dust.emit(hp.clone(), new V3(R(-1, 1), R(.4, 1), R(-1, 1)), COL.dirt2, R(.2, .34), R(.35, .5), 0, .55, 1); glow.emit(hp.clone(), rv(2, 1.5), COL.ember, R(.03, .05), R(.1, .2), 10); }
 }
 // dodging leaves a fading afterimage: a ghost outline of the body traced in the element's light where the fighter just stood
@@ -3739,7 +3739,7 @@ class F {
     if (this.hangT > 0) { b.g.rotation.x += .18; b.g.position.y += Math.sin(GT.value * 18) * .015; }
     if (this.mantleT > 0) { this.mantleT -= dt; const k = Math.sin(Math.max(0, this.mantleT) / .35 * Math.PI); b.g.rotation.x += k * .5; }
     if (this.climbT > .25 && this.hangN && !REPLAY && b.bones.rArm && Math.random() < (FXK < .6 ? .35 : .75)) { const sb = styleBones(b), ft = Math.random() < .5 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(_cp3), n = this.hangN; dust.emit(fp.clone().addScaledVector(n, .1), new V3(-n.x * R(.6, 1.4) + R(-.4, .4), -R(.8, 2), -n.z * R(.6, 1.4) + R(-.4, .4)), COL.dirt2, R(.16, .28), R(.35, .5), 0, .55, 1); } } // pulling up, the feet scrabble against the wall and kick grit down off it
-    if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .16; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
+    if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .3; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
     if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
     // knockdown: a heavy hit throws the fighter flat, a thud of dust when they land, then they spring back up
