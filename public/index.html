@@ -2929,6 +2929,16 @@ function pivotPose(f, b) {
   if (k > .5 && hand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = hand.getWorldPosition(_cp4).setY((f.floor || 0) + .08); dust.emit(hp.clone(), new V3(R(-1, 1), R(.4, 1), R(-1, 1)), COL.dirt2, R(.2, .34), R(.35, .5), 0, .55, 1); glow.emit(hp.clone(), rv(2, 1.5), COL.ember, R(.03, .05), R(.1, .2), 10); }
 }
 const WALL_FX = { metal: 'metal', water: 'frost', poseidon: 'frost', thor: 'wood', plant: 'leaf', sand: 'sand', sea: 'sand' };
+// a long fall: after a moment of plain falling the arms start to wheel and the legs pedal, so a drop from a wall top or a big knock reads as falling, not floating
+function fallFlail(f, b, dt, free) {
+  f._faT = free && (f.vy || 0) < -6 ? (f._faT || 0) + dt : 0; const want = f._faT > .32 && !f.glide && !f.pound && !f.diving ? Math.min(1, (f._faT - .32) / .25) : 0;
+  f._faK = (f._faK || 0) + (want - (f._faK || 0)) * (1 - Math.exp(-(want ? 8 : 14) * dt)); if (f._faK < .02) return;
+  f._faP = (f._faP || 0) + dt * 9; const k = f._faK * Math.min(1, f._airW || 0), B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true);
+  const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), p = f._faP;
+  if (B.lArm) { rotW(B.lArm, sd, Math.sin(p) * 1.3 * k); rotW(B.lArm, fw, .6 * k); } if (B.rArm) { rotW(B.rArm, sd, Math.sin(p + Math.PI) * 1.3 * k); rotW(B.rArm, fw, -.6 * k); } // arms wheeling out of step
+  if (sb.lUp) rotW(sb.lUp, sd, (-.35 + Math.sin(p * .8) * .45) * k); if (sb.rUp) rotW(sb.rUp, sd, (-.35 + Math.sin(p * .8 + Math.PI) * .45) * k); if (sb.lLeg) rotW(sb.lLeg, sd, (.5 + Math.cos(p * .8) * .3) * k); if (sb.rLeg) rotW(sb.rLeg, sd, (.5 - Math.cos(p * .8) * .3) * k); // legs pedalling at nothing
+  if (sb.sp1) rotW(sb.sp1, sd, -.12 * k);
+}
 // running hard into a wall: both hands slap flat against it to take the impact, the body leans in and pushes back off, with a puff of grit from the stone
 const _brD = new V3();
 function bracePose(f, b) {
@@ -3905,7 +3915,7 @@ class F {
       if (b.bones.rArm) turnStep(this, b, dt, this.alive && this.grounded && !air && b.w.Idle > .6 && speed < .6 && !posing && !guarding && !cheer && !ent && !(this.knockT > 0) && !(this.stopT > 0) && !(this.heroT > 0) && !(this.landT > 0) && !(this._tsW > .3)); /* a fast spin hands over to the quick shuffle steps, so the two turning styles never fight */
       if (ent && b.bones.rArm) entryPose(this, b);
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0 && this.dashA) && !this.diving && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
-        this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); this._dtA = dt; if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
+        this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); this._dtA = dt; if (this._airW > 0 && b.bones.rArm) airPose(this, b); fallFlail(this, b, dt, freeAir); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
       { const ok = this.alive && this.grounded && onIce(this) && !posing && !guarding && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.knockT > 0), hs = Math.hypot(this.hv.x, this.hv.z), mvl = this.mv ? Math.sqrt(this.mv.lengthSq()) : 0, want = mvl * 8.5 * (this.E.spd || 1), slip = ok ? Math.min(1, (this._iceS ? hs / 5 : Math.hypot(this.hv.x - (this.mv ? this.mv.x : 0) * want, this.hv.z - (this.mv ? this.mv.z : 0) * want) / 6)) : 0;
         this._iceW = (this._iceW || 0) + ((ok ? 1 : 0) - (this._iceW || 0)) * (1 - Math.exp(-dt * 6)); this._slip = (this._slip || 0) + (slip - (this._slip || 0)) * (1 - Math.exp(-dt * 8)); if (this._iceW > .01 && b.bones.rArm) icePose(this, b, this._iceW, this._slip); }
