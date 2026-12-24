@@ -2868,6 +2868,9 @@ function airPose(f, b) {
   const aDnL = _cp5.set(0, -.25, 0).addScaledVector(side, .95).addScaledVector(fwd, .15).normalize(), aDnR = _cp6.set(0, -.25, 0).addScaledVector(side, -.95).addScaledVector(fwd, .15).normalize();
   const wa = W * .75 * Math.max(up, down, top * .6); if (wa > .01) { const lA = aUpL.clone().lerp(aDnL, sm(down + top * .5)).normalize(), rA = aUpR.clone().lerp(aDnR, sm(down + top * .5)).normalize();
     BONE_W = wa; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); pointBone(B.rFore, B.rHand, rA.clone().add(UP.clone().multiplyScalar(.3)).normalize()); BONE_W = 1; }
+  // a long drop: the arms wheel round for balance and the legs pedal, so a big fall reads as a fall instead of a frozen pose
+  f._fallT = vy < -11 ? (f._fallT || 0) + (f._dtA || .016) : Math.max(0, (f._fallT || 0) - (f._dtA || .016) * 4); const fw = sm((f._fallT - .25) / .3) * W;
+  if (fw > .01 && B.lArm) { const ph = (f._wph = (f._wph || 0) + (f._dtA || .016) * 11); const mk = (sd, o) => _cp5.set(0, Math.cos(ph + o) * .8, 0).addScaledVector(fwd, Math.sin(ph + o) * .8).addScaledVector(side, sd * .55).normalize(); BONE_W = fw * .85; pointBone(B.lArm, B.lFore, mk(1, 0).clone()); pointBone(B.rArm, B.rFore, mk(-1, Math.PI).clone()); BONE_W = 1; const pd = Math.sin(ph * .9) * .45 * fw; rotW(sb.lUp, side, -pd); rotW(sb.rUp, side, pd); }
 }
 // dodging: knees tuck and the arms come in close, so a dive or sidestep reads as a quick evasive move instead of a stiff tilt
 function dodgePose(f, b) {
@@ -3758,7 +3761,7 @@ class F {
       if (b.bones.rArm) turnStep(this, b, dt, this.alive && this.grounded && !air && b.w.Idle > .6 && speed < .6 && !posing && !guarding && !cheer && !ent && !(this.knockT > 0) && !(this.stopT > 0) && !(this.heroT > 0) && !(this.landT > 0));
       if (ent && b.bones.rArm) entryPose(this, b);
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0 && this.dashA) && !this.diving && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent;
-        this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
+        this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); this._dtA = dt; if (this._airW > 0 && b.bones.rArm) airPose(this, b); }
       if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
       { const ok = this.alive && this.grounded && onIce(this) && !posing && !guarding && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.knockT > 0), hs = Math.hypot(this.hv.x, this.hv.z), mvl = this.mv ? Math.sqrt(this.mv.lengthSq()) : 0, want = mvl * 8.5 * (this.E.spd || 1), slip = ok ? Math.min(1, (this._iceS ? hs / 5 : Math.hypot(this.hv.x - (this.mv ? this.mv.x : 0) * want, this.hv.z - (this.mv ? this.mv.z : 0) * want) / 6)) : 0;
         this._iceW = (this._iceW || 0) + ((ok ? 1 : 0) - (this._iceW || 0)) * (1 - Math.exp(-dt * 6)); this._slip = (this._slip || 0) + (slip - (this._slip || 0)) * (1 - Math.exp(-dt * 8)); if (this._iceW > .01 && b.bones.rArm) icePose(this, b, this._iceW, this._slip); }
