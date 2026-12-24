@@ -3090,6 +3090,7 @@ function landPose(f, b) {
   rotW(sb.lUp, side, -k * 1.4); rotW(sb.rUp, side, -k * 1.4); rotW(sb.lLeg, side, k * 2.6); rotW(sb.rLeg, side, k * 2.6); rotW(sb.lFoot, side, -k * 1.2); rotW(sb.rFoot, side, -k * 1.2);
   if (sb.sp1) rotW(sb.sp1, side, .16 * w);
   b.g.position.y -= k * .34;
+  { const B = b.bones, aw = Math.min(1, w * 1.6) * Math.min(1, .35 + f.landK); if (aw > .02 && B.lArm) { const lA = _cp3.set(0, -.55, 0).addScaledVector(side, .75).addScaledVector(fwd, .35).normalize(), rA = _cp4.set(0, -.55, 0).addScaledVector(side, -.75).addScaledVector(fwd, .35).normalize(); BONE_W = aw * .8; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, _cp5.copy(lA).addScaledVector(fwd, .4).normalize()); pointBone(B.rFore, B.rHand, _cp6.copy(rA).addScaledVector(fwd, .4).normalize()); BONE_W = 1; } } // the arms drop out wide and forward to soak up the landing, harder drops more, instead of staying stiff
 }
 // round-start arrival: drop in from above, land in a low crouch with one hand down, look up, then rise smoothly into the stance
 const ENT_FALL = .24;
