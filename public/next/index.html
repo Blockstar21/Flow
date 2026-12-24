@@ -2927,6 +2927,20 @@ function pivotPose(f, b) {
   const oUp = ins > 0 ? sb.rUp : sb.lUp, oLeg = ins > 0 ? sb.rLeg : sb.lLeg, iUp = ins > 0 ? sb.lUp : sb.rUp, iLeg = ins > 0 ? sb.lLeg : sb.rLeg; if (oUp) rotW(oUp, fw, .35 * k * ins); if (oLeg) rotW(oLeg, sd, .2 * k); if (iUp) rotW(iUp, sd, -.55 * k); if (iLeg) rotW(iLeg, sd, 1.1 * k); if (sb.sp1) rotW(sb.sp1, fw, -.25 * k * ins); // the inside knee bends deep so the body sinks low enough for the hand to reach the floor
   if (k > .5 && hand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = hand.getWorldPosition(_cp4).setY((f.floor || 0) + .08); dust.emit(hp.clone(), new V3(R(-1, 1), R(.4, 1), R(-1, 1)), COL.dirt2, R(.2, .34), R(.35, .5), 0, .55, 1); glow.emit(hp.clone(), rv(2, 1.5), COL.ember, R(.03, .05), R(.1, .2), 10); }
 }
+// running close along a wall: the near hand reaches out and trails its fingers over the stone, scraping off a thin stream of grit
+const _wbN = new V3(), _wbD = new V3();
+function wallBrush(f, b, dt, busy) {
+  let want = 0; const sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 0;
+  if (!busy && f.grounded && f.alive && sp > 4.5 && !(f.dodgeT > 0) && !(f.slideT > 0) && !(f.pivotT > 0) && !(f.knockT > 0) && !(f.flinch > 0)) { let best = .95;
+    for (const w of walls) { if (w.h < 1.4 || w.mat === 'air' || w.low || f.pos.y > w.h - .5) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = f.pos.x - w.p.x, dz = f.pos.z - w.p.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) > w.w / 2 - .25) continue;
+      const gap = Math.abs(lz) - w.d / 2, sg = Math.sign(lz) || 1, par = Math.abs((f.hv.x * s + f.hv.z * c) * sg) / sp; if (gap > .3 && gap < best && par < .45) { best = gap; f._wbN = (f._wbN || new V3()).set(s * sg, 0, c * sg); want = 1; } } }
+  f._wbK = (f._wbK || 0) + (want - (f._wbK || 0)) * (1 - Math.exp(-(want ? 10 : 7) * dt)); if (f._wbK < .03 || !f._wbN) return;
+  const B = b.bones; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q), toW = _wbN.copy(f._wbN).negate(), lft = sd.dot(toW) > 0;
+  const arm = lft ? B.lArm : B.rArm, fore = lft ? B.lFore : B.rFore, hand = lft ? B.lHand : B.rHand; if (!arm || !fore) return;
+  const dir = _wbD.copy(toW).multiplyScalar(.85).addScaledVector(fw, -.25).add(_cp3.set(0, -.3, 0)).normalize();
+  BONE_W = .8 * f._wbK; pointBone(arm, fore, dir); pointBone(fore, hand, dir); BONE_W = 1;
+  if (hand && !REPLAY && f._wbK > .6 && Math.random() < (FXK < .6 ? .3 : .75)) { const hp = hand.getWorldPosition(_cp4); dust.emit(hp.clone().addScaledVector(toW, .08), new V3(R(-.3, .3) - f.hv.x * .08, R(-.1, .4), R(-.3, .3) - f.hv.z * .08), COL.dirt2, R(.1, .22), R(.25, .4), 5, .5, 1); }
+}
 // dodging leaves a fading afterimage: a ghost outline of the body traced in the element's light where the fighter just stood
 function ghostTrace(f) {
   if (REPLAY || !f.body || !f.body.bones || !ELS[f.el]) return; const sb = styleBones(f.body), B = f.body.bones; f.body.g.updateMatrixWorld(true);
@@ -3859,6 +3873,7 @@ class F {
       if (b.bones.rArm && this.alive && !(this.knockT > 0) && !(this.launched > 0)) hitPose(this, b, speed); else this._flPrev = this.flinch;
       if (this.knockT > 0 && this._kdE > 0 && b.bones.rArm) knockLimbs(this, b);
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
+      if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       { const T1 = TRAV[this.el], k = (this.travK || 0); if (T1 && k > .01 && b.bones.rArm && !posing && !guarding && this.alive && !(this.dashT > 0)) { if (T1.board) surfPose(this, b, k); else if (T1.hover) hoverPose(this, b, k); } }
       { const pd = this.alive && !this.grounded && (this.pound || this.diving) && !(this.launched > 0) ? 1 : 0; this._pdW = (this._pdW || 0) + (pd - (this._pdW || 0)) * (1 - Math.exp(-dt * (pd ? 18 : 12))); if (this._pdW > .01 && b.bones.rArm && !posing) poundPose(this, b, this._pdW); if (this._pdW > .4 && (this.vy || 0) < -8 && !REPLAY) { const ec = ELS[this.el] ? (this._pdC && this._pdE === this.el ? this._pdC : (this._pdE = this.el, this._pdC = new THREE.Color(ELS[this.el].col).lerp(new THREE.Color(1, 1, 1), .5))) : COL.air; for (let q = 0; q < (FXK < .6 ? 1 : 3); q++) { const a = Math.random() * Math.PI * 2, r = R(.35, .6); glow.emit(this.pos.clone().add(new V3(Math.cos(a) * r, R(.2, 1.8), Math.sin(a) * r)), new V3(0, R(6, 10), 0), ec, R(.09, .15), R(.2, .3), 0); } } } // diving down, streaks of air rush up past the body like speed lines
       if (this.heroT > 0) { this.heroT -= dt; if (this.mv && this.mv.lengthSq() > .3) this.heroT = Math.min(this.heroT, .2); if (this.alive && this.grounded && b.bones.rArm && !posing) heroLandPose(this, b); }
