@@ -2768,6 +2768,8 @@ function moveFx(f, dt, speed) {
   { const fl = f.floor || 0, dF = fl - (M.flP ?? fl);
     if (gr && dF > .2 && dF < .6 && f.alive && M.air < .15) { M.suO = (M.suO || 0) - dF; M.suT = .26; if (!REPLAY) { const fx2 = Math.sin(f.yaw), fz2 = Math.cos(f.yaw); for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(f.pos.clone().setY(fl + .06).add(new V3(fx2 * .35, 0, fz2 * .35)).add(rv(.22, 0)), new V3(R(-.7, .7), R(.5, 1.2), R(-.7, .7)), COL.dirt2, R(.22, .42), .4, 6, .6, 1); } }
     if (M.wasG && !gr) M.y0 = f.pos.y; M.flP = fl; }
+  // running across a rubble heap or a slab of broken paving: loose pebbles skitter out from under the feet
+  if (gr && f.alive && !REPLAY && speed > 4 && (f.floor || 0) > .05 && (f.floor || 0) < .95 && Math.random() < (FXK < .6 ? .25 : .55) * Math.min(1, speed / 8)) { const sb2 = styleBones(f.body), ft = Math.random() < .5 ? sb2.lFoot : sb2.rFoot; if (ft) { const fp = ft.getWorldPosition(_cp3).setY((f.floor || 0) + .05); dust.emit(fp, new V3(R(-1.6, 1.6) - f.hv.x * .1, R(1.2, 2.6), R(-1.6, 1.6) - f.hv.z * .1), COL.pebble || (COL.pebble = new THREE.Color(0x7a6a58)), R(.06, .11), R(.28, .36), 14, 1, 0); } }
   if (M.suO < -.002) { g.position.y += M.suO; M.suO *= Math.exp(-16 * dt); } else M.suO = 0;
   if (M.suT > 0) { M.suT -= dt; const ph = Math.sin(Math.max(0, M.suT) / .26 * Math.PI); g.rotation.x += ph * .12; }
   M.wasG = gr;
