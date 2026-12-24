@@ -3067,6 +3067,9 @@ function hitPose(f, b, speed) {
   const ry = b.g.rotation.y, fwd = _cp1.set(Math.sin(ry), 0, Math.cos(ry)), side = _cp2.set(fwd.z, 0, -fwd.x), d = f.hitDir, lz = d ? d.x * fwd.x + d.z * fwd.z : -1, lx = d ? d.x * side.x + d.z * side.z : 0;
   if (sb.sp1) { rotW(sb.sp1, side, lz * .3 * k); rotW(sb.sp1, fwd, -lx * .28 * k); } if (sb.neck) { rotW(sb.neck, side, lz * .45 * k); rotW(sb.neck, UP, -lx * .5 * k); } if (sb.sp2) rotW(sb.sp2, UP, -lx * .22 * k); if (sb.hips) rotW(sb.hips, UP, lx * .1 * k); /* a blow from the side twists the head and shoulders away from it, the hips turning the other way, instead of every hit rocking straight back */
   rotW(sb.lUp, side, -.22 * k); rotW(sb.rUp, side, -.22 * k); rotW(sb.lLeg, side, .4 * k); rotW(sb.rLeg, side, .4 * k); b.g.position.y -= .06 * k;
+  if ((f.flinchK || .32) > .45 && f.grounded && !f._stbl && lz < .2) { const st = Math.sin(Math.min(1, pr / .7) * Math.PI) * Math.min(1, ((f.flinchK || .32) - .45) / .3 + .4), ft = lx > 0 ? 'l' : 'r'; rotW(sb[ft + 'Up'], side, .5 * st); rotW(sb[ft + 'Leg'], side, .45 * st); rotW(sb[ft + 'Foot'], side, -.25 * st); // a heavy hit knocks one foot back a step to catch the weight
+    if (!f._stp && pr > .45 && !REPLAY) { f._stp = 1; footPuff(f, ft === 'l' ? 1 : 0, 1.2); } }
+  if (pr < .3) f._stp = 0;
   const push = _cp3.set(d ? d.x : -fwd.x, 0, d ? d.z : -fwd.z), lA = _cp4.copy(push).multiplyScalar(-.55).addScaledVector(side, .65).add(_cp5.set(0, -.25, 0)).normalize(), rA = _cp6.copy(push).multiplyScalar(-.55).addScaledVector(side, -.65).add(_cp5.set(0, -.25, 0)).normalize();
   if (f._stbl) {
     const ks = Math.min(1, k) * .85; b.g.rotation.x += .26 * ks; rotW(sb.lUp, side, -.35 * ks); rotW(sb.lLeg, side, .8 * ks); rotW(sb.rUp, side, .3 * ks); rotW(sb.rLeg, side, .2 * ks);
