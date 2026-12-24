@@ -1613,6 +1613,7 @@ function setMap(k) {
   for (const key of MAP_KEYS) if (MAPS[key].g) MAPS[key].g.visible = MAPS[key] === M;
   if (CUR === M && M.envDone) return;
   CUR = M; MAPK = k;
+  { const SC = { sand: 0xdcb77a, shadow: 0x5a5466, light: 0xeae4d2, sea: 0xa8bec4, thor: 0xe2e8ee, plant: 0x8a8450, zeus: 0xbcb2a6 }; if (!COL._d2) COL._d2 = COL.dirt2.clone(); COL.dirt2.copy(SC[k] != null ? C(SC[k]) : COL._d2); } // footstep and movement dust takes the colour of each arena's ground: pale sand, snow, dark grave soil, wet stone
   const U = skyMesh.material.uniforms, S = M.sky;
   U.zen.value.set(...S.zen); U.hor.value.set(...S.hor); U.gnd.value.set(...S.gnd); U.sunC.value.set(...S.sunC); U.cl.value = S.cl; U.cc0.value.set(...S.cc0); U.cc1.value.set(...S.cc1); U.night.value = S.night;
   sunDir.set(...M.sunDir).normalize();
@@ -2930,6 +2931,7 @@ function footPuff(f, n, st = 1) {
   const p = ft.getWorldPosition(_cp3).setY((f.floor || 0) + .06), bv = _cp4.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), c = f.trav && (f.el === 'fire' || f.el === 'zeus' || f.el === 'thor') ? null : COL.dirt2;
   const k = Math.max(1, Math.round((FXK < .6 ? 2 : 4) * st)); for (let i = 0; i < k; i++) dust.emit(p.clone().add(rv(.12, 0)), bv.clone().multiplyScalar(R(1, 2.4) * (.5 + st * .5)).add(new V3(R(-.5, .5), R(.4, 1.1) * (.5 + st * .5), R(-.5, .5))), c || COL.dirt2, R(.18, .32) * (.6 + st * .4), R(.3, .45), 0, .6, 1);
   if (st >= 1 && !f.trav && ELS[f.el] && Math.random() < (FXK < .6 ? .5 : 1)) { if (f._stE !== f.el) { f._stE = f.el; f._stC = new THREE.Color(ELS[f.el].col).multiplyScalar(1.3); } for (let i = 0; i < (FXK < .6 ? 2 : 3); i++) glow.emit(p.clone().add(rv(.1, .04)), new V3(R(-.6, .6), R(1.2, 2.6), R(-.6, .6)).addScaledVector(bv, R(.5, 1.2)), f._stC, R(.09, .15), R(.35, .55), 4); } // sprint steps flick up a few sparks in the fighter's own element colour
+  if (MAPK === 'sea' && !REPLAY && Math.random() < .6) for (let i = 0; i < (FXK < .6 ? 2 : 4); i++) glow.emit(p.clone().add(rv(.08, 0)), new V3(R(-1, 1), R(1.5, 3), R(-1, 1)), COL.foam, R(.04, .07), R(.3, .45), 14); // on the flooded temple floor each step splashes droplets
 }
 // climbing: hanging from a ledge by both hands with the legs dangling, pulling up and pressing down over the edge with one knee coming up, and one hand braced on the wall while sliding down it
 function climbPose(f, b) {
