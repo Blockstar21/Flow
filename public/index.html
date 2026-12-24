@@ -2902,6 +2902,7 @@ function footPuff(f, n, st = 1) {
   const sb = styleBones(f.body), ft = n % 2 ? sb.lFoot : sb.rFoot; if (!ft) return;
   const p = ft.getWorldPosition(_cp3).setY((f.floor || 0) + .06), bv = _cp4.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), c = f.trav && (f.el === 'fire' || f.el === 'zeus' || f.el === 'thor') ? null : COL.dirt2;
   const k = Math.max(1, Math.round((FXK < .6 ? 2 : 4) * st)); for (let i = 0; i < k; i++) dust.emit(p.clone().add(rv(.12, 0)), bv.clone().multiplyScalar(R(1, 2.4) * (.5 + st * .5)).add(new V3(R(-.5, .5), R(.4, 1.1) * (.5 + st * .5), R(-.5, .5))), c || COL.dirt2, R(.18, .32) * (.6 + st * .4), R(.3, .45), 0, .6, 1);
+  if (st >= 1 && !f.trav && ELS[f.el] && Math.random() < (FXK < .6 ? .5 : 1)) { if (f._stE !== f.el) { f._stE = f.el; f._stC = new THREE.Color(ELS[f.el].col).multiplyScalar(1.3); } for (let i = 0; i < (FXK < .6 ? 2 : 3); i++) glow.emit(p.clone().add(rv(.1, .04)), new V3(R(-.6, .6), R(1.2, 2.6), R(-.6, .6)).addScaledVector(bv, R(.5, 1.2)), f._stC, R(.09, .15), R(.35, .55), 4); } // sprint steps flick up a few sparks in the fighter's own element colour
 }
 // climbing: hanging from a ledge by both hands with the legs dangling, pulling up and pressing down over the edge with one knee coming up, and one hand braced on the wall while sliding down it
 function climbPose(f, b) {
