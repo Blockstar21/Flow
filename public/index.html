@@ -2898,6 +2898,13 @@ function sprintPose(f, b) {
   if (sb.lArm && b.bones.lFore) { rotW(b.bones.lFore, side, -.55 * w); rotW(b.bones.rFore, side, -.55 * w); rotW(b.bones.lHand, side, -.2 * w); rotW(b.bones.rHand, side, -.2 * w); } // the elbows bend tight so the arms pump like a sprinter's instead of swinging loose
 }
 // a small puff of dust kicks up from the planted foot on each sprinting stride
+// dodging leaves a fading afterimage: a ghost outline of the body traced in the element's light where the fighter just stood
+function ghostTrace(f) {
+  if (REPLAY || !f.body || !f.body.bones || !ELS[f.el]) return; const sb = styleBones(f.body), B = f.body.bones; f.body.g.updateMatrixWorld(true);
+  const col = new THREE.Color(ELS[f.el].col).lerp(new THREE.Color(1, 1, 1), .35), pairs = [[sb.hips, sb.sp2], [sb.sp2, sb.neck], [B.lArm, B.lFore], [B.lFore, B.lHand], [B.rArm, B.rFore], [B.rFore, B.rHand], [sb.lUp, sb.lLeg], [sb.lLeg, sb.lFoot], [sb.rUp, sb.rLeg], [sb.rLeg, sb.rFoot]], n = FXK < .6 ? 2 : 4, a = _cp3, c = _cp4;
+  for (const [p, q] of pairs) { if (!p || !q) continue; p.getWorldPosition(a); q.getWorldPosition(c); for (let i = 0; i <= n; i++) glow.emit(a.clone().lerp(c, i / n), rv(.15, .1), col, R(.09, .13), R(.3, .42), 0); }
+  if (sb.neck) { sb.neck.getWorldPosition(a); glow.emit(a.clone().add(new V3(0, .18, 0)), rv(.1, .1), col, .22, .38, 0); }
+}
 function footPuff(f, n, st = 1) {
   const sb = styleBones(f.body), ft = n % 2 ? sb.lFoot : sb.rFoot; if (!ft) return;
   const p = ft.getWorldPosition(_cp3).setY((f.floor || 0) + .06), bv = _cp4.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), c = f.trav && (f.el === 'fire' || f.el === 'zeus' || f.el === 'thor') ? null : COL.dirt2;
@@ -3401,6 +3408,7 @@ class F {
     this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeMax = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false; this.chainSprint = .65;
     this.kb.addScaledVector(d, 24); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
+    ghostTrace(this);
     if (tut) tutEvent('dodge');
     sfxDodge(this);
     return true;
