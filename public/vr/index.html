@@ -2737,6 +2737,9 @@ function moveFx(f, dt, speed) {
   const k = 1 - Math.exp(-10 * dt); M.lx += (tx - M.lx) * k; M.lz += (tz - M.lz) * k;
   g.rotation.x += M.lx; g.rotation.z = M.lz;
   if (f.dodgeT > 0 && f._dlx) g.rotation.z -= Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI) * .55 * f._dlx; // a sidestep leans the way it goes, a backstep leans back, a forward dodge dives
+  if (!gr && f.dodgeT > 0 && f.dodgeMax === .18 && f.dodgeDir) { const d = f.dodgeDir, ph = Math.sin(Math.max(0, f.dodgeT) / .18 * Math.PI), df = d.x * fx + d.z * fz, ds = d.x * fz - d.z * fx; g.rotation.x += .6 * df * ph; g.rotation.z -= .5 * ds * ph; // air dash: the whole body stretches out flat into the dash like a dive
+    if (!M.adOn && !REPLAY) { M.adOn = 1; const c = f.pos.clone().add(new V3(0, 1, 0)), u1 = new V3(-d.z, 0, d.x), nr = FXK < .6 ? 8 : 16; for (let k = 0; k < nr; k++) { const a = k / nr * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); glow.emit(c.clone().addScaledVector(d, -.3), new V3(u1.x * ca * 4 - d.x * 2, sa * 4, u1.z * ca * 4 - d.z * 2), COL.air, R(.08, .13), R(.25, .35), 0); } } } // and a ring of wind bursts off behind it
+  else M.adOn = 0;
   // skid: reversing hard at speed kicks up dust
   // hard stop: let go of the stick at a run and the fighter plants a foot and brakes
   if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY(.1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
