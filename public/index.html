@@ -4769,6 +4769,39 @@ function spawnRooms() {
     for (const [lx, lz, ax, len, h, dd] of roomPieces()) { const [wx, wz] = roomToWorld(r, lx, lz), yw = r.yaw + (ax === 'z' ? Math.PI / 2 : 0), wl = ax === 'b' ? roomWall(wx, wz, yw, len, h, dd, true) : roomWall(wx, wz, yw, len, h, ROOM_LAYOUT.T); walls.push(wl); }
     const g = new THREE.Group(); g.position.set(r.x, 0, r.z); g.rotation.y = r.yaw; (ROOM_STYLE[r.style] || ROOM_STYLE.temple)(g, r); walls.push(decoWall(g));
   }
+  dressField();
+}
+// the lived-in layer: rubble and fallen chunks piled at the foot of every broken wall, loose stones on the tops of breaks, plants (or snow, ash, scrap) growing in the cracks, and the open paving scattered with debris, so nothing reads as a clean box on a clean floor
+const DRESS = { // [rubble material, growth kind, growth colour]
+  temple: ['stone', 'grass', 0x6a8a3a], earth: ['stone', 'grass', 0x8a8640], plant: ['stone', 'grass', 0x3e8a34], sand: ['stone', 'dry', 0xb8a868], shadow: ['stone', 'dry', 0x4a4a3a],
+  sea: ['stone', 'weed', 0x2e7a4a], zeus: ['marble', 'grass', 0x6a8a4a], air: ['marble', 'flower', 0x8ac86a], light: ['marble', 'flower', 0xd8c870],
+  water: ['ice', 'snow', 0xf2f8ff], poseidon: ['ice', 'snow', 0xf2f8ff], thor: ['stone', 'snow', 0xf2f8ff], fire: ['stone', 'ash', 0x3a2a24], metal: ['rust', 'scrap', 0x6a6e74]
+};
+function dressField() {
+  const D0 = DRESS[MAPK]; if (!D0 || REPLAY) return; const [rk, gk, gc] = D0, lite = FXK < .6 || MOBILE;
+  const rmat = rk === 'ice' ? ROOM_WALLMAT.water() : rk === 'rust' ? ROOM_WALLMAT.metal() : rk === 'marble' ? (ROOM_WALLMAT[MAPK] ? ROOM_WALLMAT[MAPK]() : ruinMat) : ruinMat;
+  const gmat = pmat('dress_' + gk + gc, gk === 'snow' ? { color: gc, roughness: .9 } : gk === 'ash' ? { color: gc, roughness: 1 } : gk === 'scrap' ? { color: gc, roughness: .4, metalness: .8 } : { color: gc, roughness: .85, side: THREE.DoubleSide });
+  const ivyM = pmat('dress_ivy' + gc, { color: new THREE.Color(gc).multiplyScalar(.75), roughness: .9 }), patchM = pmat('dress_patch' + MAPK, { color: new THREE.Color(rk === 'ice' ? 0x9cc8e0 : gk === 'ash' ? 0x1a1410 : 0x2a2018).getHex(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, transparent: true, opacity: .75, depthWrite: false, map: decalTex('crack') });
+  const fmat = pmat('dress_flower' + gc, { color: gk === 'flower' ? 0xfff0f8 : 0xe8d060, roughness: .6, emissive: gk === 'flower' ? 0x302830 : 0, emissiveIntensity: .3 });
+  const g = new THREE.Group(), rock = (x, z, r, y = 0) => { const m = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(r, 0), .3, 5), rmat); m.position.set(x, y + r * .45, z); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); m.scale.y = R(.55, .9); g.add(m); };
+  const growth = (x, z, s = 1) => {
+    if (gk === 'snow') { const m = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.3, .6) * s, 9, 6), .15), gmat); m.scale.y = .3; m.position.set(x, 0, z); g.add(m); return; }
+    if (gk === 'ash') { const m = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.25, .5) * s, 8, 5), .2), gmat); m.scale.y = .2; m.position.set(x, 0, z); g.add(m); return; }
+    if (gk === 'scrap') { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, R(.3, .7), 6), gmat); m.rotation.set(Math.PI / 2, R(0, 3), 0); m.position.set(x, .04, z); g.add(m); const n = new THREE.Mesh(new THREE.TorusGeometry(.07, .025, 5, 8), gmat); n.rotation.x = Math.PI / 2; n.position.set(x + R(-.2, .2), .02, z + R(-.2, .2)); g.add(n); return; }
+    const n = gk === 'weed' ? 3 : 6, hh = gk === 'weed' ? .7 : gk === 'dry' ? .32 : .38; for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(.035 * s, R(.6, 1) * hh * s, 3), gmat); b.position.set(x + R(-.12, .12) * s, b.geometry.parameters.height / 2, z + R(-.12, .12) * s); b.rotation.set(R(-.35, .35), R(0, 3), R(-.35, .35)); g.add(b); }
+    if (gk === 'flower' || (gk === 'grass' && Math.random() < .25)) { const f = new THREE.Mesh(new THREE.SphereGeometry(.05 * s, 6, 4), fmat); f.position.set(x, hh * s * .9, z); g.add(f); } };
+  const free = (x, z) => { const p = _bsP.set(x, .2, z); for (const w of walls) if (w.h > 0 && w.mat !== 'air' && inWall(w, p, .35)) return false; return Math.hypot(x, z) < ARENA - 3; };
+  // along the foot of every wall, on both faces, and loose chunks up on the broken tops
+  for (const w of walls) { if (!w.room && !(w.arena && w.hp0 === 110)) continue; if (w.w < .5) continue; const c = Math.cos(w.yaw), sn = Math.sin(w.yaw), n = Math.round(w.w * (lite ? .9 : 1.8));
+    for (let i = 0; i < n; i++) { const t = R(-.5, .5) * w.w, side = Math.random() < .5 ? 1 : -1, off = w.d / 2 + R(.1, .55), x = w.p.x + t * c + side * off * sn, z = w.p.z - t * sn + side * off * c;
+      if (Math.random() < .55) { rock(x, z, R(.25, .55)); if (Math.random() < .7) rock(x + R(-.35, .35), z + R(-.35, .35), R(.12, .3)); } else growth(x, z, R(1.4, 2.2)); }
+    if (gk !== 'scrap' && gk !== 'ash' && !lite && w.h > 1.4) for (let i = 0; i < Math.round(w.w * .45); i++) { const t0 = R(-.42, .42) * w.w, side = Math.random() < .5 ? 1 : -1, len = R(.8, Math.min(w.h, 3.4) - .2); let t = t0; // trails of ivy (or frost) creeping down from the broken top, leaf by leaf
+      for (let y = Math.min(w.h, 3.6) - .1; y > Math.min(w.h, 3.6) - len; y -= R(.09, .15)) { t += R(-.08, .08); const lf = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.07, .13), 6, 5), .3), gk === 'snow' ? gmat : ivyM); lf.scale.z = .45; lf.position.set(w.p.x + t * c + side * (w.d / 2 + .04) * sn, y, w.p.z - t * sn + side * (w.d / 2 + .04) * c); lf.rotation.set(R(0, 3), w.yaw, R(0, 3)); g.add(lf); } }
+    if (w.h > 2 && !lite) for (let i = 0; i < Math.round(w.w * .5); i++) { const t = R(-.45, .45) * w.w; rock(w.p.x + t * c, w.p.z - t * sn, R(.12, .22), w.h - .25); } }
+  // the open paving: little piles of debris and growth in the cracks, kept off the walls
+  const nf = lite ? 50 : 120; for (let i = 0; i < nf; i++) { const a = R(0, Math.PI * 2), d = R(5, ARENA - 5), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z)) continue;
+    const k = Math.random(); if (k < .35) { rock(x, z, R(.12, .32)); for (let j = 0; j < 3; j++) rock(x + R(-.6, .6), z + R(-.6, .6), R(.06, .16)); } else if (k < .55) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), patchM); pt.rotation.y = R(0, 6); pt.scale.setScalar(R(.8, 1.8)); pt.position.set(x, .07, z); g.add(pt); for (let j = 0; j < 4; j++) rock(x + R(-.8, .8), z + R(-.8, .8), R(.05, .12)); if (gk !== 'scrap') growth(x + R(-.5, .5), z + R(-.5, .5), 1.2); } else { growth(x, z, R(1, 1.6)); growth(x + R(-.4, .4), z + R(-.4, .4), R(.7, 1.1)); } } // patches of broken paving and dirt, debris piles and clumps of growth
+  walls.push(decoWall(g));
 }
 function spawnArena() {
   if (tut) return;
