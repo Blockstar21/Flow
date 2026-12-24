@@ -2989,6 +2989,15 @@ function headLead(f, b, dt, busy) {
   if (!b._head) { b._head = findBone(b.root, 'Head') || -1; b._neck = findBone(b.root, 'Neck') || -1; }
   if (b._neck !== -1) rotW(b._neck, _hlUp, f._hlA * .4); if (b._head !== -1) rotW(b._head, _hlUp, f._hlA * .6);
 }
+// the head keeps track of the nearest opponent: while running past or standing side-on, it turns to watch them (up to about 70 degrees), and lets go when they're behind or far away
+function headWatch(f, b, dt, busy) {
+  f._hwC = (f._hwC || 0) - dt; if (f._hwC <= 0) { f._hwC = .2; let best = null, bd = 18; for (const o of fighters) if (o !== f && o.alive && o.team !== f.team) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); if (d < bd) { bd = d; best = o; } } f._hwO = best; }
+  let want = 0; const o = f._hwO;
+  if (o && !busy && f.alive && !(f.knockT > 0) && !(f.launched > 0) && !(f.flipT > 0) && !(f.rollT > 0)) { const ry = b.g.rotation.y, a = Math.atan2(o.pos.x - f.pos.x, o.pos.z - f.pos.z) - ry, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) < 2.1) want = Math.max(-1.2, Math.min(1.2, d)); }
+  f._hwA = (f._hwA || 0) + (want - (f._hwA || 0)) * (1 - Math.exp(-5 * dt)); if (Math.abs(f._hwA) < .02) return;
+  if (!b._head) { b._head = findBone(b.root, 'Head') || -1; b._neck = findBone(b.root, 'Neck') || -1; }
+  if (b._neck !== -1) rotW(b._neck, _hlUp, f._hwA * .35); if (b._head !== -1) rotW(b._head, _hlUp, f._hwA * .5);
+}
 // running close along a wall: the near hand reaches out and trails its fingers over the stone, scraping off a thin stream of grit
 const _wbN = new V3(), _wbD = new V3();
 function wallBrush(f, b, dt, busy) {
@@ -3950,6 +3959,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) headLead(this, b, dt, posing);
+      if (b.bones.rArm) headWatch(this, b, dt, posing || cheer0);
       if (b.bones.rArm) teeterPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) windedPose(this, b, dt, posing || guarding || cheer0 || this.tauntT > 0);
       if (b.bones.rArm && this._mf && this._mf.suT > 0 && !posing) stepKnee(this, b);
