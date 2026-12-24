@@ -4529,8 +4529,25 @@ function losBlocked(a, b) { for (let k = 1; k < 10; k++) { const t = k / 10; _bs
 // ---------- Ruined rooms on the playing field: roofless buildings you can walk into through a doorway, hop through a broken window or climb through a collapsed wall ----------
 // a room is laid out in its own frame: front wall (with the doorway) faces local +z, the collapsed wall is on local +x; every solid piece is an ordinary arena wall, so wall slides, wall jumps, ledge grabs, cover and the camera all work on it
 const ROOM_LAYOUT = { W: 12, D: 9.5, H: 3.8, T: .9 };
-const ROOMS = {
-  temple: [{ x: -27, z: -3, yaw: Math.PI / 2, style: 'temple' }, { x: 27, z: 3, yaw: -Math.PI / 2, style: 'temple' }]
+const ROOMS = {};
+for (const k of ['temple', 'earth', 'fire', 'water', 'poseidon', 'air', 'metal', 'plant', 'shadow', 'light', 'sand', 'zeus', 'sea', 'thor']) { const st = k === 'poseidon' ? 'water' : k; ROOMS[k] = [{ x: -27, z: -3, yaw: Math.PI / 2, style: st }, { x: 27, z: 3, yaw: -Math.PI / 2, style: st }]; }
+function plankTex() { // weathered vertical boards: each plank its own shade, wavy grain, knots and dark gaps between
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+  for (let b = 0; b < 8; b++) { const v = 150 + Math.random() * 60; x.fillStyle = `rgb(${v},${v * .9 | 0},${v * .8 | 0})`; x.fillRect(b * 32, 0, 32, N);
+    x.strokeStyle = 'rgba(60,40,25,.35)'; x.lineWidth = 1; for (let k = 0; k < 6; k++) { const o = b * 32 + 3 + k * 5 + Math.random() * 2; x.beginPath(); for (let y = 0; y <= N; y += 8) x.lineTo(o + Math.sin(y * .05 + k + b) * 1.6, y); x.stroke(); }
+    if (Math.random() < .6) { x.fillStyle = 'rgba(50,30,18,.6)'; x.beginPath(); x.ellipse(b * 32 + 16, Math.random() * N, 3, 5, 0, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(25,15,8,.9)'; x.fillRect(b * 32, 0, 2, N); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const tpWall = (k, col, tex, sc, o = {}) => PM[k] || (PM[k] = (() => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .8 }, o)); if (tex) { triplanar(m, tex, sc); m.bumpMap = tex; m.bumpScale = o.bump ?? .15; } return m; })());
+const ROOM_WALLMAT = { // the walls themselves take each realm's own material; realms not listed use the realm-tinted ruin stone
+  water: () => tpWall('roomIce', 0x6aaed6, STONE_T, .16, { roughness: .2, metalness: .15, emissive: 0x0a2a44, emissiveIntensity: .4, bump: .06 }), // clear blue ice with faint frozen-in blocks
+  air: () => tpWall('roomMarbleA', 0xfcfaf6, STONE_T, .2, { roughness: .45, bump: .06 }),
+  zeus: () => tpWall('roomMarbleZ2', 0xfcfaff, STONE_T, .22, { roughness: .4, bump: .06 }),
+  sea: () => tpWall('roomSeaStone', 0x9ab2ae, STONE_T, .26, { roughness: .7 }),
+  metal: () => tpWall('roomRust', 0xb88a66, ruinTexFor('metal'), .13, { roughness: .5, metalness: .55, bump: .1 }),
+  thor: () => tpWall('roomTimber', 0x8a6a50, plankTex(), .42, { roughness: .88, bump: .2 }),
+  light: () => tpWall('roomPale', 0xf2ead8, STONE_T, .22, { roughness: .5, emissive: 0x30281a, emissiveIntensity: .15 })
 };
 function roomPieces() { // [local x, local z, runs along 'x' or 'z', length, height]
   const { W, D, H, T } = ROOM_LAYOUT, hw = W / 2, hd = D / 2;
@@ -4553,8 +4570,8 @@ function roomWallGeo(w, h, d, seed, flat) {
     x = x + noise(y * 3 + seed, z * 3) * .04; q.setXYZ(i, x, y, z); }
   g.computeVertexNormals(); return g;
 }
-function roomWall(x, z, yaw, w, h, d, flat) {
-  const m = new THREE.Mesh(roomWallGeo(w, h, d, x * .37 + z * .71, flat), ruinMat); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = yaw; scene.add(m);
+function roomWall(x, z, yaw, w, h, d, flat, mat) {
+  const m = new THREE.Mesh(roomWallGeo(w, h, d, x * .37 + z * .71, flat), mat || (ROOM_WALLMAT[MAPK === 'poseidon' ? 'water' : MAPK] ? ROOM_WALLMAT[MAPK === 'poseidon' ? 'water' : MAPK]() : ruinMat)); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = yaw; scene.add(m);
   return { m, p: new V3(x, 0, z), yaw, w, h, H: h, d, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1 };
 }
 function roomToWorld(r, lx, lz) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); return [r.x + lx * c + lz * s, r.z - lx * s + lz * c]; }
@@ -4595,6 +4612,115 @@ const FIELD_EXTRA = {
       walls.push(decoWall(c)); walls.push(solidBox(x, z, yaw, 6, 1.15, 1.15)); }
   }
 };
+
+// shared bits for the realm rooms
+const RS = {
+  rock(g, mat, x, y, z, r) { const m = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(r, 1), .18), mat); m.position.set(x, y, z); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(m); return m; },
+  post(g, mat, x, z, h, r = .2, lean = 0) { const m = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(r * .85, r, h, 8, 4), .06), mat); m.position.set(x, h / 2, z); m.rotation.z = lean; g.add(m); return m; },
+  beam(g, mat, a, b, r = .14) { const c = new THREE.CatmullRomCurve3([a, a.clone().lerp(b, .5).add(new V3(0, -.08, 0)), b]); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 8, r, 7), mat); g.add(m); return m; },
+  rubble(g, mat, n, cx, cz, sp, r0 = .15, r1 = .4) { for (let k = 0; k < n; k++) RS.rock(g, mat, cx + R(-sp, sp), R(.06, .16), cz + R(-sp, sp) * .6, R(r0, r1)); },
+  pot(g, mat, x, z, s = 1) { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2((.18 + Math.sin(t * Math.PI) * .2 - (t > .85 ? (t - .85) * .8 : 0)) * s, t * .62 * s)); } const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), mat); m.position.set(x, 0, z); g.add(m); return m; },
+  drum(g, mat, x, z, lying) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .95, 16, 1), mat); if (lying) { m.rotation.z = Math.PI / 2; m.position.set(x, .34, z); } else m.position.set(x, .475, z); g.add(m); return m; },
+  cols(g, mat, H, r = .55) { const { W, D } = ROOM_LAYOUT; for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2]]) { const c = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(r, r * 1.12, H + .3, 12, 4), .04), mat); c.position.set(cx, (H + .3) / 2, cz); g.add(c); } },
+  floor(g, col, tex) { const { W, D } = ROOM_LAYOUT, f = new THREE.Mesh(new THREE.PlaneGeometry(W - .4, D - .4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 })); if (tex) f.material.map = tex; f.position.y = .025; g.add(f); return f; },
+  glowMat: (k, c, i = 1.6) => pmat(k, { color: c, emissive: c, emissiveIntensity: i, roughness: .5 })
+};
+Object.assign(ROOM_STYLE, {
+  earth(g) { // a canyon miner's hut: timber lintel and props holding the doorway, a ladder up to the dais, a mine cart on its side and boulders tumbled in through the breach
+    const { W, D, H } = ROOM_LAYOUT, wood = pmat('roomWood', { color: 0x6a4a2e, roughness: .9 }), rk = ruinMat; RS.floor(g, 0x8a6446, ruinTexFor(MAPK));
+    RS.post(g, wood, .35, D / 2 + .55, 2.7, .16); RS.post(g, wood, 2.75, D / 2 + .55, 2.7, .16); RS.beam(g, wood, new V3(-.1, 2.75, D / 2 + .55), new V3(3.2, 2.75, D / 2 + .55), .18);
+    RS.beam(g, wood, new V3(-W / 2 + 1.2, 0, -D / 2 + 4.1), new V3(-W / 2 + 1.2, 2.3, -D / 2 + 2.6), .07); RS.beam(g, wood, new V3(-W / 2 + 2.3, 0, -D / 2 + 4.1), new V3(-W / 2 + 2.3, 2.3, -D / 2 + 2.6), .07);
+    for (let k = 1; k < 5; k++) { const t = k / 5; RS.beam(g, wood, new V3(-W / 2 + 1.2, t * 2.3, -D / 2 + 4.1 - t * 1.5), new V3(-W / 2 + 2.3, t * 2.3, -D / 2 + 4.1 - t * 1.5), .05); }
+    { const c = new THREE.Group(); const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(new THREE.Vector2(.55 + t * .2, t * .7)); } const bk = new THREE.Mesh(new THREE.LatheGeometry(pts, 8), pmat('roomIron', { color: 0x4a4440, roughness: .6, metalness: .6, side: THREE.DoubleSide })); bk.scale.set(1.3, 1, .9); c.add(bk); for (const [wx, wz] of [[-.6, .55], [.6, .55], [-.6, -.55], [.6, -.55]]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(.26, .06, 6, 14), wood); wh.position.set(wx, .05, wz); c.add(wh); } c.rotation.z = 1.35; c.position.set(2.2, .8, -1.6); g.add(c); }
+    for (let k = 0; k < 6; k++) RS.rock(g, rk, W / 2 + R(-1.4, 1.2), R(.2, .5), R(-1, 1.6), R(.35, .75)); RS.cols(g, rk, H, .5);
+  },
+  fire(g) { // a burnt-out forge: charred timber frame standing at the corners, roof beams fallen in, a glowing hearth of embers on the dais and an anvil by the breach
+    const { W, D, H } = ROOM_LAYOUT, ch = pmat('roomChar', { color: 0x221814, roughness: 1 }), em = RS.glowMat('roomEmber', 0xff5a14, 2.2); RS.floor(g, 0x3a2a24);
+    for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) RS.post(g, ch, cx, cz, H + R(.2, 1.2), .24, R(-.06, .06));
+    RS.beam(g, ch, new V3(-W / 2, H + .3, -D / 2 + .2), new V3(W / 2 - 1, .3, 1.4), .17); RS.beam(g, ch, new V3(W / 2, H + .2, -D / 2), new V3(-.5, .25, -.6), .15);
+    for (let k = 0; k < 7; k++) { const e = RS.rock(g, k % 2 ? ch : em, -W / 2 + 1.9 + R(-.9, .9), 1.88, -D / 2 + 1.7 + R(-.6, .6), R(.15, .3)); e.scale.y = .5; }
+    { const an = new THREE.Group(); const b = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.3, .42, .7, 8, 2), .05), ch); b.position.y = .35; an.add(b); const t = new THREE.Mesh(new THREE.CapsuleGeometry(.22, .8, 4, 8), pmat('roomIron', { color: 0x4a4440, roughness: .6, metalness: .6 })); t.rotation.z = Math.PI / 2; t.position.y = .85; an.add(t); an.position.set(W / 2 - 1.6, 0, 2.2); g.add(an); }
+    RS.rubble(g, ch, 10, W / 2 + .4, .3, 1.4, .15, .35);
+  },
+  water(g) { // a hut walled in clear ice: icicles hanging all along the tops, snow banked in the corners and drifting through the breach, frozen barrels and a cold blue glow in the floor
+    const { W, D, H } = ROOM_LAYOUT, ice = pmat('roomIcicle', { color: 0xdff4ff, roughness: .08, metalness: .1, emissive: 0x3a7aa0, emissiveIntensity: .4 }), snow = pmat('roomSnow', { color: 0xf2f8ff, roughness: .9 }); RS.floor(g, 0x9cc8e0);
+    for (let k = 0; k < 26; k++) { const side = k % 3, t = R(-.48, .48), ic = new THREE.Mesh(new THREE.ConeGeometry(R(.05, .1), R(.35, .9), 6), ice); ic.rotation.x = Math.PI; if (side === 0) ic.position.set(t * W, H - .35, -D / 2 + R(-.45, .45)); else if (side === 1) ic.position.set(-W / 2 + R(-.45, .45), H - .35, t * D); else ic.position.set(t * W, H - .35, D / 2 + R(-.45, .45)); if (Math.abs(ic.position.x - 1.55) < 1.4 && side === 2) continue; g.add(ic); }
+    for (const [cx, cz] of [[-W / 2 + .8, -D / 2 + .8], [W / 2 - .8, -D / 2 + .8], [-W / 2 + .8, D / 2 - .8]]) { const sn = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 12, 8), .12), snow); sn.scale.set(1, .35, 1); sn.position.set(cx, 0, cz); g.add(sn); }
+    for (let k = 0; k < 4; k++) { const sn = new THREE.Mesh(lumpy(new THREE.SphereGeometry(.8, 10, 6), .15), snow); sn.scale.set(1.3, .3, 1); sn.position.set(W / 2 + R(-.6, 1.4), 0, R(-1, 1.6)); g.add(sn); }
+    RS.drum(g, ice, 3.4, -2.6); RS.drum(g, ice, 2.6, -3.1, true); RS.cols(g, ice, H, .45);
+  },
+  air(g) { // an open sky pavilion: slender white columns with gold bands, torn silk banners hanging from a cross beam, a cracked bronze bell on its side and cushions of cloud drifting by the floor
+    const { W, D, H } = ROOM_LAYOUT, wh = pmat('roomMarble', { color: 0xf0ece4, roughness: .45 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }), silk = pmat('roomSilk', { color: 0x8ac8ff, roughness: .7, side: THREE.DoubleSide }); RS.floor(g, 0xdcd8d0);
+    for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) { RS.post(g, wh, cx, cz, H + 1.4, .32); for (const y of [.4, H + 1.2]) { const b = new THREE.Mesh(new THREE.TorusGeometry(.33, .05, 6, 16), gold); b.rotation.x = Math.PI / 2; b.position.set(cx, y, cz); g.add(b); } }
+    RS.beam(g, gold, new V3(-W / 2, H + 1.3, D / 2), new V3(W / 2, H + 1.3, D / 2), .1);
+    for (const bx of [-3.2, -1.2, 4.2]) { const pl = new THREE.PlaneGeometry(.9, 2.2, 3, 8); const q = pl.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, Math.sin(q.getY(i) * 2.4 + bx) * .14); pl.computeVertexNormals(); const b = new THREE.Mesh(pl, silk); b.position.set(bx, H + .2, D / 2 + .05); g.add(b); }
+    { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(.25 + Math.pow(t, 1.6) * .75, (1 - t) * 1.3)); } const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), pmat('roomBronze', { color: 0x9a6a38, roughness: .35, metalness: .8, side: THREE.DoubleSide })); bell.rotation.z = 1.9; bell.position.set(2.4, .75, -2.2); g.add(bell); }
+    for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.5, .9), 10, 8), .15), pmat('roomCloud', { color: 0xffffff, roughness: 1, transparent: true, opacity: .8 })); c.scale.y = .45; c.position.set(R(-W / 2, W / 2), .2, R(-D / 2, D / 2)); g.add(c); }
+  },
+  metal(g) { // a rusted factory shed: steel posts at the corners, a pipe run along the walls with a big valve wheel, oil drums (one tipped and leaking), a hanging chain and a fallen girder across the floor
+    const { W, D, H } = ROOM_LAYOUT, st = pmat('roomSteel', { color: 0x6a6e74, roughness: .45, metalness: .8 }), rust = ROOM_WALLMAT.metal(), oil = pmat('roomOil', { color: 0x0e0c0a, roughness: .08, metalness: .3 }); RS.floor(g, 0x4a4440, ruinTexFor(MAPK));
+    for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) RS.post(g, st, cx, cz, H + .5, .2);
+    RS.beam(g, st, new V3(-W / 2 + .55, 2.6, -D / 2 + .55), new V3(W / 2 - .55, 2.6, -D / 2 + .55), .12); RS.beam(g, st, new V3(-W / 2 + .55, 2.6, -D / 2 + .55), new V3(-W / 2 + .55, 2.6, D / 2 - .55), .12);
+    { const v = new THREE.Mesh(new THREE.TorusGeometry(.42, .06, 8, 20), pmat('roomRed', { color: 0xa02a1a, roughness: .5, metalness: .4 })); v.position.set(-W / 2 + .7, 2.6, -1); v.rotation.y = Math.PI / 2; g.add(v); for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .84, 5), v.material); sp.position.copy(v.position); sp.rotation.set(0, 0, k * Math.PI / 4); sp.rotation.y = Math.PI / 2; g.add(sp); } }
+    RS.drum(g, rust, 3.6, -2.8); RS.drum(g, st, 4.3, -2.2); RS.drum(g, rust, 2.6, 1.8, true); { const pd = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20).rotateX(-Math.PI / 2), oil); pd.position.set(1.6, .035, 2); g.add(pd); }
+    { const c = new THREE.CatmullRomCurve3([new V3(.5, H + .3, -1), new V3(.55, 2, -.95), new V3(.4, 1.1, -1)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 16, .045, 5), st)); }
+    RS.beam(g, rust, new V3(-1.5, .25, 3), new V3(W / 2 + 1.2, .9, .4), .2);
+  },
+  plant(g) { // a ruin the jungle took back: roots climbing over the walls, thick moss on every top, glowing mushrooms in the corners and a young tree growing out of the floor and up past the walls
+    const { W, D, H } = ROOM_LAYOUT, bark = pmat('roomBark', { color: 0x4a3420, roughness: .95 }), moss = pmat('roomMoss', { color: 0x4f8a2e, roughness: 1 }), leaf = pmat('roomLeaf', { color: 0x3e8a34, roughness: .8 }), shroom = RS.glowMat('roomShroom', 0x9ef07a, .9); RS.floor(g, 0x5a5232, ruinTexFor(MAPK));
+    for (let k = 0; k < 7; k++) { const sx = R(-W / 2, W / 2), sz = k % 2 ? -D / 2 : D / 2; const c = new THREE.CatmullRomCurve3([new V3(sx, 0, sz + (sz > 0 ? .6 : -.6)), new V3(sx + R(-.6, .6), H * .5, sz + (sz > 0 ? .5 : -.5)), new V3(sx + R(-.6, .6), H + .1, sz), new V3(sx + R(-.4, .4), H - .6, sz + (sz > 0 ? -.55 : .55))]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, R(.06, .12), 6), bark)); }
+    for (let k = 0; k < 10; k++) { const m = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.4, .7), 10, 6), .2), moss); m.scale.y = .3; const side = k % 3; m.position.set(side === 1 ? -W / 2 : R(-W / 2, W / 2), H - .05, side === 0 ? -D / 2 : side === 2 ? D / 2 : R(-D / 2, D / 2)); g.add(m); }
+    { const t = new THREE.CatmullRomCurve3([new V3(1.6, 0, -1.2), new V3(1.4, 2, -1), new V3(1.9, 4, -1.3), new V3(1.6, 5.4, -1)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(t, 12, .26, 8), bark)); for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(1, 1.5), 3), .25, 5), leaf); c.position.set(1.6 + R(-1.4, 1.4), 5.4 + R(-.4, .8), -1 + R(-1.4, 1.4)); g.add(c); } }
+    for (const [cx, cz] of [[-W / 2 + .9, D / 2 - .9], [W / 2 - .9, -D / 2 + .9]]) for (let k = 0; k < 4; k++) { const sx = cx + R(-.5, .5), sz = cz + R(-.5, .5), h = R(.25, .6); RS.post(g, pmat('roomStem', { color: 0xe8e0c8, roughness: .8 }), sx, sz, h, .05); const cap = new THREE.Mesh(new THREE.SphereGeometry(R(.14, .26), 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), shroom); cap.position.set(sx, h, sz); g.add(cap); }
+  },
+  shadow(g) { // a roofless mausoleum: black iron railings with spear tips across the breach, a stone coffin with its lid pushed aside, candles burning in niches and a dead tree reaching over the wall
+    const { W, D, H } = ROOM_LAYOUT, iron = pmat('roomIronB', { color: 0x1a1a20, roughness: .5, metalness: .7 }), st = ruinMat, flame = RS.glowMat('roomCandle', 0xffb048, 2.4), wax = pmat('roomWax', { color: 0xe8e0c8, roughness: .7 }); RS.floor(g, 0x34303a, ruinTexFor(MAPK));
+    for (let k = 0; k < 9; k++) { const z = -.2 + k * .45, x = W / 2 + .15; RS.post(g, iron, x, z, 1.9, .035); const tip = new THREE.Mesh(new THREE.ConeGeometry(.07, .22, 5), iron); tip.position.set(x, 2, z); g.add(tip); } RS.beam(g, iron, new V3(W / 2 + .15, 1.6, -.2), new V3(W / 2 + .15, 1.6, 3.4), .035); RS.beam(g, iron, new V3(W / 2 + .15, .5, -.2), new V3(W / 2 + .15, .5, 3.4), .035);
+    { const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(.55, 0), new THREE.Vector2(.62, .7), new THREE.Vector2(0, .7)]; const cof = new THREE.Mesh(new THREE.LatheGeometry(pts, 6), st); cof.scale.set(1, 1, 2.6); cof.rotation.y = Math.PI / 6; cof.position.set(1.4, 0, -1.2); g.add(cof); const lid = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.66, .66, .14, 6), .03), st); lid.scale.set(1, 1, 2.5); lid.position.set(2.3, .3, -.5); lid.rotation.set(.25, .4, .1); g.add(lid); }
+    for (const [cx, cz] of [[-W / 2 + .6, -2], [-W / 2 + .6, 1.5], [-1.5, -D / 2 + .6], [3, -D / 2 + .6]]) { const c = RS.post(g, wax, cx, cz, R(.25, .45), .05); c.position.y += 1.2; const f = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), flame); f.scale.y = 1.8; f.position.set(cx, c.position.y + c.geometry.parameters.height / 2 + .06, cz); g.add(f); }
+    { const t = new THREE.CatmullRomCurve3([new V3(-W / 2 - 1, 0, 2.5), new V3(-W / 2 - .6, 2.6, 2.2), new V3(-W / 2 + .5, 4.4, 1.6), new V3(-W / 2 + 2, 4.9, .8)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(t, 12, .2, 6), pmat('roomDead', { color: 0x2a2420, roughness: 1 }))); }
+    RS.cols(g, st, H, .5);
+  },
+  light(g) { // a crystal shrine: clusters of glowing crystal grown through the corners and up from the dais, gold rings around pale columns and a light shaft standing in the doorway
+    const { W, D, H } = ROOM_LAYOUT, cr = pmat('roomCrystal', { color: 0xfff2c8, roughness: .1, metalness: .2, emissive: 0xffcf70, emissiveIntensity: .8, transparent: true, opacity: .9 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }), pale = ROOM_WALLMAT.light(); RS.floor(g, 0xe8dcc0, ruinTexFor(MAPK));
+    const cluster = (x, y, z, s) => { for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), cr); c.scale.set(.18 * s, R(.6, 1.3) * s, .18 * s); c.position.set(x + R(-.3, .3) * s, y + c.scale.y * .7, z + R(-.3, .3) * s); c.rotation.set(R(-.4, .4), R(0, 3), R(-.4, .4)); g.add(c); } };
+    cluster(-W / 2 + .7, 0, D / 2 - .7, 1.2); cluster(W / 2 - .7, 0, -D / 2 + .7, 1.4); cluster(-W / 2 + 1.75, 1.8, -D / 2 + 1.3, .9); cluster(W / 2 + .6, 0, 1.2, 1);
+    RS.cols(g, pale, H, .5); for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2]]) for (const y of [.5, H - .2]) { const b = new THREE.Mesh(new THREE.TorusGeometry(.58, .06, 6, 18), gold); b.rotation.x = Math.PI / 2; b.position.set(cx, y, cz); g.add(b); }
+    { const sh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 6, 16, 1, true), pmat('roomShaft', { color: 0xfff0c0, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffe0a0, emissiveIntensity: 1 })); sh.position.set(1.55, 3, D / 2 - 1); g.add(sh); }
+  },
+  sand(g) { // a mudbrick house: a palm-frond awning on poles over the doorway, clay jars by the walls, sand blown in and heaped against the back and a tattered cloth over the window
+    const { W, D, H } = ROOM_LAYOUT, wood = pmat('roomPalmWood', { color: 0x7a5a3a, roughness: .9 }), clay = pmat('roomClay', { color: 0xb86a3a, roughness: .85 }), frond = pmat('roomFrond', { color: 0x7a8a3a, roughness: .8, side: THREE.DoubleSide }), sandM = pmat('roomSand', { color: 0xdcb77a, roughness: 1 }); RS.floor(g, 0xc8a070, ruinTexFor(MAPK));
+    RS.post(g, wood, -.2, D / 2 + 2, 2.6, .08); RS.post(g, wood, 3.3, D / 2 + 2, 2.6, .08);
+    for (let k = 0; k < 9; k++) { const pl = new THREE.PlaneGeometry(.5, 2.4, 1, 6); const q = pl.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, -Math.pow((q.getY(i) + 1.2) / 2.4, 2) * .3); const f = new THREE.Mesh(pl, frond); f.rotation.x = -Math.PI / 2 + .25; f.rotation.z = R(-.1, .1); f.position.set(-.2 + k * .44, 2.75, D / 2 + 1.1); g.add(f); }
+    for (const [x, z, sc] of [[-W / 2 + .9, 2.8, 1.2], [-W / 2 + .8, 2, .9], [W / 2 - 1, -3.2, 1.1], [3.6, -3.4, .8]]) RS.pot(g, clay, x, z, sc);
+    for (let k = 0; k < 4; k++) { const sd = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 12, 8), .1), sandM); sd.scale.set(R(1.2, 2), R(.35, .6), 1); sd.position.set(R(-2, 4), 0, -D / 2 + .9); g.add(sd); }
+    { const pl = new THREE.PlaneGeometry(2, 1.6, 4, 4); const q = pl.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, Math.sin(q.getX(i) * 3) * .08); pl.computeVertexNormals(); const c = new THREE.Mesh(pl, pmat('roomCloth', { color: 0xa83a2a, roughness: .9, side: THREE.DoubleSide })); c.position.set(0, 2, -D / 2 - .5); g.add(c); }
+  },
+  zeus(g) { // a marble temple cella: tall fluted columns at the corners, a broken pediment fallen across the breach, a gold tripod brazier burning on the dais and scattered column drums
+    const { W, D, H } = ROOM_LAYOUT, mb = pmat('roomMarbleZ', { color: 0xe8e4dc, roughness: .35, metalness: .05 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }), fl = RS.glowMat('roomZFlame', 0x9fd8ff, 2.2); RS.floor(g, 0xcfcac0, ruinTexFor(MAPK));
+    for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.52, .6, H + 2.2, 20, 1), mb); c.position.set(cx, (H + 2.2) / 2, cz); g.add(c); const cap = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.85, .55, .45, 14), .03), mb); cap.position.set(cx, H + 2.4, cz); g.add(cap); }
+    { const pd = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.01, 2.4, 1.2, 3, 1), .03), mb); pd.rotation.set(Math.PI / 2, .3, 1.1); pd.scale.set(1, .5, 1); pd.position.set(W / 2 + .8, .55, 1.2); g.add(pd); }
+    { const tp = new THREE.Group(); for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, l = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, 1.1, 5), gold); l.position.set(Math.cos(a) * .22, .5, Math.sin(a) * .22); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); tp.add(l); } const bowl = new THREE.Mesh(new THREE.SphereGeometry(.38, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), gold); bowl.position.y = 1.1; tp.add(bowl); const f = new THREE.Mesh(new THREE.ConeGeometry(.24, .6, 8), fl); f.position.y = 1.35; tp.add(f); tp.position.set(-W / 2 + 1.75, 1.8, -D / 2 + 1.25); g.add(tp); }
+    for (let k = 0; k < 3; k++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .75, 20, 1), mb); d.rotation.set(Math.PI / 2, 0, R(0, 3)); d.position.set(R(-1, 3.5), .55, R(-1.5, 2.5)); g.add(d); }
+  },
+  sea(g) { // a sunken shrine: barnacled walls crusted with branching coral, kelp swaying up from the floor, a giant clam half open with a glowing pearl, and an anchor rusted into the breach
+    const { W, D, H } = ROOM_LAYOUT, coral = [pmat('roomCoral1', { color: 0xff6a5a, roughness: .7 }), pmat('roomCoral2', { color: 0xffa04a, roughness: .7 }), pmat('roomCoral3', { color: 0xc060d0, roughness: .7 })], kelp = pmat('roomKelp', { color: 0x2e7a4a, roughness: .7 }), shell = pmat('roomShell', { color: 0xe8d8c8, roughness: .5 }), pearl = RS.glowMat('roomPearl', 0xd8f8ff, 1.2); RS.floor(g, 0x6a8a8c, ruinTexFor(MAPK));
+    const branch = (x, y, z, m, s) => { for (let k = 0; k < 4; k++) { const a = R(0, 6.28), c = new THREE.CatmullRomCurve3([new V3(x, y, z), new V3(x + Math.cos(a) * .2 * s, y + .4 * s, z + Math.sin(a) * .2 * s), new V3(x + Math.cos(a) * .35 * s, y + .8 * s, z + Math.sin(a) * .35 * s)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 6, .06 * s, 5), m)); } };
+    for (let k = 0; k < 9; k++) { const side = k % 3; branch(side === 1 ? -W / 2 + .5 : R(-W / 2 + .5, W / 2 - .5), side === 2 ? H - .05 : 0, side === 0 ? -D / 2 + .55 : side === 2 ? D / 2 : R(-D / 2, D / 2), coral[k % 3], R(.8, 1.5)); }
+    for (let k = 0; k < 6; k++) { const x = R(-W / 2 + .8, W / 2 - .8), z = R(-D / 2 + .8, D / 2 - .8), c = new THREE.CatmullRomCurve3([new V3(x, 0, z), new V3(x + R(-.3, .3), 1.2, z + R(-.3, .3)), new V3(x + R(-.5, .5), 2.4, z + R(-.5, .5)), new V3(x + R(-.4, .4), R(3, 4), z + R(-.4, .4))]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, .05, 4), kelp)); }
+    { const cl = new THREE.Group(); const lo = new THREE.Mesh(new THREE.SphereGeometry(.8, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shell); cl.add(lo); const up = new THREE.Mesh(new THREE.SphereGeometry(.8, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), shell); up.rotation.x = -.7; up.position.z = -.4; up.position.y = .1; cl.add(up); const pr = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), pearl); pr.position.y = .05; cl.add(pr); cl.scale.y = .6; cl.position.set(2.8, .3, -2.6); g.add(cl); }
+    { const an = new THREE.Group(), ir = pmat('roomRustA', { color: 0x6a4030, roughness: .7, metalness: .5 }); const sh = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 2.4, 8), ir); sh.position.y = 1.2; an.add(sh); const ar = new THREE.Mesh(new THREE.TorusGeometry(.7, .09, 6, 16, Math.PI), ir); ar.rotation.z = Math.PI; ar.position.y = .45; an.add(ar); const ring = new THREE.Mesh(new THREE.TorusGeometry(.2, .05, 6, 12), ir); ring.position.y = 2.5; an.add(ring); an.rotation.set(.2, .6, .5); an.position.set(W / 2 + .8, .1, .8); g.add(an); }
+    RS.cols(g, ruinMat, H, .5);
+  },
+  thor(g) { // a burnt Norse longhouse: timber walls with snow piled on top, a carved dragon post beside the doorway, round shields hung inside, a firepit ringed with stones and a fallen roof truss
+    const { W, D, H } = ROOM_LAYOUT, wood = pmat('roomTimberD', { color: 0x4a3426, roughness: .9 }), snow = pmat('roomSnow', { color: 0xf2f8ff, roughness: .9 }), st = ruinMat, em = RS.glowMat('roomEmber', 0xff5a14, 2.2); RS.floor(g, 0x6a5a4c);
+    for (let k = 0; k < 14; k++) { const side = k % 3, t = R(-.46, .46), sn = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.45, .8), 10, 6), .15), snow); sn.scale.set(1.2, .25, .6); if (side === 0) sn.position.set(t * W, H - .08, -D / 2); else if (side === 1) { sn.position.set(-W / 2, H - .08, t * D); sn.rotation.y = Math.PI / 2; } else sn.position.set(t * W, H - .08, D / 2); if (side === 2 && Math.abs(sn.position.x - 1.55) < 1.3) continue; g.add(sn); }
+    { const pp = RS.post(g, wood, -.3, D / 2 + .75, 4.6, .22); const hd = new THREE.Mesh(new THREE.ConeGeometry(.24, .9, 6), wood); hd.rotation.z = -1.1; hd.position.set(.05, 4.75, D / 2 + .75); g.add(hd); const ey = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), em); ey.position.set(.25, 4.85, D / 2 + .9); g.add(ey); }
+    for (const [x, z, ry] of [[-W / 2 + .55, -1.5, Math.PI / 2], [-W / 2 + .55, 1.5, Math.PI / 2], [1, -D / 2 + .55, 0], [3.4, -D / 2 + .55, 0]]) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .06, 18), pmat('roomShield' + (x > 0 ? 'R' : 'B'), { color: x > 0 ? 0x8a2a20 : 0x2a4a7a, roughness: .7 })); sh.rotation.set(Math.PI / 2, 0, ry); sh.position.set(x, 2.2, z); g.add(sh); const boss = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), pmat('roomIron', { color: 0x4a4440, roughness: .6, metalness: .6 })); boss.position.copy(sh.position); g.add(boss); }
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; RS.rock(g, st, 1.6 + Math.cos(a) * .75, .12, .8 + Math.sin(a) * .75, .2); } for (let k = 0; k < 4; k++) { const e = RS.rock(g, em, 1.6 + R(-.35, .35), .08, .8 + R(-.35, .35), .16); e.scale.y = .4; }
+    RS.beam(g, wood, new V3(-W / 2, H + .2, -D / 2 + 3), new V3(W / 2 - 1.5, .3, -D / 2 + 1.2), .18); RS.beam(g, wood, new V3(W / 2 - 1.5, .3, -D / 2 + 1.2), new V3(W / 2 + .2, H + .1, -D / 2 + 3.5), .16);
+  }
+});
 function spawnRooms() {
   if (FIELD_EXTRA[MAPK]) FIELD_EXTRA[MAPK]();
   const list = ROOMS[MAPK]; if (!list) return;
