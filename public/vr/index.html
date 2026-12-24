@@ -3304,6 +3304,8 @@ function styleTick(f, dt, speed, busy) {
   else if (S.guard === 'flow') { const o = Math.sin(t * 1.3), q = Math.cos(t * 1.3); arms(mk(.4 + o * .2, .5, -.7), mk(.9, .3 + q * .3, -.1 + o * .2), mk(.4 - o * .2, -.5, -.7), mk(.9, -.3 + q * .3, -.1 - o * .2)); }
   BONE_W = 1;
 }
+// on the windy arenas (the sky sanctum, the storm fjord, any storm) capes and sash tails stream and snap in gusts even when the fighter stands still
+function windNow() { const k = MAPK === 'air' || MAPK === 'thor' || WX === 'storm' ? 1 : 0; if (!k) return 0; const t = GT.value; return .45 + .55 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1) + .3 * Math.sin(t * 2.3)); }
 function gearTick(f, dt, speed) {
   const b = f.body; if (!b.model) return;
   if (b.eyes) b.eyes.opacity = f.aura >= 100 ? .85 + Math.sin(GT.value * 8) * .15 : .62 + f.aura / 100 * .23;
@@ -3314,10 +3316,10 @@ function gearTick(f, dt, speed) {
   if (b.glowK) b.glowK.value = f.aura >= 100 ? 1.1 + Math.sin(GT.value * 8) * .35 : .12 + f.aura / 100 * .45;
   if (b.hammer) b.hammer.visible = !projs.some(q => q.o === f && q.a.ret);
   if (b.sashTails) { // the sash tails trail back when running, swing with every stride and turn, and float up on a fall
-    const run = Math.min(1, speed / 9), fall = f.grounded ? 0 : Math.max(-.6, Math.min(1, -(f.vy || 0) / 12)), t = GT.value; b.stW = (b.stW || 0) + ((run * .9 + fall * .8) - (b.stW || 0)) * Math.min(1, dt * 6); b.stS = (b.stS || 0) + ((b.capeSw || 0) - (b.stS || 0)) * Math.min(1, dt * 5);
+    const run = Math.min(1, speed / 9), fall = f.grounded ? 0 : Math.max(-.6, Math.min(1, -(f.vy || 0) / 12)), t = GT.value, wd = windNow(); b.stW = (b.stW || 0) + ((Math.max(run * .9 + fall * .8, wd * .75)) - (b.stW || 0)) * Math.min(1, dt * 6); b.stS = (b.stS || 0) + ((b.capeSw || 0) - (b.stS || 0)) * Math.min(1, dt * 5);
     for (const tl of b.sashTails) { const sd = tl.userData.sd; tl.rotation.x = b.stW * (.55 + Math.sin(t * 11 + sd) * .15) + Math.sin(t * 1.7 + sd * 2) * .06; tl.rotation.z = sd * (.18 + b.stW * .3) + b.stS * .8 + Math.sin(t * 9 + sd * 1.3) * .12 * b.stW; } }
   if (b.cape) {
-    const tgt = Math.min(1, speed / 9 + (f.grounded ? 0 : .5) + (f.glide ? .4 : 0));
+    const tgt = Math.min(1, Math.max(speed / 9 + (f.grounded ? 0 : .5) + (f.glide ? .4 : 0), windNow() * .85));
     b.capeW += (tgt - b.capeW) * Math.min(1, dt * 4);
     const g = b.cape.geometry, P = g.attributes.position, base = g.userData.base, t = GT.value;
     { let yr = f.yaw - (b.capeYaw ?? f.yaw); yr = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3); b.capeYaw = f.yaw; const sw = Math.max(-.6, Math.min(.6, -yr * .09)), fall = f.grounded ? 0 : Math.max(0, Math.min(1, (-(f.vy || 0) - 4) / 12)); b.capeSw = (b.capeSw || 0) + (sw - (b.capeSw || 0)) * Math.min(1, dt * 5); b.capeF = (b.capeF || 0) + (fall - (b.capeF || 0)) * Math.min(1, dt * 6); } // the cape swings out to the side as the fighter turns and billows up while falling, trailing the body instead of hanging rigid
