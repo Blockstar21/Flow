@@ -2928,6 +2928,7 @@ function pivotPose(f, b) {
   const oUp = ins > 0 ? sb.rUp : sb.lUp, oLeg = ins > 0 ? sb.rLeg : sb.lLeg, iUp = ins > 0 ? sb.lUp : sb.rUp, iLeg = ins > 0 ? sb.lLeg : sb.rLeg; if (oUp) rotW(oUp, fw, .35 * k * ins); if (oLeg) rotW(oLeg, sd, .2 * k); if (iUp) rotW(iUp, sd, -.55 * k); if (iLeg) rotW(iLeg, sd, 1.1 * k); if (sb.sp1) rotW(sb.sp1, fw, -.25 * k * ins); // the inside knee bends deep so the body sinks low enough for the hand to reach the floor
   if (k > .5 && hand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = hand.getWorldPosition(_cp4).setY((f.floor || 0) + .08); dust.emit(hp.clone(), new V3(R(-1, 1), R(.4, 1), R(-1, 1)), COL.dirt2, R(.2, .34), R(.35, .5), 0, .55, 1); glow.emit(hp.clone(), rv(2, 1.5), COL.ember, R(.03, .05), R(.1, .2), 10); }
 }
+const WALL_FX = { metal: 'metal', water: 'frost', poseidon: 'frost', thor: 'wood', plant: 'leaf', sand: 'sand', sea: 'sand' };
 // turning: the head swings round into the new direction a beat before the body follows, the neck taking part of the turn
 const _hlUp = new V3(0, 1, 0);
 function headLead(f, b, dt, busy) {
@@ -3742,7 +3743,13 @@ class F {
           this.vy = Math.max(this.vy, was ? -3.4 : this.vy * .35); this.hv.multiplyScalar(Math.exp(-6 * dt)); this.kb.multiplyScalar(Math.exp(-6 * dt));
           if (!was) { for (let k = 0; k < 8; k++) dust.emit(this.pos.clone().setY(this.pos.y + 1.2).addScaledVector(n, -.45).add(rv(.2, .3)), n.clone().multiplyScalar(1.5).add(new V3(0, .6, 0)), COL.dirt2, R(.25, .45), .4, 0, .6, 1); if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Wall slide'); } }
           if (Math.random() < .55) dust.emit(this.pos.clone().setY(this.pos.y + R(.2, 1.4)).addScaledVector(n, -.42).add(rv(.12, 0)), n.clone().multiplyScalar(.8).add(new V3(0, 1.1, 0)), COL.dirt2, R(.18, .32), .35, 0, .6, 1);
-          if (Math.random() < .25) glow.emit(this.pos.clone().setY(this.pos.y + .3).addScaledVector(n, -.4), n.clone().multiplyScalar(2).add(rv(1, 1.5)), COL.fire2, R(.04, .08), R(.15, .3), 9);
+          { const wk = WALL_FX[MAPK] || 'spark', q = this.pos.clone().setY(this.pos.y + R(.15, .5)).addScaledVector(n, -.4); // what scrapes off under the hands and feet depends on what the wall is made of
+            if (wk === 'spark') { if (Math.random() < .3) glow.emit(q, n.clone().multiplyScalar(2).add(rv(1, 1.5)), COL.fire2, R(.04, .08), R(.15, .3), 9); }
+            else if (wk === 'metal') { if (Math.random() < .6) glow.emit(q, n.clone().multiplyScalar(2.4).add(rv(1.4, 2)), Math.random() < .5 ? COL.fire2 : COL.bolt, R(.03, .07), R(.18, .34), 14); }
+            else if (wk === 'frost') { if (Math.random() < .5) glow.emit(q, n.clone().multiplyScalar(1.2).add(rv(.6, .8)), COL.ice, R(.05, .1), R(.3, .5), 2); if (Math.random() < .3) dust.emit(q.clone(), n.clone().add(new V3(0, .8, 0)), COL.ice2, R(.15, .28), .5, 0, .5, 1); }
+            else if (wk === 'wood') { if (Math.random() < .45) dust.emit(q, n.clone().multiplyScalar(1.4).add(rv(.6, 1.2)), COL.splinter || (COL.splinter = C(0x8a6440)), R(.05, .09), R(.35, .5), 14, 1, 0); }
+            else if (wk === 'leaf') { if (Math.random() < .35) dust.emit(q.clone().setY(this.pos.y + R(.6, 1.6)), n.clone().add(rv(.6, .3)), COL.leafy || (COL.leafy = C(0x4f8a2e)), R(.08, .14), R(.6, .9), 2.5, 1, 0); }
+            else if (wk === 'sand') { if (Math.random() < .5) dust.emit(q, n.clone().multiplyScalar(.6).add(new V3(0, -.4, 0)), COL.dirt2, R(.12, .24), R(.4, .6), 8, .7, .6); } }
         } }
       if (this.blocking) { this.flow = Math.max(0, this.flow - 4 * dt); this.flowT = Math.max(this.flowT, .3); if (this.flow <= 0 || this.burrow > 0 || !this.alive) this.blocking = false; }
       if (this.kind === 'bot') { this.botBlock -= dt; this.blocking = this.botBlock > 0 && this.flow > 5; }
