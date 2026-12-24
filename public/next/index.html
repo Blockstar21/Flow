@@ -6628,7 +6628,7 @@ function controlLocal(L, dt) {
     if (f.chainSprint > 0) { f.chainSprint -= dt; if (full && f.dodgeT <= 0 && f.grounded) { f.chainSprint = 0; if (f.runT < .81) { f.runT = .81; f.hv.multiplyScalar(1.15); dustRing(f.pos, 8, 1.4); callout(L, 'Roll into sprint'); } } }
     f.gT = f.grounded ? (f.gT || 0) + dt : 0;
     const was = f.sprint, wasT = f.trav; f.sprint = full && f.runT > .8; f.trav = f.sprint && f.runT > 2; // sprinting and element travel are free: Flow is kept for moves, dodges and blocks
-    if (f.sprint && !was) callout(L, 'Sprint');
+    if (f.sprint && !was) { callout(L, 'Sprint'); if (f.grounded && !REPLAY) { footPuff(f, 0, 1.6); footPuff(f, 1, 1.6); const bk = new V3(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), sd = new V3(bk.z, 0, -bk.x), c = f.pos.clone().setY((f.floor || 0) + .15).addScaledVector(bk, .3); for (let k = 0; k < (FXK < .6 ? 6 : 12); k++) { const a = (k / 11 - .5) * 2.2; dust.emit(c.clone(), bk.clone().multiplyScalar(R(2.5, 4) * Math.cos(a)).addScaledVector(sd, Math.sin(a) * R(2.5, 4)).add(new V3(0, R(.3, .9), 0)), COL.dirt2, R(.3, .5), R(.4, .55), 0, .55, 1); } } } // kicking into a sprint: both feet dig in and throw a fan of dust out behind
     if (f.trav && !wasT) { callout(L, (TRAV[f.el] || {}).n || 'Travel'); rumble(L, .1, .3, 80); } }
   if (f.streamT > 0) { f.aim.copy(L.aimDir()); f.yaw = Math.atan2(f.aim.x, f.aim.z); }
   else if (f.castT <= 0 && f.mv.lengthSq() > .01) f.yaw = Math.atan2(f.mv.x, f.mv.z);
