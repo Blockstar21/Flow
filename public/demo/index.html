@@ -3098,6 +3098,13 @@ function landPose(f, b) {
   if (sb.sp1) rotW(sb.sp1, side, .16 * w);
   b.g.position.y -= k * .34;
   { const B = b.bones, aw = Math.min(1, w * 1.6) * Math.min(1, .35 + f.landK); if (aw > .02 && B.lArm) { const lA = _cp3.set(0, -.55, 0).addScaledVector(side, .75).addScaledVector(fwd, .35).normalize(), rA = _cp4.set(0, -.55, 0).addScaledVector(side, -.75).addScaledVector(fwd, .35).normalize(); BONE_W = aw * .8; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, _cp5.copy(lA).addScaledVector(fwd, .4).normalize()); pointBone(B.rFore, B.rHand, _cp6.copy(rA).addScaledVector(fwd, .4).normalize()); BONE_W = 1; } } // the arms drop out wide and forward to soak up the landing, harder drops more, instead of staying stiff
+  if (f.landK > .78 && b.bones.rArm) { // heavy drop: the lead hand slaps down flat on the ground, the body sinks lower over it, and grit kicks out from the palm
+    const B = b.bones, hw = Math.min(1, (f.landK - .78) / .22) * Math.min(1, w * 1.4), dn = _cp3.set(0, -1, 0).addScaledVector(side, -.38).addScaledVector(fwd, .42).normalize();
+    BONE_W = hw; pointBone(B.rArm, B.rFore, dn); pointBone(B.rFore, B.rHand, dn); BONE_W = 1;
+    if (sb.sp1) rotW(sb.sp1, side, .22 * hw); b.g.position.y -= .12 * hw;
+    if (!f._plant && u > .06 && !REPLAY && B.rHand) { f._plant = 1; const hp = B.rHand.getWorldPosition(_cp4).setY(.12); for (let q = 0; q < (FXK < .6 ? 6 : 12); q++) { const a = Math.random() * Math.PI * 2; dust.emit(hp.clone(), new V3(Math.cos(a) * R(1.5, 3), R(.4, 1.2), Math.sin(a) * R(1.5, 3)), COL.dirt2, R(.35, .6), .5, 0, .6, 1); } decal(hp.setY(0), 0x3a3026, .32, 3, .4, false); }
+  }
+  if (u < .05) f._plant = 0;
 }
 // round-start arrival: drop in from above, land in a low crouch with one hand down, look up, then rise smoothly into the stance
 const ENT_FALL = .24;
