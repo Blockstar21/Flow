@@ -4806,9 +4806,9 @@ function dressField() {
 }
 function spawnArena() {
   if (tut) return;
-  const stonePerm = ROOMS[MAPK] && !CUR.perm; // arenas with ruined rooms build their cover from the same weathered stone, and the two middle walls get a short return so they read as broken corners of old buildings
+  const stonePerm = !!ROOMS[MAPK]; // arenas with ruined rooms build their cover from the same weathered stone, and the two middle walls get a short return so they read as broken corners of old buildings
   for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(stonePerm ? roomWall(x, z, yaw, w, h, d || 1.6) : arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
-  if (stonePerm) for (const sg of [-1, 1]) walls.push(Object.assign(roomWall(sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2), { hp: 110, hp0: 110 }));
+  if (stonePerm && !CUR.perm) for (const sg of [-1, 1]) walls.push(Object.assign(roomWall(sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2), { hp: 110, hp0: 110 }));
   spawnProps(); spawnRooms();
   (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
