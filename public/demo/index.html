@@ -1674,7 +1674,7 @@ function mapTick(dt) {
       }
     });
   } else if (CUR === MAPS.water) {
-    for (const f of fighters) if (f.alive && onIce(f) && f.hv && f.hv.lengthSq() > 9 && Math.random() < dt * 20) dust.emit(f.pos.clone().setY(.1), rv(.6, .4), COL.ice, R(.2, .4), .4, 3, .7);
+    for (const f of fighters) if (f.alive && onIce(f) && f.hv && f.hv.lengthSq() > 9 && Math.random() < dt * 20) dust.emit(f.pos.clone().setY((f.floor || 0) + .1), rv(.6, .4), COL.ice, R(.2, .4), .4, 3, .7);
   }
 }
 MAPS.temple.g = TG; MAPS.temple.envDone = true;
@@ -2742,12 +2742,12 @@ function moveFx(f, dt, speed) {
   else M.adOn = 0;
   // skid: reversing hard at speed kicks up dust
   // hard stop: let go of the stick at a run and the fighter plants a foot and brakes
-  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY(.1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
+  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY((f.floor || 0) + .1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
   if (gr && f.alive && !REPLAY && !(f.dodgeT > 0) && !(f.slideT > 0)) { if (speed < 1) M.rest = (M.rest || 0) + dt; else { if ((M.rest || 0) > .25 && speed > 3) { footPuff(f, 0, 1.3); footPuff(f, 1, .8); f.stretchT = Math.max(f.stretchT || 0, .12); } M.rest = 0; } } // breaking into a run from a standstill: the back foot digs in and kicks up a puff as the body springs forward
   M.spPrev = speed;
   { if (gr && speed > 3.5 && f.mv && f.mv.lengthSq() > .04 && (f.mv.x * vx + f.mv.z * vz) / (speed * Math.sqrt(f.mv.lengthSq())) < -.35) { if (!(M.skT > 0)) { M.skD = Math.atan2(vx, vz); } M.skT = .24; } M.skT = (M.skT || 0) - dt; const sk = M.skT > 0 && gr ? 1 : 0; M.sk = (M.sk || 0) + (sk - (M.sk || 0)) * (1 - Math.exp(-dt * (sk ? 18 : 7))); // reversing at a run: the fighter sits back and digs in against the slide before pushing off the other way
     if (M.sk > .01) { const lx = Math.sin(M.skD || 0), lz = Math.cos(M.skD || 0), along = lx * fx + lz * fz; g.rotation.x -= M.sk * .26 * along; g.rotation.z += M.sk * .26 * (lx * fz - lz * fx); g.position.y -= M.sk * .1; } }
-  if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY(.1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
+  if (gr && speed > 6 && f.mv && (f.mv.x * vx + f.mv.z * vz) / speed < -.35 && Math.random() < .8) dust.emit(f.pos.clone().setY((f.floor || 0) + .1).add(rv(.3, 0)), new V3(vx, 0, vz).multiplyScalar(.15).add(new V3(0, .8, 0)), COL.dirt2, R(.3, .55), .45, 0, .6, 1);
   // landings: a roll if you come down moving fast, a squash and dust ring after a big drop
   if (!gr) { M.air += dt; M.vmin = Math.min(M.vmin, f.vy || 0); }
   else if (!M.wasG) {
@@ -2772,7 +2772,7 @@ function moveFx(f, dt, speed) {
   // afterimages on dashes, dodges, flips and fast traversal (desktop High graphics)
   if (GHOSTS_ON && f.alive && b.model && (f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0 || (f.trav && speed > 11))) { f.ghostT = (f.ghostT || 0) - dt; if (f.ghostT <= 0) { f.ghostT = .055; spawnGhost(f); } }
 }
-function dustRing(p, n, sp) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(.12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
+function dustRing(p, n, sp) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(Math.max(0, p.y) + .12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
 const GHOSTS_ON = HI && !MOBILE, ghostLive = [];
 function spawnGhost(f) {
   const b = f.body;
@@ -3154,7 +3154,7 @@ function landPose(f, b) {
     const B = b.bones, hw = Math.min(1, (f.landK - .78) / .22) * Math.min(1, w * 1.4), dn = _cp3.set(0, -1, 0).addScaledVector(side, -.38).addScaledVector(fwd, .42).normalize();
     BONE_W = hw; pointBone(B.rArm, B.rFore, dn); pointBone(B.rFore, B.rHand, dn); BONE_W = 1;
     if (sb.sp1) rotW(sb.sp1, side, .22 * hw); b.g.position.y -= .12 * hw;
-    if (!f._plant && u > .06 && !REPLAY && B.rHand) { f._plant = 1; const hp = B.rHand.getWorldPosition(_cp4).setY(.12); for (let q = 0; q < (FXK < .6 ? 6 : 12); q++) { const a = Math.random() * Math.PI * 2; dust.emit(hp.clone(), new V3(Math.cos(a) * R(1.5, 3), R(.4, 1.2), Math.sin(a) * R(1.5, 3)), COL.dirt2, R(.35, .6), .5, 0, .6, 1); } decal(hp.setY(0), 0x3a3026, .32, 3, .4, false); }
+    if (!f._plant && u > .06 && !REPLAY && B.rHand) { f._plant = 1; const hp = B.rHand.getWorldPosition(_cp4).setY((f.floor || 0) + .12); for (let q = 0; q < (FXK < .6 ? 6 : 12); q++) { const a = Math.random() * Math.PI * 2; dust.emit(hp.clone(), new V3(Math.cos(a) * R(1.5, 3), R(.4, 1.2), Math.sin(a) * R(1.5, 3)), COL.dirt2, R(.35, .6), .5, 0, .6, 1); } decal(hp.setY(0), 0x3a3026, .32, 3, .4, false); }
   }
   if (u < .05) f._plant = 0;
 }
@@ -3638,7 +3638,7 @@ class F {
         const hs = Math.hypot(this.hv.x, this.hv.z), ml = this.mv.length();
         if (this.grounded && spd > 0 && this.sprint && hs > 8 && ml > .7 && this.pivotCd <= 0 && this.slideT <= 0 && this.dodgeT <= 0 && (this.hv.x * this.mv.x + this.hv.z * this.mv.z) / (hs * ml) < -.55) {
           const ox = this.hv.x / hs, oz = this.hv.z / hs; this.hv.set(this.mv.x / ml, 0, this.mv.z / ml).multiplyScalar(hs * .72); this.pivotT = .24; this.pivotCd = .45; this.pivotS = Math.sign(ox * this.mv.z - oz * this.mv.x) || 1;
-          for (let k = 0; k < 12; k++) dust.emit(this.pos.clone().setY(.12).add(rv(.3, 0)), new V3(ox, 0, oz).multiplyScalar(R(2, 4)).add(new V3(0, R(.5, 1.4), 0)), COL.dirt2, R(.3, .55), R(.35, .55), 0, .6, 1);
+          for (let k = 0; k < 12; k++) dust.emit(this.pos.clone().setY((this.floor || 0) + .12).add(rv(.3, 0)), new V3(ox, 0, oz).multiplyScalar(R(2, 4)).add(new V3(0, R(.5, 1.4), 0)), COL.dirt2, R(.3, .55), R(.35, .55), 0, .6, 1);
           if (typeof sfxLand === 'function') sfxLand(this); } }
       // moved by the exact distance covered over the frame (not the end-of-frame speed), so a slow phone and a fast screen run, stop and get knocked back the same distance
       let dxh, dzh;
@@ -3758,8 +3758,8 @@ class F {
       if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
       else b.g.rotation.x -= t; } blobTick(this);
     travTick(this, dt); surfaceTick(this, dt);
-    if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY(.1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
-    if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY(.1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
+    if (this.slideT > 0) { b.g.position.y -= .45; if (Math.random() < .7) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
+    if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow); armSmooth(this, dt);
     gearTick(this, dt, speedNow);
     if (this.launched > 0) { this.launchT = (this.launchT || 0) + dt; this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; if (this.launchT > .3 && !REPLAY) { dustRing(this.pos, FXK < .6 ? 8 : 14, 2.6); this.squashT = Math.max(this.squashT || 0, .2); } /* thrown fighters hit the floor in a burst of dust and squash on impact */ } else { this.root = Math.max(this.root, .05); { const sp2 = this.hv.x * this.hv.x + this.kb.x * this.kb.x + this.hv.z * this.hv.z + this.kb.z * this.kb.z + this.vy * this.vy; if (sp2 > 64 && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) glow.emit(this.pos.clone().add(new V3(0, 1, 0)).add(rv(.35, .45)), rv(.3, .3), new THREE.Color(.9, .92, 1), R(.1, .18), R(.22, .32), 0); } /* flying through the air, a pale wake of wind streams off the tumbling body */ if (this.kind === 'bot' && this.auth && !this.techUsed && this.launchT > .45 && Math.random() < dt * 1.4) airTech(this); } } else this.launchT = 0;
@@ -3835,7 +3835,7 @@ class F {
         if (this._tsW > .02 && b.bones.rArm) { const pr = this._tsP || 0; this._tsP = pr + dt * 13; const sb = styleBones(b), fw = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), sd = _cp2.set(fw.z, 0, -fw.x), w = this._tsW, ph = Math.sin(this._tsP), lL = Math.max(0, ph) * w, lR = Math.max(0, -ph) * w; b.g.updateMatrixWorld(true);
           if (sb.lUp) rotW(sb.lUp, sd, -.42 * lL); if (sb.lLeg) rotW(sb.lLeg, sd, .8 * lL); if (sb.rUp) rotW(sb.rUp, sd, -.42 * lR); if (sb.rLeg) rotW(sb.rLeg, sd, .8 * lR);
           if (sb.hips) rotW(sb.hips, UP, -this._tsR * .28 * w); if (sb.sp1) rotW(sb.sp1, UP, this._tsR * .14 * w); b.g.position.y += Math.abs(ph) * .03 * w;
-          if (!REPLAY && Math.floor(pr / Math.PI) !== Math.floor(this._tsP / Math.PI) && w > .4) dust.emit(this.pos.clone().setY(.08).addScaledVector(sd, Math.floor(this._tsP / Math.PI) % 2 ? .18 : -.18), rv(.5, .25), COL.dirt2, R(.22, .36), .4, 0, .45, 1); } }
+          if (!REPLAY && Math.floor(pr / Math.PI) !== Math.floor(this._tsP / Math.PI) && w > .4) dust.emit(this.pos.clone().setY((this.floor || 0) + .08).addScaledVector(sd, Math.floor(this._tsP / Math.PI) % 2 ? .18 : -.18), rv(.5, .25), COL.dirt2, R(.22, .36), .4, 0, .45, 1); } }
       { // the head and upper chest turn to keep an eye on the nearest opponent, so fighters look aware of each other instead of staring straight ahead
         let tgt = null, bd = 196; if (this.alive && !posing && !ent && !cheer && !(this.knockT > 0)) for (const o of fighters) { if (o === this || o.team === this.team || !o.alive || o.burrow > 0) continue; const d = (o.pos.x - this.pos.x) ** 2 + (o.pos.z - this.pos.z) ** 2; if (d < bd) { bd = d; tgt = o; } }
         let want = 0; if (tgt) { let a = Math.atan2(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z) - b.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); want = Math.abs(a) < 2.2 ? Math.max(-.75, Math.min(.75, a)) : 0; }
@@ -5563,7 +5563,7 @@ function surfaceTick(f, dt) {
   if (!f.alive || !f.grounded || f.burrow > 0 || (f.floor || 0) > .1) { f.stepD = 0; return; }
   const sp = Math.hypot(f.v.x, f.v.z); if (sp < .5) return;
   f.stepD = (f.stepD || 0) + sp * dt; if (f.stepD < .78) return; f.stepD = 0; f.stepSide = -(f.stepSide || 1);
-  const key = Object.keys(MAPS).find(k => MAPS[k] === CUR) || 'temple', foot = f.pos.clone().setY(.08);
+  const key = Object.keys(MAPS).find(k => MAPS[k] === CUR) || 'temple', foot = f.pos.clone().setY((f.floor || 0) + .08);
   // puddles from water attacks: splash and get wet
   for (const d of DECALS) { const c = d.m.material.color; if (c.b > c.r + .2 && d.m.position.distanceTo(foot) < d.m.scale.x * .9) { f.wetT = 2.5; for (let k = 0; k < 10; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-2, 2), R(2, 4), R(-2, 2)), COL.ice, R(.08, .16), .45, 12); shock(foot.clone(), 0x9fdcff, 1.3, .5); break; }
   }
