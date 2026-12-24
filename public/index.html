@@ -3052,6 +3052,7 @@ function slidePose(f, b) {
   if (sb.sp1) rotW(sb.sp1, side, .3 * e); if (sb.neck) rotW(sb.neck, side, .15 * e);
   const trail = _cp3.set(0, -1, 0).addScaledVector(fwd, -.45).addScaledVector(side, -.55).normalize(), lead = _cp4.copy(fwd).multiplyScalar(.85).addScaledVector(side, .35).add(_cp5.set(0, .15, 0)).normalize();
   BONE_W = e; pointBone(B.rArm, B.rFore, trail); pointBone(B.rFore, B.rHand, trail); pointBone(B.lArm, B.lFore, lead); pointBone(B.lFore, B.lHand, lead); BONE_W = 1;
+  if (e > .6 && B.rHand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = B.rHand.getWorldPosition(_cp5).setY((f.floor || 0) + .05); dust.emit(hp, new V3(R(-.4, .4) - f.hv.x * .05, R(.2, .6), R(-.4, .4) - f.hv.z * .05), COL.dirt2, R(.12, .24), R(.3, .45), 0, .55, 1); if (Math.random() < .3) glow.emit(hp.clone(), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.fire2, R(.02, .04), R(.1, .2), 9); } // the trailing hand drags along the ground, fingers scraping up grit and the odd spark
 }
 // gliding: arms spread wide like wings with a slow sway, body tipped forward and legs trailing together
 function glidePose(f, b) {
@@ -3070,6 +3071,10 @@ function wallRunPose(f, b) {
   const open = _cp3.copy(side).multiplyScalar(wallLeft ? -1 : 1).add(_cp5.set(0, .3, 0)).addScaledVector(fwd, -.2).normalize(), tuck = _cp4.copy(fwd).multiplyScalar(.5).add(_cp5.set(0, -.4, 0)).addScaledVector(side, wallLeft ? .2 : -.2).normalize();
   BONE_W = w * .85; if (wallLeft) { pointBone(B.rArm, B.rFore, open); pointBone(B.rFore, B.rHand, open); pointBone(B.lArm, B.lFore, tuck); } else { pointBone(B.lArm, B.lFore, open); pointBone(B.lFore, B.lHand, open); pointBone(B.rArm, B.rFore, tuck); } BONE_W = 1;
   if (sb.sp1) rotW(sb.sp1, side, .15 * w);
+  const p0 = f._wrP || 0; f._wrP = p0 + (f._dtA || .016) * 13; // each footfall on the wall knocks a puff off it, with whatever the wall is made of
+  if (!REPLAY && w > .5 && Math.floor(p0 / Math.PI) !== Math.floor(f._wrP / Math.PI)) { const ft = Math.floor(f._wrP / Math.PI) % 2 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(new V3()).addScaledVector(n, -.25), wk = WALL_FX[MAPK] || 'spark';
+    for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(fp.clone().add(rv(.08, .08)), n.clone().multiplyScalar(R(.8, 1.6)).add(new V3(R(-.3, .3), R(-.2, .5), R(-.3, .3))), wk === 'frost' ? COL.ice2 : wk === 'wood' ? (COL.splinter || (COL.splinter = C(0x8a6440))) : COL.dirt2, R(.14, .26), R(.3, .45), 2, .6, 1);
+    if (wk === 'metal' || wk === 'spark') for (let i = 0; i < 3; i++) glow.emit(fp.clone(), n.clone().multiplyScalar(2).add(rv(1, 1.2)), COL.fire2, R(.03, .06), R(.12, .25), 10); } }
 }
 // knocked into the air: the body arches back and tips over, arms and legs flail loosely, and each extra hit in a juggle jolts it again
 function launchPose(f, b) {
