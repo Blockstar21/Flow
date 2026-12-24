@@ -4515,10 +4515,100 @@ function arenaWall(x, z, yaw, w, h, d, mat) {
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = yaw; scene.add(m);
   return { m, p: new V3(x, 0, z), yaw, w, h, H: h, d, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true };
 }
+// bots look a short way ahead; a tall wall in the way turns them along it toward the side nearer their target (so they find doorways and breaches), and a knee-high wall gets hopped
+function botSteer(f, to) {
+  if (!f.mv || f.mv.lengthSq() < .01) return; const m = _bsM.copy(f.mv).normalize(), p = _bsP;
+  for (const dd of [1.1, 2.2]) { p.set(f.pos.x + m.x * dd, f.pos.y + .3, f.pos.z + m.z * dd);
+    for (const w of walls) { if (w.h <= 0 || w.mat === 'air' || !inWall(w, p, .45)) continue;
+      if (w.h - (f.floor || 0) < 1.35) { if (f.grounded && !(f.botHop > 0)) { f.vy = 11.5; f.botHop = .6; } return; }
+      const c = Math.cos(w.yaw), s = Math.sin(w.yaw), ax = w.d > w.w * 1.4 ? [s, c] : [c, -s], side = (ax[0] * to.x + ax[1] * to.z) >= 0 ? 1 : -1, sd = f._bsSide && f._bsT > 0 ? f._bsSide : side; f._bsSide = sd; f._bsT = .8;
+      f.mv.set(ax[0] * sd, 0, ax[1] * sd).multiplyScalar(.95); const nx = f.pos.x - w.p.x, nz = f.pos.z - w.p.z, nl = Math.hypot(nx, nz) || 1; f.mv.x += nx / nl * .25; f.mv.z += nz / nl * .25; return; } }
+}
+const _bsM = new V3(), _bsP = new V3();
+function losBlocked(a, b) { for (let k = 1; k < 10; k++) { const t = k / 10; _bsP.set(a.x + (b.x - a.x) * t, Math.max(a.y, b.y) + 1.3, a.z + (b.z - a.z) * t); for (const w of walls) if (w.h > 1.6 && w.mat !== 'air' && inWall(w, _bsP, .1)) return true; } return false; }
+// ---------- Ruined rooms on the playing field: roofless buildings you can walk into through a doorway, hop through a broken window or climb through a collapsed wall ----------
+// a room is laid out in its own frame: front wall (with the doorway) faces local +z, the collapsed wall is on local +x; every solid piece is an ordinary arena wall, so wall slides, wall jumps, ledge grabs, cover and the camera all work on it
+const ROOM_LAYOUT = { W: 12, D: 9.5, H: 3.8, T: .9 };
+const ROOMS = {
+  temple: [{ x: -27, z: -3, yaw: Math.PI / 2, style: 'temple' }, { x: 27, z: 3, yaw: -Math.PI / 2, style: 'temple' }]
+};
+function roomPieces() { // [local x, local z, runs along 'x' or 'z', length, height]
+  const { W, D, H, T } = ROOM_LAYOUT, hw = W / 2, hd = D / 2;
+  return [
+    [-(hw + T / 2 + 1) / 2, -hd, 'x', hw - 1 + T / 2, H], [(hw + T / 2 + 1) / 2, -hd, 'x', hw - 1 + T / 2, H], [0, -hd, 'x', 2, 1.05], // back wall with a broken-out window: a low sill you can hop through
+    [-hw, 0, 'z', D - .02, H],                                                                                 // the one wall still standing whole
+    [hw, -hd + 1.4, 'z', 2.8, H], [hw, hd - 1.2, 'z', 2.4, 1.2],                                                // the collapsed wall: a stub, a wide breach, then a knee-high remnant to vault
+    [(-hw - T / 2 + .35) / 2, hd, 'x', hw + T / 2 + .35, H], [(2.75 + hw + T / 2) / 2, hd, 'x', hw + T / 2 - 2.75, H], // front wall with the doorway between x .35 and 2.75
+    [-hw + T / 2 + 1.75, -hd + T / 2 + 1.25, 'b', 3.5, 1.8, 2.5], [-hw + T / 2 + 1.75, -hd + T / 2 + 2.85, 'b', 1.7, 1.35, .7], [-hw + T / 2 + 1.75, -hd + T / 2 + 3.55, 'b', 1.7, .9, .7], [-hw + T / 2 + 1.75, -hd + T / 2 + 4.25, 'b', 1.7, .45, .7] // a raised stone dais in the back corner, climbed by three steps, high enough to fight from and to jump onto the wall tops
+  ];
+}
+// a room wall is one weathered mass of stone and old plaster rather than a stack of boxes: soft bulging faces, chipped rounded edges, a broken ragged top and a darker foot, textured with the realm's own stone
+function roomWallGeo(w, h, d, seed, flat) {
+  const sx = Math.max(3, Math.round(w * 2)), sy = Math.max(2, Math.round(h * 2)), g = new THREE.BoxGeometry(w, h, d, sx, sy, 2).translate(0, h / 2, 0), q = g.attributes.position, hw = w / 2, hd = d / 2;
+  const top = x => flat ? h : h - .32 * (.5 + .5 * Math.sin(x * 1.7 + seed)) * (.5 + .5 * Math.sin(x * 4.3 + seed * 2.1)) - (Math.abs(x) > hw - .5 ? .18 * (1 - (hw - Math.abs(x)) / .5) : 0);
+  for (let i = 0; i < q.count; i++) { let x = q.getX(i), y = q.getY(i), z = q.getZ(i); const t = y / h, ty = top(x);
+    y = y >= h - 1e-3 ? ty : Math.min(y, ty); // ragged broken top
+    const edge = Math.max(0, 1 - Math.min(hw - Math.abs(x), y < .01 ? 9 : 9, ty - y) / .25); // round off the top and end edges
+    z = Math.sign(z || 1) * (hd - edge * .12 + noise(x * 2.1 + seed, y * 2.3) * .07 + (t < .12 ? .06 * (1 - t / .12) : 0));
+    x = x + noise(y * 3 + seed, z * 3) * .04; q.setXYZ(i, x, y, z); }
+  g.computeVertexNormals(); return g;
+}
+function roomWall(x, z, yaw, w, h, d, flat) {
+  const m = new THREE.Mesh(roomWallGeo(w, h, d, x * .37 + z * .71, flat), ruinMat); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = yaw; scene.add(m);
+  return { m, p: new V3(x, 0, z), yaw, w, h, H: h, d, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1 };
+}
+function roomToWorld(r, lx, lz) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); return [r.x + lx * c + lz * s, r.z - lx * s + lz * c]; }
+function mergeGroup(g) { // fold all the little static pieces of a set dressing into one mesh per material, so a detailed room costs a handful of draw calls
+  g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), by = new Map();
+  g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } });
+  for (const [mat, ms] of by) { if (ms.length < 2) continue; const P = [], N = [], U = [];
+    for (const m of ms) { rel.multiplyMatrices(inv, m.matrixWorld); const ge = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()); ge.applyMatrix4(rel); if (!ge.attributes.normal) ge.computeVertexNormals(); const pa = ge.attributes.position.array, na = ge.attributes.normal.array, ua = ge.attributes.uv ? ge.attributes.uv.array : null;
+      for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) { U.push(ua ? ua[i * 2] : 0, ua ? ua[i * 2 + 1] : 0); } m.parent.remove(m); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.add(new THREE.Mesh(mg, mat)); }
+  return g; }
+function decoWall(g) { mergeGroup(g); scene.add(g); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return { m: g, p: g.position.clone(), yaw: 0, w: 0, h: -10, H: 0, d: 0, team: -1, o: null, life: Infinity, t: 0, mat: 'air', reflect: false, arena: true, deco: true }; }
+const ROOM_STYLE = {
+  temple(g, r) { // sandstone house ruin: a round stone arch over the doorway on carved jambs, a cracked flagstone floor, a fallen roof beam, rubble spilling out of the breach and a toppled column drum
+    const { W, D, H } = ROOM_LAYOUT, st = ruinMat, wood = pmat('roomBeam', { color: 0x5a3e28, roughness: .9 }), floor = pmat('roomFloor', { color: 0x8c7a62, roughness: .95 });
+    { const f = new THREE.Mesh(new THREE.PlaneGeometry(W - .4, D - .4, 1, 1).rotateX(-Math.PI / 2), floor.clone()); const t = ruinTexFor(MAPK); if (t) { f.material.map = t; } f.material.polygonOffset = true; f.material.polygonOffsetFactor = -2; f.position.y = .025; g.add(f); }
+    for (const sx of [.35, 2.75]) { const j = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.34, .4, 2.5, 10, 4), .05), st); j.position.set(sx, 1.25, D / 2 + .05); g.add(j); }
+    { const a = new THREE.Mesh(lumpy(new THREE.TorusGeometry(1.2, .26, 8, 20, Math.PI), .06), st); a.position.set(1.55, 2.45, D / 2 + .05); g.add(a); const k = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(.3, 1), .1), st); k.position.set(1.55, 3.68, D / 2 + .05); g.add(k); }
+    { const bc = new THREE.CatmullRomCurve3([new V3(3.9, H - .1, -D / 2 + .3), new V3(2.6, 1.7, -2.2), new V3(1.2, .25, -.9)]); const b = new THREE.Mesh(new THREE.TubeGeometry(bc, 12, .16, 7), wood); g.add(b); const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, W - 1.2, 7).rotateZ(Math.PI / 2), wood); b2.position.set(0, H - .05, -D / 2 + 2.2); b2.rotation.y = .06; g.add(b2); }
+    for (let k = 0; k < 9; k++) { const rk = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(R(.18, .42), 1), .18), st); const t = k / 9; rk.position.set(W / 2 + R(-1.2, 1.4), R(.08, .2), -.8 + t * 2.6 + R(-.3, .3)); rk.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(rk); }
+    { const d = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.42, .42, .8, 14, 2), .04), st); d.rotation.z = Math.PI / 2; d.rotation.y = .5; d.position.set(-1.2, .42, 2.4); g.add(d); }
+    for (const [cx, cz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2]]) { const c = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.55, .62, H + .3, 12, 4), .04), st); c.position.set(cx, (H + .3) / 2, cz); g.add(c); }
+  }
+};
+function solidBox(x, z, yaw, w, h, d) { const m = new THREE.Object3D(); scene.add(m); return { m, p: new V3(x, 0, z), yaw, w, h, H: h, d, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1 }; }
+const FIELD_EXTRA = {
+  temple() { // a dry fountain in the middle of the plaza (a knee-high basin to vault, a broken statue on its plinth to hide behind) and two toppled columns lying across the flanks
+    const st = ruinMat, g = new THREE.Group();
+    { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(3.1 + Math.sin(t * Math.PI) * .32 + (t > .5 ? .1 : 0), t * .8)); } pts.push(new THREE.Vector2(2.7, .8), new THREE.Vector2(2.7, .15)); const b = new THREE.Mesh(lumpy(new THREE.LatheGeometry(pts, 40), .03), st); g.add(b);
+      const fl = new THREE.Mesh(new THREE.CircleGeometry(2.75, 40).rotateX(-Math.PI / 2), pmat('fountainFloor', { color: 0x6a5c4a, roughness: 1 })); fl.position.y = .12; g.add(fl); }
+    { const pl = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.75, .9, 1.4, 12, 3), .05), st); pl.position.y = .7; g.add(pl); const body = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.42, .55, 1.9, 12, 5), .08), st); body.position.y = 2.3; body.rotation.z = .08; g.add(body);
+      const sh = new THREE.Mesh(lumpy(new THREE.SphereGeometry(.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), .1), st); sh.position.set(.05, 3.2, 0); sh.rotation.z = -.4; g.add(sh); const hd = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(.36, 1), .12), st); hd.position.set(1.6, .45, .9); g.add(hd); }
+    walls.push(decoWall(g)); walls.push(solidBox(0, 0, 0, 1.6, 3.3, 1.6));
+    for (let i = 0; i < 8; i++) { if (i === 1 || i === 5) continue; const a = i / 8 * Math.PI * 2 + Math.PI / 8; walls.push(solidBox(Math.cos(a) * 3, Math.sin(a) * 3, -a + Math.PI / 2, 2.45, .8, .5)); } // the basin rim, open on two sides
+    for (const sg of [-1, 1]) { const x = sg * -9.5, z = sg * 14.5, yaw = .45; const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = yaw;
+      const drum = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.58, .58, 5.4, 16, 6), .03), st); drum.rotation.z = Math.PI / 2; drum.position.y = .58; c.add(drum);
+      const cap = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.85, .62, .6, 14, 2), .05), st); cap.rotation.z = Math.PI / 2; cap.position.set(3, .78, 0); c.add(cap); const br = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.58, .58, 1.1, 16, 2), .05), st); br.position.set(-3.6, .6, .5); br.rotation.set(Math.PI / 2, .3, .2); c.add(br);
+      walls.push(decoWall(c)); walls.push(solidBox(x, z, yaw, 6, 1.15, 1.15)); }
+  }
+};
+function spawnRooms() {
+  if (FIELD_EXTRA[MAPK]) FIELD_EXTRA[MAPK]();
+  const list = ROOMS[MAPK]; if (!list) return;
+  for (const r of list) {
+    for (const [lx, lz, ax, len, h, dd] of roomPieces()) { const [wx, wz] = roomToWorld(r, lx, lz), yw = r.yaw + (ax === 'z' ? Math.PI / 2 : 0), wl = ax === 'b' ? roomWall(wx, wz, yw, len, h, dd, true) : roomWall(wx, wz, yw, len, h, ROOM_LAYOUT.T); walls.push(wl); }
+    const g = new THREE.Group(); g.position.set(r.x, 0, r.z); g.rotation.y = r.yaw; (ROOM_STYLE[r.style] || ROOM_STYLE.temple)(g, r); walls.push(decoWall(g));
+  }
+}
 function spawnArena() {
   if (tut) return;
-  for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
-  spawnProps();
+  const stonePerm = ROOMS[MAPK] && !CUR.perm; // arenas with ruined rooms build their cover from the same weathered stone, and the two middle walls get a short return so they read as broken corners of old buildings
+  for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(stonePerm ? roomWall(x, z, yaw, w, h, d || 1.6) : arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
+  if (stonePerm) for (const sg of [-1, 1]) walls.push(Object.assign(roomWall(sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2), { hp: 110, hp0: 110 }));
+  spawnProps(); spawnRooms();
   (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
 function arenaWallTick(w, dt) {
@@ -6713,6 +6803,7 @@ function threat(f) {
   return null;
 }
 function brain(f, dt) {
+  f.botHop = (f.botHop || 0) - dt; f._bsT = (f._bsT || 0) - dt;
   if (f.dummy) { if (f.pwalk) { const t = GT.value * .6; f.mv.set(Math.cos(t), 0, Math.sin(t * 1.3)).normalize(); if (Math.hypot(f.pos.x, f.pos.z) > 14) f.mv.set(-f.pos.x, 0, -f.pos.z).normalize(); f.yaw = Math.atan2(f.mv.x, f.mv.z); } else f.mv.set(0, 0, 0); return; }
   f.think -= dt; f.botCd -= dt;
   if (f.think <= 0) {
@@ -6729,7 +6820,9 @@ function brain(f, dt) {
   const perp = new V3(-to.z, 0, to.x);
   const radial = d > f.want + 2 ? 1 : d < f.want - 2 ? -1 : 0;
   f.mv.copy(to).multiplyScalar(radial).addScaledVector(perp, f.strafe * .85);
+  f._losT = (f._losT || 0) - dt; if (f._losT <= 0) { f._losT = .25; f._los = losBlocked(f.pos, t.pos); } if (f._los) f.mv.copy(to).addScaledVector(perp, f.strafe * .3); // no clear shot past a wall: close in and work round it instead of shooting the stone
   if (Math.hypot(f.pos.x, f.pos.z) > ARENA - 4) f.mv.addScaledVector(f.pos.clone().setY(0).normalize(), -1.5);
+  botSteer(f, to);
   if (f.mv.lengthSq() > 1) f.mv.normalize();
   if (f.castT <= 0) f.yaw = Math.atan2(to.x, to.z);
   if (f.botCd > 0 || f.blind > 0) return;
