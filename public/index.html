@@ -2731,6 +2731,7 @@ function moveFx(f, dt, speed) {
   const fwdA = Math.max(-40, Math.min(40, ax * fx + az * fz));
   let tx = gr ? fwdA * .006 : 0, tz = Math.max(-.35, Math.min(.35, -yr * speed * .012));
   if (f.wallRun > 0) tz = (f.wallN.x * fz - f.wallN.z * fx) * -.45;
+  if (!gr && f.alive && !(f.launched > 0) && !(f.flipT > 0) && !(f.hangT > 0) && !f.wallSlide && !(f.dodgeT > 0)) { const vf = vx * fx + vz * fz, vs = vx * fz - vz * fx; tx = Math.max(-.16, Math.min(.2, vf * .018)); tz -= Math.max(-.22, Math.min(.22, vs * .028)); } // in the air the body tips the way it drifts: forward over a long jump, sideways when steering
   const k = 1 - Math.exp(-10 * dt); M.lx += (tx - M.lx) * k; M.lz += (tz - M.lz) * k;
   g.rotation.x += M.lx; g.rotation.z = M.lz;
   if (f.dodgeT > 0 && f._dlx) g.rotation.z -= Math.sin(Math.max(0, f.dodgeT) / (f.dodgeMax || .35) * Math.PI) * .55 * f._dlx; // a sidestep leans the way it goes, a backstep leans back, a forward dodge dives
