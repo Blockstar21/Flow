@@ -3713,6 +3713,7 @@ class F {
     b.g.rotation.x = this.dodgeT > 0 ? Math.sin(Math.max(0, this.dodgeT) / (this.dodgeMax || .35) * Math.PI) * .7 * (this._dlz ?? 1) : this.slideT > 0 ? -.5 * Math.min(1, this.slideT / .15, (.6 - this.slideT) / .08 + .2) : 0;
     if (this.hangT > 0) { b.g.rotation.x += .18; b.g.position.y += Math.sin(GT.value * 18) * .015; }
     if (this.mantleT > 0) { this.mantleT -= dt; const k = Math.sin(Math.max(0, this.mantleT) / .35 * Math.PI); b.g.rotation.x += k * .5; }
+    if (this.climbT > .25 && this.hangN && !REPLAY && b.bones.rArm && Math.random() < (FXK < .6 ? .35 : .75)) { const sb = styleBones(b), ft = Math.random() < .5 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(_cp3), n = this.hangN; dust.emit(fp.clone().addScaledVector(n, .1), new V3(-n.x * R(.6, 1.4) + R(-.4, .4), -R(.8, 2), -n.z * R(.6, 1.4) + R(-.4, .4)), COL.dirt2, R(.16, .28), R(.35, .5), 0, .55, 1); } } // pulling up, the feet scrabble against the wall and kick grit down off it
     if (this.pivotT > 0) { const u = 1 - this.pivotT / .24, k = Math.sin(u * Math.PI); b.g.position.y -= k * .16; b.g.rotation.z += k * .32 * (this.pivotS || 1); b.g.rotation.x -= k * .12; }
     if (this.wallSlide && !this.grounded) { const n = this.wallN, ry = b.g.rotation.y, lz = n.x * Math.sin(ry) + n.z * Math.cos(ry), lx = n.x * Math.cos(ry) - n.z * Math.sin(ry); b.g.rotation.x -= lz * .22; b.g.rotation.z += lx * .22; b.g.position.y += .05; }
     moveFx(this, dt, speedNow);
