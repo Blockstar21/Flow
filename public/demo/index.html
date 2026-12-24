@@ -2753,7 +2753,7 @@ function moveFx(f, dt, speed) {
   else if (!M.wasG) {
     if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) { f.rollT = .42; dustRing(f.pos, 10, 2.2); }
     else { if (M.air > .25 && M.vmin < -5) { f.landK = Math.min(1, (-M.vmin - 4) / 14); f.landT = .16 + .12 * f.landK; f.landMax = f.landT; if (!REPLAY && M.vmin >= -17) dustRing(f.pos, FXK < .6 ? 5 : 8, .8 + f.landK * 1.4); } } /* an ordinary landing puffs a little dust from under the feet, scaled to the drop */
-    if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) {} else if (M.vmin < -17) { dustRing(f.pos, 14, 3); if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
+    if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) {} else if (M.vmin < -17) { dustRing(f.pos, 14, 3); if (!REPLAY && M.vmin < -21) { decal(f.pos, 0x1a140e, 1 + Math.min(.8, (-M.vmin - 21) / 10), 5, .45, false, 'crack'); debris(f.pos.clone().setY(.15), 'rock', FXK < .6 ? 3 : 6, 5); } /* a really long drop cracks the floor and knocks chips loose */ if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
     if (M.air > .3 && speed > 3.5 && !(f.rollT > 0) && !(f.slideT > 0) && f.alive) { M.lsT = .26; M.lsD = Math.atan2(f.hv.x, f.hv.z); } // landing while moving: the feet skid along the ground for a moment and draw out a streak of dust
     M.air = 0; M.vmin = 0;
   }
