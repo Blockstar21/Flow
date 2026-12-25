@@ -3150,7 +3150,7 @@ function wallRunPose(f, b) {
   BONE_W = w * .85; if (wallLeft) { pointBone(B.rArm, B.rFore, open); pointBone(B.rFore, B.rHand, open); pointBone(B.lArm, B.lFore, tuck); } else { pointBone(B.lArm, B.lFore, open); pointBone(B.lFore, B.lHand, open); pointBone(B.rArm, B.rFore, tuck); } BONE_W = 1;
   if (sb.sp1) rotW(sb.sp1, side, .15 * w);
   const p0 = f._wrP || 0; f._wrP = p0 + (f._dtA || .016) * 13; // each footfall on the wall knocks a puff off it, with whatever the wall is made of
-  if (!REPLAY && w > .5 && Math.floor(p0 / Math.PI) !== Math.floor(f._wrP / Math.PI)) { const ft = Math.floor(f._wrP / Math.PI) % 2 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(new V3()).addScaledVector(n, -.25), wk = WALL_FX[MAPK] || 'spark';
+  if (!REPLAY && w > .5 && Math.floor(p0 / Math.PI) !== Math.floor(f._wrP / Math.PI)) { const ft = Math.floor(f._wrP / Math.PI) % 2 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(new V3()).addScaledVector(n, -.25), wk = WALL_FX[MAPK] || 'spark'; wallStep(f, n, ft.getWorldPosition(new V3()));
     for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(fp.clone().add(rv(.08, .08)), n.clone().multiplyScalar(R(.8, 1.6)).add(new V3(R(-.3, .3), R(-.2, .5), R(-.3, .3))), wk === 'frost' ? COL.ice2 : wk === 'wood' ? (COL.splinter || (COL.splinter = C(0x8a6440))) : COL.dirt2, R(.14, .26), R(.3, .45), 2, .6, 1);
     if (wk === 'metal' || wk === 'spark') for (let i = 0; i < 3; i++) glow.emit(fp.clone(), n.clone().multiplyScalar(2).add(rv(1, 1.2)), COL.fire2, R(.03, .06), R(.12, .25), 10); } }
 }
@@ -5418,6 +5418,16 @@ function wallMark(f, n) {
   m.position.copy(h.point).addScaledVector(wn, .02); m.lookAt(_cp7.copy(m.position).add(wn)); m.rotateX(Math.PI / 2); m.rotateY(R(0, 6)); m.scale.setScalar(R(.55, .7)); m.renderOrder = 2; scene.add(m); DECALS.push({ m, t: 6, max: 6, op: .6 });
   if (DECALS.length > (MOBILE ? 18 : 30)) { const e = DECALS.shift(); scene.remove(e.m); e.m.material.dispose(); }
   const nr = FXK < .6 ? 5 : 10; for (let k = 0; k < nr; k++) { const v = wn.clone().multiplyScalar(R(1.5, 3)).add(rv(1.5, 1.5)); if (wk === 'metal') glow.emit(h.point.clone(), v.multiplyScalar(1.4), k % 2 ? COL.fire2 : COL.bolt, R(.03, .07), R(.2, .35), 14); else if (wk === 'frost') glow.emit(h.point.clone(), v, COL.ice, R(.05, .1), R(.3, .5), 4); else if (wk === 'leaf') dust.emit(h.point.clone(), v, k % 2 ? COL.leaf : COL.leaf2, R(.1, .18), R(.8, 1.2), 3, .9); else if (wk === 'sand') dust.emit(h.point.clone(), v, k % 2 ? COL.sand : COL.sand2, R(.12, .22), R(.5, .8), 8, .8); else glow.emit(h.point.clone(), v, COL.dirt2, R(.04, .08), R(.4, .6), 12); } // and a burst of whatever the wall is made of: sparks off metal, frost off ice, leaves off overgrown stone, sand off the pyramids, grit off rock
+}
+// running along a wall, each footfall presses a short boot scuff into the stone, so a wall run leaves a line of steps along the wall that fades
+function wallStep(f, n, fp) {
+  if (REPLAY) return; const ms = []; for (const w of walls) if (w.m && w.m.isMesh && w.p.distanceToSquared(f.pos) < 64) ms.push(w.m); if (!ms.length) return;
+  _wmRay.set(_cp5.copy(fp).addScaledVector(n, .3), _cp7.copy(n).negate()); _wmRay.far = 1.2; const h = _wmRay.intersectObjects(ms, false)[0]; if (!h) return;
+  const wn = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : n.clone(); if (Math.abs(wn.y) > .4) return; const wk = WALL_FX[MAPK], col = wk === 'frost' ? 0xe0f4ff : wk === 'metal' ? 0x15171a : wk === 'sand' ? 0x5a4020 : 0x1c140e;
+  const m = new THREE.Mesh(scrGeo, new THREE.MeshBasicMaterial({ color: col, map: PRINTS.m.material.map, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+  const hv = f.hv ? _cp6.set(f.hv.x, 0, f.hv.z) : _cp6.set(0, 0, 1); m.position.copy(h.point).addScaledVector(wn, .02); m.lookAt(_cp4.copy(m.position).add(wn)); { const up = new V3(0, 1, 0).applyQuaternion(m.quaternion), rt = new V3(1, 0, 0).applyQuaternion(m.quaternion); m.rotateZ(Math.atan2(hv.dot(rt), hv.dot(up)) * -1 + Math.PI); }
+  m.material.opacity = .62; m.scale.set(.32, .56, 1); m.renderOrder = 2; scene.add(m); DECALS.push({ m, t: 4, max: 4, op: .62 });
+  if (DECALS.length > (MOBILE ? 18 : 30)) { const e = DECALS.shift(); scene.remove(e.m); e.m.material.dispose(); }
 }
 // sliding down a wall, the hand and the boot dragging on it leave two short scrape streaks running down the wall, frosty on ice, dark on rock and metal
 const scrGeo = new THREE.PlaneGeometry(1, 1);
