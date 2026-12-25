@@ -3696,6 +3696,11 @@ function pointBone(bone, child, dir) {
 }
 let BONE_W = 1;
 // frozen solid: a rounded, lumpy mass of clear ice with frost-rimed crystals jutting out of it at the base and shoulders, instead of a twenty-sided block
+// stone armor: a loose cage of chiselled rock plates hanging round the fighter, each turned to face outward with gaps between, instead of one see-through many-sided ball
+function stoneShellGeo() { const parts = [], o = new THREE.Object3D(), n = 16;
+  for (let i = 0; i < n; i++) { const y = 1 - (i + .5) / n * 2, rr = Math.sqrt(1 - y * y), a = i * 2.399, p = new V3(Math.cos(a) * rr * .92, y * 1.12, Math.sin(a) * rr * .92);
+    const g = rockGeo(R(.2, .27), .3, 4.1 + i * 1.7, 2).scale(1.35, 1, .42); o.position.copy(p); o.lookAt(p.clone().multiplyScalar(2)); o.rotateZ(R(-.5, .5)); o.updateMatrix(); g.applyMatrix4(o.matrix); parts.push(g); }
+  return smoothNormals(mergeGeos(parts).toNonIndexed()); }
 function iceShellGeo() { const m = new THREE.IcosahedronGeometry(1, 3), q = m.attributes.position, v = new V3();
   for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).normalize(); const n = Math.sin(v.x * 3.1 + 1.7) * Math.sin(v.y * 4.2 + .3) * Math.sin(v.z * 3.6 + 2.1) * .09 + Math.sin(v.x * 8.3 + v.z * 6.1) * Math.sin(v.y * 7.7 + 1.1) * .035; const r = 1.02 + n; q.setXYZ(i, v.x * r * .86, v.y * r * 1.16 - Math.max(0, -v.y - .6) * .12, v.z * r * .86); }
   const parts = [m];
@@ -3705,11 +3710,11 @@ function iceShellGeo() { const m = new THREE.IcosahedronGeometry(1, 3), q = m.at
   return smoothNormals(mergeGeos(parts).toNonIndexed()); }
 const shellMats = {
   storm: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, .4), wireframe: true, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-  stone: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, flatShading: true, transparent: true, opacity: .75, roughness: .9 }),
+  stone: new THREE.MeshStandardMaterial({ color: new THREE.Color(0x9a7a58).convertSRGBToLinear(), vertexColors: true, roughness: .92 }),
   fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
   ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .52, roughness: .06, metalness: .1, emissive: 0x1a4a66, depthWrite: false })
 };
-const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 4), stone: new THREE.IcosahedronGeometry(1.05, 1), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: iceShellGeo() };
+const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 4), stone: stoneShellGeo(), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: iceShellGeo() };
 
 const shieldGeo = new THREE.SphereGeometry(1.25, 40, 14, 0, Math.PI * 2, 0, .72).rotateX(Math.PI / 2).translate(0, 0, -1.25 * Math.cos(.72) - .05);
 // block shield: a curved hex-cell energy barrier in the element's colour, bright rim, ripple when it takes a hit
