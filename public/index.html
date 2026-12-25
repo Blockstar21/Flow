@@ -3228,6 +3228,13 @@ function stepDownPose(f, b, dt, busy) { const sb = styleBones(b); b.g.updateMatr
     if (f.grounded) { f._sdT = 0; f._sdL = .22; f._sdK = Math.min(1, .45 + (f._sdH || .4)); if (!REPLAY && (f._sdH || 0) > .25) footPuff(f, ld === 'l' ? 1 : 0, .8); }
     else { const w = Math.min(1, (.4 - f._sdT) / .08); rotW(sb[ld + 'Up'], sd, -.4 * w); rotW(sb[ld + 'Leg'], sd, .08 * w); rotW(sb[ld + 'Foot'], sd, .25 * w); rotW(sb[tr + 'Up'], sd, .15 * w); rotW(sb[tr + 'Leg'], sd, .75 * w); rotW(sb.sp1, sd, -.06 * w); return; } }
   if (f._sdL > 0) { f._sdL -= dt; const u = 1 - Math.max(0, f._sdL) / .22, k = Math.sin(u * Math.PI) * (f._sdK || .6); b.g.position.y -= .1 * k; rotW(sb.lUp, sd, -.22 * k); rotW(sb.rUp, sd, -.22 * k); rotW(sb.lLeg, sd, .4 * k); rotW(sb.rLeg, sd, .4 * k); rotW(sb.sp1, sd, .1 * k); } }
+// shoved back along the ground: rather than gliding upright, the fighter sinks into a wide braced stance, leans the chest into the push and throws the arms forward, the back foot dragging, then rises as the slide dies
+function pushSlide(f, b, dt, busy) { const ks = Math.hypot(f.kb.x, f.kb.z), on = !busy && f.alive && f.grounded && ks > 4.5; let tgt = on ? Math.min(1, (ks - 4.5) / 6 + .35) : 0;
+  if (on) f._psD = (f._psD || new V3()).set(f.kb.x / ks, 0, f.kb.z / ks); f._psW = (f._psW || 0) + (tgt - (f._psW || 0)) * (1 - Math.exp(-dt * (tgt > (f._psW || 0) ? 16 : 5))); const w = f._psW; if (w < .02 || !f._psD) return;
+  const sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._psD, lz = d.x * fw.x + d.z * fw.z, lx = d.x * sd.x + d.z * sd.z;
+  const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, -.22 * w); rotW(sb.neck, ax, -.1 * w); b.g.position.y -= .1 * w;
+  rotW(sb.lUp, fw, .14 * w); rotW(sb.rUp, fw, -.14 * w); rotW(sb.lLeg, sd, .45 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, sd, (-.25 + lz * .2) * w); rotW(sb.rUp, sd, (-.25 - lz * .2) * w);
+  const ah = _cp3.copy(d).multiplyScalar(-.7).addScaledVector(up, -.25); BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp4.copy(ah).addScaledVector(sd, .45).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(ah).addScaledVector(sd, -.45).normalize()); BONE_W = 1; void lx; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4317,6 +4324,7 @@ class F {
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
+      if (b.bones.rArm) pushSlide(this, b, dt, posing || casting || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.dashT > 0 || this.slideT > 0 || this.rollT > 0);
       if (b.bones.rArm) bodyPress(this, b, dt, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this.flinch > 0 && (this.flinchK || 0) > .45 && this.alive && !(this.knockT > 0) && !(this.launched > 0) && this.grounded) windKnocked(this, b);
       if (b.bones.rArm && this._emT > 0) emergePose(this, b, dt);
