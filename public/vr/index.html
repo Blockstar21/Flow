@@ -3289,6 +3289,12 @@ function chargePose(f, b, dt, busy) { const c = f.charging || 0, tgt = !busy && 
   BONE_W = .85 * w; pointBone(B.rArm, B.rFore, _cp3.copy(fw).multiplyScalar(-.8).addScaledVector(sd, -.35).addScaledVector(up, -.3).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(fw).multiplyScalar(.6).addScaledVector(up, .2).addScaledVector(sd, .3).normalize());
   pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(.85).addScaledVector(sd, .25).addScaledVector(up, .05).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(fw).addScaledVector(sd, -.15).normalize()); BONE_W = 1;
   if (mx && !REPLAY && Math.random() < dt * (FXK < .6 ? 14 : 28)) { const a = Math.random() * Math.PI * 2, r = R(.4, .9); dust.emit(new V3(f.pos.x + Math.cos(a) * r, (f.floor || 0) + .05, f.pos.z + Math.sin(a) * r), new V3(-Math.sin(a) * 1.2, R(1.2, 2.4), Math.cos(a) * 1.2), COL.dirt2, R(.1, .2), R(.4, .7), -1, .5, .6); } }
+// wall splat: flattened against the wall the fighter was knocked into, arms flung out to the sides against it and the head snapped back, then sliding off it with the knees buckling and the head dropping before they catch themselves
+function splatPose(f, b) { const u = 1 - Math.max(0, f.splatT) / .9, sm = x => x * x * (3 - 2 * x), hit = u < .08 ? sm(u / .08) : u < .4 ? 1 : 1 - sm((u - .4) / .35), sl = u < .35 ? 0 : Math.sin(Math.min(1, (u - .35) / .65) * Math.PI); if (hit < .01 && sl < .01) return;
+  const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._spD, ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize();
+  rotW(sb.sp1, ax, -.3 * hit); rotW(sb.neck, ax, -.35 * hit + .3 * sl); rotW(sb.lLeg, sd, .7 * sl); rotW(sb.rLeg, sd, .6 * sl); rotW(sb.lUp, sd, -.35 * sl); rotW(sb.rUp, sd, -.3 * sl); b.g.position.y -= .14 * sl;
+  BONE_W = .85 * hit; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.9).addScaledVector(up, .35).addScaledVector(d, -.3).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(sd).multiplyScalar(-.9).addScaledVector(up, .35).addScaledVector(d, -.3).normalize());
+  pointBone(B.lFore, B.lHand, _cp4.copy(sd).multiplyScalar(.6).addScaledVector(up, .75).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(sd).multiplyScalar(-.6).addScaledVector(up, .75).normalize()); BONE_W = 1; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4380,6 +4386,7 @@ class F {
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) airSteer(this, b, dt, this._airW || 0);
+      if (b.bones.rArm && this.splatT > 0 && this._spD && this.alive) splatPose(this, b);
       if (b.bones.rArm) chargePose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.blocking);
       if (b.bones.rArm) blockPose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0);
       if (b.bones.rArm && this._drT > 0) dodgeRecover(this, b, dt, posing || guarding || casting);
@@ -7006,7 +7013,7 @@ function statusTag(t, o) {
 // perfect dodge: dodging just as an attack arrives slows time for a moment, gives back the dodge's Flow plus some Aura, and leaves a flash of afterimage
 // wall splat: a fighter knocked hard into a wall, pillar or cover slams against it, takes extra damage, is stunned for a moment and bounces off, and the wall cracks
 function wallSplat(f, w) {
-  f.splatT = .9; const sp = Math.hypot(f.kb.x, f.kb.z), lh = f.lastHit, src = lh && lh.o && GT.value - lh.t < .8 ? lh.o : null;
+  f.splatT = .9; const sp = Math.hypot(f.kb.x, f.kb.z), lh = f.lastHit, src = lh && lh.o && GT.value - lh.t < .8 ? lh.o : null; { const kl = Math.hypot(f.kb.x, f.kb.z) || 1; f._spD = (f._spD || new V3()).set(-f.kb.x / kl, 0, -f.kb.z / kl); }
   f.kb.multiplyScalar(-.22); f.vy = Math.max(f.vy, 3);
   f.hurt(Math.min(12, 4 + sp * .2), null, 0, src, { splat: 1 }); if (!f.alive) return;
   if (!(f.root > 0)) f.rootK = 'stun'; f.root = Math.max(f.root, .45); f.flinchMax = f.flinch = .42; f.flinchK = .6;
