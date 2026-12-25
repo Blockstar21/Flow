@@ -6074,6 +6074,8 @@ function boardPop(f, T, on) { const p = f.pos.clone().setY((f.floor || 0) + .12)
     else if (T.board === 'vine') dust.emit(q, v.multiplyScalar(.7), C(i % 2 ? 0x3f9f4a : 0x6f8f3a), R(.08, .14), R(.8, 1.2), 3, .95);
     else dust.emit(q, v, C(i % 2 ? 0xeafffa : 0x9fe6ff), R(.06, .12), R(.4, .6), 10, .85); } }
 function travTick(f, dt) {
+  if (f.grounded && (f._tvAir || 0) > .15 && f.travK > .5 && TRAV[f.el] && TRAV[f.el].board && !REPLAY) { f._tvL = .28; dustRing(f.pos.clone().setY((f.floor || 0) + .02), FXK < .6 ? 6 : 12, 2.2); } /* landing a board hop: the board slaps down in a ring of dust and the rider sinks into the knees to soak it up */
+  if (f._tvL > 0) { f._tvL -= dt; f.body.g.position.y -= Math.sin((1 - Math.max(0, f._tvL) / .28) * Math.PI) * .16; }
   f._tvAir = f.grounded ? 0 : (f._tvAir || 0) + dt; const on = f.alive && (f.trav || f.travNet) && (f.grounded || (f.travK > .5 && f._tvAir < .9)), T = TRAV[f.el]; /* a hop on a board keeps the board stuck to the feet through the air instead of vanishing and bursting up again on landing */
   const m = T && T.board ? travMesh(f) : null;
   f.travK = Math.max(0, Math.min(1, (f.travK || 0) + (on ? dt * 5 : -dt * 6)));
