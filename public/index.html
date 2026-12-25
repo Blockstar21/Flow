@@ -2826,6 +2826,15 @@ function moveFx(f, dt, speed) {
   // afterimages on dashes, dodges, flips and fast traversal (desktop High graphics)
   if (GHOSTS_ON && f.alive && b.model && (f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0 || (f.trav && speed > 11))) { f.ghostT = (f.ghostT || 0) - dt; if (f.ghostT <= 0) { f.ghostT = .055; spawnGhost(f); } }
 }
+// soaked: a wet fighter drips from the fingertips, the chin and the hem of the clothes; running, the drops are flung back off the hands
+function wetDrip(f) {
+  const b = f.body, sb = styleBones(b), k = Math.random(), src = k < .3 ? b.bones.lHand : k < .6 ? b.bones.rHand : k < .8 ? sb.neck : null; const p = new V3();
+  if (src) { src.getWorldPosition(p); if (src === sb.neck) { p.y += .1; p.x += Math.sin(b.g.rotation.y) * .1; p.z += Math.cos(b.g.rotation.y) * .1; } } else p.set(f.pos.x + R(-.22, .22), (f.floor || 0) + R(.55, .75), f.pos.z + R(-.22, .22));
+  const sp = Math.hypot(f.hv.x, f.hv.z), fl = sp > 3 && src && src !== sb.neck ? R(.15, .3) : 0;
+  const v = new V3(f.hv.x * (.7 - fl * 2) + R(-.12, .12), fl ? R(.4, 1.2) : R(-.2, 0), f.hv.z * (.7 - fl * 2) + R(-.12, .12));
+  dust.emit(p, v, C(0x8fb8d6), R(.045, .07), R(.45, .6), 9, .85, -.3);
+  if ((MAPK === 'sea' || WX === 'storm') && (f.floor || 0) < .1 && Math.random() < .25) ripple(new V3(p.x + f.hv.x * .3, (f.floor || 0) + .03, p.z + f.hv.z * .3), .12, .4, .35);
+}
 function dustRing(p, n, sp) { if (p.y < 1) tuftPush(p, .9 + sp * .55, 5 + sp * 5); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(Math.max(0, p.y) + .12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
 const GHOSTS_ON = HI && !MOBILE, ghostLive = [];
 function spawnGhost(f) {
@@ -3936,7 +3945,7 @@ class F {
     gearTick(this, dt, speedNow);
     if (this.launched > 0) { this.launchT = (this.launchT || 0) + dt; this.launched -= dt; if (this.grounded && this.vy <= 0) { this.launched = 0; this.jug = 0; if (this.launchT > .3 && !REPLAY) { dustRing(this.pos, FXK < .6 ? 8 : 14, 2.6); this.squashT = Math.max(this.squashT || 0, .2); } /* thrown fighters hit the floor in a burst of dust and squash on impact */ } else { this.root = Math.max(this.root, .05); { const sp2 = this.hv.x * this.hv.x + this.kb.x * this.kb.x + this.hv.z * this.hv.z + this.kb.z * this.kb.z + this.vy * this.vy; if (sp2 > 64 && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) glow.emit(this.pos.clone().add(new V3(0, 1, 0)).add(rv(.35, .45)), rv(.3, .3), new THREE.Color(.9, .92, 1), R(.1, .18), R(.22, .32), 0); } /* flying through the air, a pale wake of wind streams off the tumbling body */ if (this.kind === 'bot' && this.auth && !this.techUsed && this.launchT > .45 && Math.random() < dt * 1.4) airTech(this); } } else this.launchT = 0;
     if (this.grounded) this.techUsed = false;
-    if (this.wetT > 0) this.wetT -= dt;
+    if (this.wetT > 0) { this.wetT -= dt; if (!REPLAY && this.alive && this.body && Math.random() < dt * (FXK < .6 ? 6 : 12) * Math.min(1, this.wetT)) wetDrip(this); }
     if (this.haste > 0) { this.haste -= dt; if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, .2)).setY(.3), new V3(0, .6, 0), C(0x9dff7a), R(.1, .18), .4, 0, .7); }
     if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
     { const hid = this.vanish > 0 && this.alive && this.team !== myTeam() && !(mode === 'local' && $('vs').value === 'versus'); b.g.visible = !hid || Math.random() < .03; this.hiddenNow = hid; }
