@@ -3255,6 +3255,9 @@ function airDashPose(f, b) { const sb = styleBones(b), B = b.bones, u = 1 - Math
   const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize();
   rotW(sb.hips, ax, .4 * e); rotW(sb.neck, ax, -.25 * e); rotW(sb.lLeg, sd, .18 * e); rotW(sb.rLeg, sd, .35 * e); rotW(sb.lFoot, sd, .4 * e); rotW(sb.rFoot, sd, .4 * e);
   const bk = _cp3.copy(d).multiplyScalar(-.85).addScaledVector(up, -.2); BONE_W = .8 * e; pointBone(B.lArm, B.lFore, _cp4.copy(bk).addScaledVector(sd, .35).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(bk).addScaledVector(sd, -.35).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(bk).addScaledVector(sd, .2).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(bk).addScaledVector(sd, -.2).normalize()); BONE_W = 1; }
+// badly hurt and on the move: the fighter favours the side they are holding, so each time that foot takes the weight the body dips short and the trunk sways off it, turning the run into a hobble
+function hurtLimp(f, b, speed) { const sb = styleBones(b); if (!sb.lFoot || !sb.rFoot) return; b.g.updateMatrixWorld(true); const ly = sb.lFoot.getWorldPosition(_cp3).y, ry = sb.rFoot.getWorldPosition(_cp4).y, wl = Math.max(0, Math.min(1, (ry - ly) / .14)), w = f._huW * Math.min(1, (speed - 1) / 2) * Math.min(1, (13 - speed) / 4) * wl; if (w < .02) return;
+  const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q); b.g.position.y -= .09 * w; rotW(sb.sp1, fw, .15 * w); rotW(sb.neck, sd, .12 * w); rotW(sb.lLeg, sd, .25 * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4376,6 +4379,7 @@ class F {
       if (b.bones.rArm) patFlames(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide || speed > 7);
       if (b.bones.rArm) idleFidget(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.tauntT > 0);
       if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.burn > 0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
+      if (b.bones.rArm && this._huW > .05 && this.grounded && speed > 1 && speed < 13) hurtLimp(this, b, speed);
       if (b.bones.rArm) windLean(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0);
       if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
       if (b.bones.rArm) headLead(this, b, dt, posing);
