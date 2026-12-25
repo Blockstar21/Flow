@@ -2204,6 +2204,7 @@ function elLight(el) { if (!ELLIGHT[el]) { const E = ELS[el]; const c = new THRE
 function flashAt(p, col, I = 3, life = .35, dist = 14) { flashes.push({ p: p.clone(), col: new THREE.Color(col), I, t: life, max: life, dist }); }
 const shockGeo = new THREE.RingGeometry(.82, 1, 48).rotateX(-Math.PI / 2);
 function shock(p, col, size = 4, life = .45) {
+  if (size >= 3 && state === 'play' && typeof fighters !== 'undefined') for (const f of fighters) { if (!f.alive) continue; const dx = f.pos.x - p.x, dz = f.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 1.6 && d < size + 3.5 && !(f._bfl > 0)) { f._bfl = .45; f._bflK = Math.min(1, (size + 3.5 - d) / 3); f._bflD = (f._bflD || new V3()).set(dx / d, 0, dz / d); } } /* fighters near a big blast flinch away from it */
   const m = new THREE.Mesh(shockGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
   m.position.set(p.x, Math.max(.06, p.y), p.z); scene.add(m); shocks.push({ m, t: 0, life, size });
 }
@@ -3159,6 +3160,12 @@ function clashWin(f, b, dt) { f._cwT -= dt; if (!f.alive || f.knockT > 0) { f._c
   rotW(sb.sp1, sd, .16 * e * w); b.g.position.y -= .07 * e * w;
   if (!REPLAY && u > .5 && !f._cwB) { f._cwB = 1; const sbn = sb.neck; if (sbn) { const p = sbn.getWorldPosition(new V3()).addScaledVector(fw, .15); p.y += .1; for (let k = 0; k < 4; k++) dust.emit(p.clone(), fw.clone().multiplyScalar(R(.6, 1.2)).add(rv(.15, .1)), C(0xe8eef4), R(.06, .1), R(.4, .6), -.2, .35, 1.2); } }
   if (u < .1) f._cwB = 0; }
+// a big blast lands close by: the fighter flinches from it, turning the shoulders away, the near forearm flung up to shield the face and the knees giving a little
+function blastFlinch(f, b, dt, busy) { f._bfl -= dt; if (busy || !f.alive) { f._bfl = 0; return; } const u = 1 - Math.max(0, f._bfl) / .45, w = (u < .15 ? u / .15 : Math.pow(1 - (u - .15) / .85, 1.5)) * (f._bflK || 1), B = b.bones, sb = styleBones(b);
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._bflD;
+  const toB = _cp5.copy(d).negate(), side = toB.dot(sd) > 0 ? 1 : -1, A = side > 0 ? B.lArm : B.rArm, Fo = side > 0 ? B.lFore : B.rFore, H = side > 0 ? B.lHand : B.rHand;
+  BONE_W = .85 * w; pointBone(A, Fo, _cp3.copy(toB).multiplyScalar(.6).addScaledVector(up, .55).normalize()); pointBone(Fo, H, _cp4.copy(sd).multiplyScalar(-side).addScaledVector(up, .35).addScaledVector(toB, .2).normalize()); BONE_W = 1;
+  const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, .12 * w); rotW(sb.neck, ax, .2 * w); rotW(sb.sp2, up, -side * .25 * w); b.g.position.y -= .05 * w; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4236,6 +4243,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._bfl > 0) blastFlinch(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.flinch > .05 || this.launched > 0);
       if (b.bones.rArm && this._cwT > 0) clashWin(this, b, dt);
       if (b.bones.rArm && this._prT > 0) parryPose(this, b, dt);
       if (b.bones.rArm && this._thT > 0) throwPose(this, b, dt);
