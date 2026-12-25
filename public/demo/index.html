@@ -3005,6 +3005,15 @@ function windLean(f, b, dt, busy) {
   f._wlA = (f._wlA || 0) + (tgt - (f._wlA || 0)) * (1 - Math.exp(-dt * 5)); const a = f._wlA; if (Math.abs(a) < .003) return;
   const sb = styleBones(b), ax = _cp6.set(0, 0, 1); rotW(sb.sp1, ax, a * .55); rotW(sb.sp2, ax, a * .45); rotW(sb.neck, ax, a * .35);
 }
+// badly hurt: below about a third of health the fighter hunches a little over the injury with a hand pressed to the ribs, easing off at a sprint and dropping it to guard, dodge or climb
+function hurtPose(f, b, dt, speed, busy) {
+  const tgt = f.alive && f.hp < 35 && !busy ? 1 - Math.min(.65, Math.max(0, speed - 5) * .12) : 0; f._huW = (f._huW || 0) + (tgt - (f._huW || 0)) * (1 - Math.exp(-dt * (tgt > (f._huW || 0) ? 3 : 9))); const w = f._huW; if (w < .01) return;
+  const B = b.bones, sb = styleBones(b); if (!B.lArm || !B.lFore || !B.lHand) return; b.g.updateMatrixWorld(true);
+  const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), br = Math.sin((f._brP || 0)) * .03;
+  rotW(sb.sp1, sd, (.1 + br) * w); rotW(sb.neck, sd, .1 * w);
+  const ua = _cp3.copy(up).multiplyScalar(-.85).addScaledVector(fw, .3).addScaledVector(sd, .12).normalize(), fa = _cp4.copy(sd).multiplyScalar(-.8).addScaledVector(fw, .4).addScaledVector(up, .42).normalize();
+  BONE_W = .75 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4067,6 +4076,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
       if (b.bones.rArm) windLean(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0);
       if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
       if (b.bones.rArm) headLead(this, b, dt, posing);
