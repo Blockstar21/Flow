@@ -3106,6 +3106,13 @@ function guardReel(f, b, dt) { f._gbT -= dt; if (!f.alive) { f._gbT = 0; return;
   b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
   BONE_W = .85 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.75).addScaledVector(up, .55).addScaledVector(fw, -.15).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-.75).addScaledVector(up, .55).addScaledVector(fw, -.15).normalize()); BONE_W = 1;
   rotW(sb.sp1, sd, -.2 * w); rotW(sb.sp2, sd, -.12 * w); rotW(sb.neck, sd, -.15 * w); b.g.position.y -= .05 * w; }
+// slowed: moving looks like wading, the body pitched forward and the head down, the arms swinging low and heavy, and the trailing foot scuffing the ground on each step
+function slowTrudge(f, b, dt, speed, busy) {
+  const on = f.slow > 0 && f.alive && !busy && speed > .5; f._stW = (f._stW || 0) + ((on ? 1 : 0) - (f._stW || 0)) * (1 - Math.exp(-dt * (on ? 6 : 5))); const w = f._stW; if (w < .02) return;
+  const sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q);
+  rotW(sb.sp1, sd, .14 * w); rotW(sb.sp2, sd, .06 * w); rotW(sb.neck, sd, .08 * w); rotW(sb.lArm, fw, -.12 * w); rotW(sb.rArm, fw, .12 * w);
+  if (on && !REPLAY && (f.floor || 0) < .1 && Math.random() < dt * 5) { const ft = Math.random() < .5 ? sb.lFoot : sb.rFoot; if (ft) { const p = ft.getWorldPosition(new V3()); p.y = (f.floor || 0) + .06; dust.emit(p, new V3(-f.hv.x * .15 + R(-.3, .3), R(.2, .5), -f.hv.z * .15 + R(-.3, .3)), COL.dirt2, R(.2, .32), R(.4, .6), 0, .5, 1); } }
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4178,6 +4185,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) slowTrudge(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0 || this.slideT > 0 || this.chillT > 0 || this.root > 0);
       if (b.bones.rArm && this._gbT > 0) guardReel(this, b, dt);
       if (b.bones.rArm && this._shT > 0) shockJolt(this, b, dt);
       if (b.bones.rArm) blindPose(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.hangT > 0);
