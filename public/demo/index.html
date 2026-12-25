@@ -3021,6 +3021,15 @@ function hurtPose(f, b, dt, speed, busy) {
   const ua = _cp3.copy(up).multiplyScalar(-.85).addScaledVector(fw, .3).addScaledVector(sd, .12).normalize(), fa = _cp4.copy(sd).multiplyScalar(-.8).addScaledVector(fw, .4).addScaledVector(up, .42).normalize();
   BONE_W = .75 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
 }
+// knocked out: the knees give first and the arms fly up, then the body goes over loose, arms flung wide and legs splayed, instead of tipping stiff like a board
+function koLimbs(f, b, kt, dt) { b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), B = b.bones, sb = styleBones(b), lz = f.koDir ? f.koDir[1] : -1;
+  const bk = Math.min(1, kt / .25), st = Math.max(0, Math.min(1, (kt - .45) / .4)); BONE_W = 1 - Math.exp(-dt * (kt < .5 ? 14 : 6));
+  const lA = _cp3.copy(sd).multiplyScalar(.9).addScaledVector(up, .55 - .35 * st).addScaledVector(fw, -lz * .35).normalize(), rA = _cp4.copy(sd).multiplyScalar(-.9).addScaledVector(up, .45 - .3 * st).addScaledVector(fw, -lz * .35).normalize();
+  pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, _cp5.copy(lA).addScaledVector(up, .3).normalize()); pointBone(B.rFore, B.rHand, _cp6.copy(rA).addScaledVector(fw, -.25 * lz).normalize());
+  if (sb.lUp && sb.lLeg && sb.lFoot) { const kn = _cp5.copy(up).multiplyScalar(-1).addScaledVector(fw, .55 * bk * (1 - st * .5)).addScaledVector(sd, .18 * st).normalize(); pointBone(sb.lUp, sb.lLeg, kn); pointBone(sb.lLeg, sb.lFoot, _cp6.copy(up).multiplyScalar(-1).addScaledVector(fw, -.45 * bk).normalize()); }
+  if (sb.rUp && sb.rLeg && sb.rFoot) { const kn = _cp5.copy(up).multiplyScalar(-1).addScaledVector(fw, .3 * bk).addScaledVector(sd, -.22 * st).normalize(); pointBone(sb.rUp, sb.rLeg, kn); pointBone(sb.rLeg, sb.rFoot, _cp6.copy(up).multiplyScalar(-1).addScaledVector(fw, -.15 * bk).normalize()); }
+  BONE_W = 1;
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3817,6 +3826,7 @@ class F {
       if (kt < .5) this.koLand = false;
       b.g.rotation.x = this.koR[0] + ang * this.koDir[1]; b.g.rotation.z = this.koR[1] - ang * this.koDir[0]; b.g.position.y = Math.max(.15, b.g.position.y - dt);
       if (b.model) b.mixer.timeScale = 0;
+      if (b.model && b.bones.rArm && kt < 1.4) koLimbs(this, b, kt, dt);
       for (const k in this.shells) this.shells[k].visible = false;
       b.ring.visible = false; if (b.blob) b.blob.visible = false;
       return;
