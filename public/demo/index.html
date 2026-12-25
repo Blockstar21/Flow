@@ -3074,6 +3074,16 @@ function rootStruggle(f, b, dt, busy) {
   rotW(sb.lArm, fw, -.25 * pull * w * (tw > 0 ? 1 : .4)); rotW(sb.rArm, fw, .25 * pull * w * (tw < 0 ? 1 : .4));
   if (on && !REPLAY && Math.floor(p0 * 2 + .5) !== Math.floor(f._rsP * 2 + .5)) { const c = f.rootK === 'vine' ? C(0x5f7a34) : C(0xd9b678); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) dust.emit(f.pos.clone().setY((f.floor || 0) + .12).add(rv(.25, 0)), new V3(R(-1.2, 1.2), R(.8, 1.8), R(-1.2, 1.2)), c, R(.06, .1), R(.4, .6), 9, .9); }
 }
+// breaking out of ice, vines or sand: the hold bursts apart, ice into glinting chunks, vines into torn leaves, sand into a spray, and the fighter throws the arms wide as they tear free
+function shellBurst(f, k) { const c = f.pos.clone().setY(f.pos.y + 1), n = FXK < .6 ? 10 : 22; f._bfT = .4;
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, y = R(-.9, .9), p = c.clone().add(new V3(Math.cos(a) * .7, y, Math.sin(a) * .7)), v = new V3(Math.cos(a) * R(2.5, 5), R(1.5, 4.5), Math.sin(a) * R(2.5, 5));
+    if (k === 'ice') { dust.emit(p, v, C(i % 3 ? 0xcfeeff : 0xffffff), R(.1, .2), R(.5, .8), 12, .9); if (i % 3 === 0) glow.emit(p, v.clone().multiplyScalar(.7), C(0xdff6ff), R(.05, .09), R(.2, .4), 8); }
+    else if (k === 'vine') dust.emit(p, v.multiplyScalar(.7), C(i % 2 ? 0x4a6a24 : 0x6f8f3a), R(.1, .16), R(.9, 1.4), 3, .95);
+    else dust.emit(p, v, C(0xd9b678), R(.12, .3), R(.5, .8), 9, .8, .6); } }
+function breakFree(f, b, dt, busy) { f._bfT -= dt; if (busy || !f.alive) { f._bfT = 0; return; } const u = 1 - Math.max(0, f._bfT) / .4, w = u < .25 ? u / .25 : Math.pow(1 - (u - .25) / .75, 2), B = b.bones;
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q);
+  BONE_W = .85 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).addScaledVector(up, .35).addScaledVector(fw, .1).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-1).addScaledVector(up, .35).addScaledVector(fw, .1).normalize()); BONE_W = 1;
+  rotW(styleBones(b).sp1, sd, -.12 * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4064,7 +4074,7 @@ class F {
     for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
     for (const k in this.shells) {
       const s = this.shells[k], on = (k === 'ice' || k === 'vine' || k === 'sandr') ? this.root > (this.launched > 0 ? .06 : 0) && this.burrow <= 0 && (this.rootK || 'ice') === k : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
-      s.visible = on;
+      const was = s.visible; s.visible = on; if (was && !on && (k === 'ice' || k === 'vine' || k === 'sandr') && this.alive && !(this.burrow > 0) && !REPLAY) shellBurst(this, k);
       if (on) { s.position.set(this.pos.x, this.pos.y + 1.05, this.pos.z); s.rotation.y += dt * (k === 'fire' ? 2 : k === 'storm' ? 1.2 : .3); s.scale.setScalar(k === 'fire' ? 1 + Math.sin(performance.now() / 90) * .05 : 1); }
     }
     if (this.armor > 0 && this.armorA && this.armorA.aura) {
@@ -4146,6 +4156,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._bfT > 0) breakFree(this, b, dt, posing || cheer0);
       if (b.bones.rArm) rootStruggle(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0);
       if (b.bones.rArm) chillShiver(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.root > 0);
       if (b.bones.rArm) patFlames(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide || speed > 7);
