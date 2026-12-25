@@ -3126,6 +3126,12 @@ function auraStance(f, b, dt, speed, busy) {
   rotW(sb.sp1, sd, -.07 * w); rotW(sb.sp2, sd, -.05 * w); rotW(sb.neck, sd, .04 * w); rotW(sb.lArm, fw, .1 * w); rotW(sb.rArm, fw, -.1 * w);
   if (on && !REPLAY && (f._asP = (f._asP || 0) - dt) <= 0 && (f.floor || 0) < .1) { f._asP = 1.3; const m = new THREE.Mesh(shockGeo, new THREE.MeshBasicMaterial({ color: (ELS[f.el] && ELS[f.el].col) || 0xffffff, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.position.set(f.pos.x, .05, f.pos.z); m.renderOrder = 2; m.scale.setScalar(.06); scene.add(m); shocks.push({ m, t: 0, life: .9, size: 1.3, r0: .06, op: .35 }); }
 }
+// out of Flow after a burst of dodges: the fighter flags for a moment, shoulders sagging and the head dipping, hands hanging lower and the breath coming hard, lifting again as the Flow returns
+function flowSag(f, b, dt, speed, busy) {
+  const on = f.flow < 20 && f.alive && !busy && speed < 7; const tgt = on ? Math.min(1, (20 - f.flow) / 12) : 0; f._fsW = (f._fsW || 0) + (tgt - (f._fsW || 0)) * (1 - Math.exp(-dt * 4)); const w = f._fsW; if (w < .02) return;
+  const sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q);
+  rotW(sb.sp2, sd, .08 * w); rotW(sb.neck, sd, .1 * w); rotW(sb.lArm, fw, -.08 * w); rotW(sb.rArm, fw, .08 * w); b.g.position.y -= .02 * w;
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4167,7 +4173,7 @@ class F {
       } else if (this.tauntT > 0) this.tauntT -= dt;
       if (b.bones.rArm && (Math.abs(this._stTw || 0) > .02 || (this._back || 0) > .02) && !posing) { const sb = styleBones(b), tw = this._stTw || 0; b.g.updateMatrixWorld(true); if (sb.hips) rotW(sb.hips, UP, tw); if (sb.spine) rotW(sb.spine, UP, -tw * .5); if (sb.sp1) rotW(sb.sp1, UP, -tw * .35); if (sb.neck) rotW(sb.neck, UP, -tw * .15); if (this._back > .02) { const side = _cp2.set(Math.cos(b.g.rotation.y), 0, -Math.sin(b.g.rotation.y)); if (sb.sp1) rotW(sb.sp1, side, -.12 * this._back); } }
       { // breathing: the chest rises and the shoulders lift on each breath; slow and calm at rest, quick and heavy after running, when hurt or after a knockdown
-        const exert = Math.min(1, (speed > 7 ? 1 : 0) * .9 + (this.hp < 35 ? .6 : 0)); this._brE = (this._brE || 0) + (exert - (this._brE || 0)) * (1 - Math.exp(-dt * (exert > (this._brE || 0) ? 1.5 : .25)));
+        const exert = Math.min(1, (speed > 7 ? 1 : 0) * .9 + (this.hp < 35 ? .6 : 0) + (this.flow < 20 ? .55 : 0)); this._brE = (this._brE || 0) + (exert - (this._brE || 0)) * (1 - Math.exp(-dt * (exert > (this._brE || 0) ? 1.5 : .25)));
         const bp0 = this._brP || 0; this._brP = (this._brP || Math.random() * 6) + dt * (1.6 + this._brE * 3.2); if ((MAPK === 'thor' || MAPK === 'water') && this.alive && !REPLAY && b.bones.rArm && Math.floor((bp0 + Math.PI / 2) / (Math.PI * 2)) !== Math.floor((this._brP + Math.PI / 2) / (Math.PI * 2))) { const sbb = styleBones(b); if (sbb.neck) { const hp = sbb.neck.getWorldPosition(_cp3), fw = _cp4.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)); hp.y += .16; hp.addScaledVector(fw, .16); for (let q = 0; q < (FXK < .6 ? 2 : 4); q++) dust.emit(hp.clone().add(rv(.03, .03)), fw.clone().multiplyScalar(R(.5, 1.1)).add(new V3(R(-.15, .15), R(.1, .35), R(-.15, .15))).add(_cp5.set(this.hv.x * .6, 0, this.hv.z * .6)), C(0xe8eef4), R(.07, .11), R(.6, .9), -.3, .3, 1.1); } } /* in the frozen fjord each breath out leaves a small cloud of mist, quicker and heavier after a sprint */ const br = (Math.sin(this._brP) * .5 + .5), k = (.022 + this._brE * .04) * (this.alive ? 1 : 0) * (posing ? .3 : 1);
         if (k > .001 && b.bones.rArm) { const sb = styleBones(b), side = _cp2.set(Math.cos(b.g.rotation.y), 0, -Math.sin(b.g.rotation.y)); if (sb.sp2) rotW(sb.sp2, side, -k * br); if (sb.neck) rotW(sb.neck, side, k * br * .6); const fw = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)); rotW(b.bones.lArm, fw, -k * br * .8); rotW(b.bones.rArm, fw, k * br * .8); } }
       { // standing still, the fighter slowly shifts weight from one leg to the other: the hips drop to one side and the other knee eases, instead of standing locked like a statue
@@ -4198,6 +4204,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) flowSag(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0 || this.aura >= 100);
       if (b.bones.rArm) auraStance(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.slow > 0);
       if (b.bones.rArm) hasteLean(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.slow > 0);
       if (b.bones.rArm) slowTrudge(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0 || this.slideT > 0 || this.chillT > 0 || this.root > 0);
