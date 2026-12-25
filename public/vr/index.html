@@ -7954,7 +7954,7 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'ready', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0), Math.round(f.mash || 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0) | (f.root > 0 ? ({ vine: 128, sandr: 256, stun: 384 }[f.rootK] || 0) : 0), Math.round(f.mash || 0)]; }
 const _nv = new V3(), _np = new V3();
 // half the round trip, plus a little for the 15-20 Hz update gap: how far ahead remote fighters and their attacks get predicted
 function netLead() { return Math.min(.15, (NET.rtt || 80) / 2000 + .03); }
@@ -7976,7 +7976,7 @@ function applyState(f, s) {
   if (wasAlive && !f.alive) { feed(f.name + ' is down'); checkRound(); }
   if (s[6] & 1) f.slow = Math.max(f.slow, .2);
   if (s[6] & 2) f.burn = Math.max(f.burn, .2);
-  f.root = s[6] & 4 ? Math.max(f.root, .2) : Math.min(f.root, 0);
+  f.root = s[6] & 4 ? Math.max(f.root, .2) : Math.min(f.root, 0); if (s[6] & 4) f.rootK = ['ice', 'vine', 'sandr', 'stun'][(s[6] >> 7) & 3]; /* online, everyone sees the same hold on a fighter: ice, vines, sand or a plain stun */
   const bl = !!(s[6] & 8); if (bl && !f.blocking) f.blockStart = GT.value; f.blocking = bl;
   if (s[6] & 16) f.slideT = Math.max(f.slideT, .15);
   f.vanish = s[6] & 32 ? Math.max(f.vanish || 0, .2) : 0;
