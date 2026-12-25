@@ -3219,6 +3219,9 @@ function bodyPress(f, b, dt, busy) { let tgt = 0, dx = 0, dz = 0;
   const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._bpD, side = d.dot(sd) > 0 ? 1 : -1;
   const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, .18 * w); rotW(sb.sp2, up, side * .3 * w);
   const A = side > 0 ? B.lArm : B.rArm, Fo = side > 0 ? B.lFore : B.rFore, H = side > 0 ? B.lHand : B.rHand; BONE_W = .8 * w; pointBone(A, Fo, _cp3.copy(d).multiplyScalar(.6).addScaledVector(up, -.35).normalize()); pointBone(Fo, H, _cp4.copy(d).addScaledVector(up, .4).normalize()); BONE_W = 1; }
+// stepping up onto a raised slab or kerb: the body no longer pops up to the new height; the lead knee lifts over the edge, the trunk leans into the step and the hips rise onto it a moment later
+function stepUpPose(f, b, dt) { const k = f._suY; f._suY *= Math.exp(-dt * 11); if (!f.grounded || !f.alive) { f._suY = 0; return; } const w = Math.min(1, k / .3), sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q);
+  b.g.position.y -= k * .8; const ld = (f.stepSide || 1) > 0 ? 'l' : 'r', tr = ld === 'l' ? 'r' : 'l'; rotW(sb[ld + 'Up'], sd, -.9 * w); rotW(sb[ld + 'Leg'], sd, 1.1 * w); rotW(sb[tr + 'Leg'], sd, .35 * w); rotW(sb.sp1, sd, .16 * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4088,10 +4091,12 @@ class F {
       this.coyote = this.grounded ? .12 : this.coyote - dt;
       { const vy0 = this.vy; this.vy -= (this.vy < 0 && !this.glide ? 40 : 32) * dt; if (this.vy < -32) this.vy = -32; this.pos.y += (vy0 + this.vy) * .5 * dt; }
       if (this.hangT > 0) { this.pos.y = this.hangY; this.vy = 0; this.hangT -= dt; if (this.hangT <= 0 || !this.alive || this.root > 0 || this.launched > 0) ledgeMantle(this); }
+      const g0 = this.pos.y >= (this.floor || 0) - .08 && this.pos.y <= (this.floor || 0) + .05 && this.vy <= .5;
       this.floor = Math.max(towerFloor(this), wallFloor(this));
       this.slideT -= dt; this.climbT -= dt;
       if (this.grounded) { this.airDash = false; if (!this.wasGr) this.landedAt = GT.value; else if ((this.gT || 0) > .3) this.hopN = 0; } this.wasGr = this.grounded;
       if (this.pound && this.pos.y <= this.floor + .001) { const pa = this.pound; this.pound = false; this.heroT = .5; gust(this, pa); shock(this.pos.clone().setY((this.floor || 0) + .08), ELS[this.el] ? ELS[this.el].col : 0xffffff, pa.rad, .4); burst(this.pos.clone().setY(.2), 'rock', 16); shakeAt(this.pos, .6, 12); sfxImpact(this.pos, 'rock'); }
+      if (g0 && this.floor - this.pos.y > .06 && this.floor - this.pos.y < .75 && this.alive) { const su = this.floor - this.pos.y; this._suY = Math.min(.6, (this._suY || 0) + su); if (su > .15 && !REPLAY) { const fw = _jr.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) dust.emit(new V3(this.pos.x + fw.x * .25 + R(-.25, .25), this.floor + .04, this.pos.z + fw.z * .25 + R(-.25, .25)), new V3(R(-.8, .8), R(.3, .9), R(-.8, .8)), COL.dirt2, R(.15, .28), R(.3, .5), 2, .5, 1.4); } }
       if (this.pos.y < this.floor) { if (this.vy < -14) burst(this.pos.clone(), 'rock', 6); this.pos.y = this.floor; this.vy = Math.max(0, this.vy); }
       const preX = this.pos.x, preZ = this.pos.z;
       const d = Math.hypot(this.pos.x, this.pos.z);
@@ -4303,6 +4308,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm) bodyPress(this, b, dt, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this.flinch > 0 && (this.flinchK || 0) > .45 && this.alive && !(this.knockT > 0) && !(this.launched > 0) && this.grounded) windKnocked(this, b);
       if (b.bones.rArm && this._emT > 0) emergePose(this, b, dt);
