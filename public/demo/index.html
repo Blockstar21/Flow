@@ -1649,7 +1649,7 @@ function setMap(k) {
   sunDir.set(...M.sunDir).normalize();
   sun.color.set(M.sun[0]); sun.intensity = M.sun[1];
   hemi.color.set(M.hemi[0]); hemi.groundColor.set(M.hemi[1]); hemi.intensity = M.hemi[2];
-  if (!fillL.parent) { scene.add(fillL); scene.add(fillL.target); } fillL.color.set(M.hemi[0]).lerp(new THREE.Color(M.hemi[1]), .35); fillL.intensity = Math.max(.22, .55 - M.hemi[2]) * (M.sun[1] > 1.9 ? 1 : .8); fillL.position.set(-sunDir.x * 50, 22, -sunDir.z * 50); fillL.target.position.set(0, 0, 0);
+  if (!fillL.parent) { scene.add(fillL); scene.add(fillL.target); } fillL.color.set(M.hemi[0]).lerp(new THREE.Color(M.hemi[1]), .35); fillL.intensity = Math.max(.38, .85 - M.hemi[2]) * (M.sun[1] > 1.9 ? 1 : .8); fillL.position.set(-sunDir.x * 50, 22, -sunDir.z * 50); fillL.target.position.set(0, 0, 0);
   scene.fog.color.set(M.fog[0]); scene.fog.near = M.fog[1]; scene.fog.far = M.fog[2];
   renderer.toneMappingExposure = M.exp;
   ruinMat.color.set(M.ruin); runeMat.color.set(M.runeC); runeMat.emissive.set(M.rune);
@@ -3449,9 +3449,9 @@ function heroMat(mat, el, teamCol, SK, rimC, rimK, glow) {
   const pal = heroPalette(el, teamCol, SK);
   mat.color.setRGB(1, 1, 1); mat.roughness = 1; mat.metalness = 1; mat.envMapIntensity = .85;
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { rimC: { value: rimC }, rimK, uPal: { value: pal.col }, uRM: { value: pal.rm }, uGlow: glow, uSunW: { value: sunDir }, uSunC: { value: sun.color } });
+    Object.assign(sh.uniforms, { rimC: { value: rimC }, rimK, uPal: { value: pal.col }, uRM: { value: pal.rm }, uGlow: glow, uSunW: { value: sunDir }, uSunC: { value: sun.color }, uFillC: { value: hemi.color } });
     sh.vertexShader = 'attribute float aReg;uniform vec3 uPal[11];uniform vec2 uRM[11];varying vec3 vPal;varying vec2 vRM;varying float vTrim;varying float vSkin;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { int ri = int(aReg + .5); vPal = uPal[ri]; vRM = uRM[ri]; vTrim = (ri == 4 || ri == 2) ? 1. : 0.; vSkin = ri == 10 ? 1. : 0.; }');
-    sh.fragmentShader = 'uniform vec3 rimC,uSunW,uSunC;uniform float rimK,uGlow;varying vec3 vPal;varying vec2 vRM;varying float vTrim;varying float vSkin;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec3 rimC,uSunW,uSunC,uFillC;uniform float rimK,uGlow;varying vec3 vPal;varying vec2 vRM;varying float vTrim;varying float vSkin;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec4 texelColor = texture2D( map, vUv ); float tl = dot( texelColor.rgb, vec3( .299, .587, .114 ) );
         diffuseColor.rgb *= vPal * mix( 1., clamp( .55 + tl * 1.25, .55, 1.35 ), .55 );
@@ -3460,7 +3460,7 @@ function heroMat(mat, el, teamCol, SK, rimC, rimK, glow) {
       #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * (pow(rf, 2.6) * rimK + vTrim * uGlow * (.35 + .65 * pow(rf, 1.5)));\n    vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), soft = (1. - vRM.y) * (.35 + .65 * vSkin);\n    totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), vSkin) * (wrap * .22 + back * .55) * soft; }'); // subsurface scattering: light bleeds softly past the shadow line and the edges of a fighter glow warm when the sun is behind them, strongest on skin
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * (pow(rf, 2.6) * rimK + vTrim * uGlow * (.35 + .65 * pow(rf, 1.5)));\n    vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), soft = (1. - vRM.y) * (.35 + .65 * vSkin);\n    totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), vSkin) * (wrap * .22 + back * .55) * soft;\n    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .5 + vec3(.22)) * into * facing * shade * (.55 + .45 * (1. - vRM.y)) + rimC * pow(rf, 2.2) * into * rimK * .9 + uSunC * pow(rf, 3.) * into * .25; }'); // with the sun ahead of the camera, the side of a fighter facing the player is lit by a soft sky fill and a stronger rim, so they never turn into a dark outline // subsurface scattering: light bleeds softly past the shadow line and the edges of a fighter glow warm when the sun is behind them, strongest on skin
   };
   mat.customProgramCacheKey = () => 'hero';
   return mat;
@@ -4649,7 +4649,7 @@ function triplanar(mat, tex, sc) {
     const tp = 'vec3 tw = abs(normalize(vTN)); tw = pow(tw, vec3(4.)); tw /= (tw.x + tw.y + tw.z); vec2 uX = vTW.zy * tpS, uY = vTW.xz * tpS, uZ = vTW.xy * tpS;';
     sh.fragmentShader = 'uniform float tpS;varying vec3 vTW;varying vec3 vTN;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${tp} vec4 tc = texture2D(map, uX) * tw.x + texture2D(map, uY) * tw.y + texture2D(map, uZ) * tw.z; diffuseColor *= tc; diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y));`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= .25 + 1.6 * smoothstep(.42, .12, dot(tc.rgb, vec3(.333)));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= .25 + 1.6 * smoothstep(.42, .12, dot(tc.rgb, vec3(.333)));\n  totalEmissiveRadiance += diffuseColor.rgb * .085;')
       .replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>\nfloat tpH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat tpN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(tpH(i),tpH(i+vec3(1,0,0)),f.x),mix(tpH(i+vec3(0,1,0)),tpH(i+vec3(1,1,0)),f.x),f.y),mix(mix(tpH(i+vec3(0,0,1)),tpH(i+vec3(1,0,1)),f.x),mix(tpH(i+vec3(0,1,1)),tpH(i+vec3(1,1,1)),f.x),f.y),f.z);}')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (1.22 - .5 * dot(tc.rgb, vec3(.333))), .04, 1.);')
       .replace('diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y));', 'diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y)); { float pn = tpN(vTW * .45) * .65 + tpN(vTW * 1.7) * .35; diffuseColor.rgb *= .86 + .28 * pn; }');
@@ -5273,10 +5273,10 @@ const COVER_KITS = {
 const COVER_ROCK = { earth: 0x8a5e3c, sand: 0xa8824e, thor: 0x4e5258, fire: 0x2e2622, shadow: 0x34303c, plant: 0x5a584a, sea: 0x5e6e6a, poseidon: 0x5e6e6a, temple: 0x8a7a62 };
 // rock surface: mottled grain, lichen-dark patches and fine branching cracks, with no block pattern, for boulders
 let ROCKT = null;
-function rockTex() { if (ROCKT) return ROCKT; const S = 256; ROCKT = texFrom(S, (x, y) => { const n = fbm2(x * .035, y * .035), m = fbm2(x * .12 + 7, y * .12), cr = Math.abs(noise(x * .05 + 3, y * .05 - 2)), c = cr < .035 ? .55 : 1, v = (150 + n * 60 + m * 26) * c; return [v, v * .97, v * .92]; }, true, 1); return ROCKT; }
+function rockTex() { if (ROCKT) return ROCKT; const S = 256; ROCKT = texFrom(S, (x, y) => { const n = fbm2(x * .035, y * .035), m = fbm2(x * .12 + 7, y * .12), gr = noise(x * .45, y * .45), cr = Math.abs(noise(x * .05 + 3, y * .05 - 2)), cr2 = Math.abs(noise(x * .13 - 5, y * .13 + 1)), c = (cr < .04 ? .45 : 1) * (cr2 < .03 ? .62 : 1), v = (146 + n * 70 + m * 34 + gr * 16) * c; return [v, v * .97, v * .92]; }, true, 1); /* grain, pitting and two scales of cracks, strong enough to show up in the rock's normal map */ return ROCKT; }
 // a sculpted boulder: a smooth rounded rock with big planes chipped off it and layered noise for cracks and bulges, shaded smooth rather than in flat facets
 function rockSculpt(r, lite, seed) { const g = new THREE.IcosahedronGeometry(r, lite ? 2 : 3), q = g.attributes.position, v = new V3(), cuts = []; for (let i = 0; i < 5; i++) { const a = seed * 1.7 + i * 2.3, b = seed * .9 + i * 1.3; cuts.push([new V3(Math.cos(a) * Math.sin(b), Math.cos(b) * .6 + .2, Math.sin(a) * Math.sin(b)).normalize(), r * (.62 + (i % 3) * .08)]); }
-  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = v.clone().normalize(); let L = r * (1 + noise(n.x * 2.1 + seed, n.z * 2.1 + n.y * 3) * .22 + noise(n.x * 6 + seed, n.y * 6 + n.z * 4) * .07); v.copy(n).multiplyScalar(L); for (const [cn, cd] of cuts) { const d = v.dot(cn); if (d > cd) v.addScaledVector(cn, (cd - d) * .85); } q.setXYZ(i, v.x, v.y * .86, v.z); }
+  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = v.clone().normalize(); let L = r * (1 + noise(n.x * 1.6 + seed, n.z * 1.6 + n.y * 2.4) * .2 + noise(n.x * 4.2 + seed, n.y * 4.2 + n.z * 3) * .06 + noise(n.x * 11 + seed, n.y * 11 + n.z * 9) * .018); v.copy(n).multiplyScalar(L); for (const [cn, cd] of cuts) { const d = v.dot(cn); if (d > cd) v.addScaledVector(cn, (cd - d) * .42); } q.setXYZ(i, v.x, v.y * .86, v.z); }
   g.computeVertexNormals(); return g; }
 function coverSet(slot, x, z, yaw, W, H, D) {
   const mk = MAPK === 'poseidon' ? 'water' : MAPK, KL = COVER_KITS[MAPK] || COVER_KITS.temple, kind = KL[slot % KL.length] || 'corner';
