@@ -1037,6 +1037,22 @@ document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc9c2b6, 90, 700);
+// volumetric ground mist: on top of the distance fog, a low layer of mist hangs near the floor, thickest close to the ground and far away, thinning
+// with height, and patchy instead of an even wash (phones get the same layer without the patches)
+THREE.ShaderChunk.fog_pars_vertex += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
+THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\nvFogW = (modelMatrix * vec4(position, 1.)).xyz;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\nfloat mistH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat mistN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mistH(i),mistH(i+vec2(1,0)),f.x),mix(mistH(i+vec2(0,1)),mistH(i+vec2(1,1)),f.x),f.y);}\n#endif';
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  float mist = exp( - max( vFogW.y, 0. ) * .42 ) * smoothstep( fogNear * .05, fogNear * .75 + 24., vFogDepth );
+  ${MOBILE ? '' : 'mist *= .55 + .9 * mistN( vFogW.xz * .05 ) * mistN( vFogW.xz * .013 + 3.1 );'}
+  fogFactor = max( fogFactor, mist * ${MOBILE ? '.26' : '.34'} );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`;
 const menuCam = new THREE.PerspectiveCamera(60, 1, .1, 1200);
 const sunDir = new V3(-.35, .24, .9).normalize();
 const GT = { value: 0 };
@@ -1075,6 +1091,7 @@ const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 24), new THREE.
 const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x6a5238, .2);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd0a0, 2.3);
+const fillL = new THREE.DirectionalLight(0xbcd4ff, .35); fillL.castShadow = false; // a soft bounce light from the side away from the sun, so the shaded faces of walls and cover keep their detail instead of going black
 sun.castShadow = true;
 sun.shadow.mapSize.set(HI && !MOBILE ? 4096 : MOBILE ? 1536 : 2048, HI && !MOBILE ? 4096 : MOBILE ? 1536 : 2048);
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 240 });
@@ -1313,6 +1330,18 @@ function vorCells(S, n, seed) {
   }
   return { id, edge };
 }
+// normal and roughness maps built from a height texture: the normal map gives every groove and chip real light and shade, and the roughness map keeps the
+// grooves matte while worn tops catch a little shine
+const NRMC = new Map();
+function nrmFrom(tex, k = 2, rough = null) {
+  const src = tex && tex.image; if (!src || !src.getContext) return null; const key = tex.uuid + k + (rough ? 'r' + rough.join(',') : ''); if (NRMC.has(key)) return NRMC.get(key);
+  const S = src.width, H = src.height, sd = src.getContext('2d').getImageData(0, 0, S, H).data, cv = document.createElement('canvas'); cv.width = S; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(S, H), d = im.data;
+  const h = (X, Y) => { X = (X + S) % S; Y = (Y + H) % H; const i = (Y * S + X) * 4; return (sd[i] * .3 + sd[i + 1] * .59 + sd[i + 2] * .11) / 255; };
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < S; X++) { const i = (Y * S + X) * 4; if (rough) { const v = h(X, Y), r = rough[0] + (rough[1] - rough[0]) * (1 - v); d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, r * 255)); d[i + 3] = 255; continue; }
+    const dx = (h(X - 1, Y) - h(X + 1, Y)) * k, dy = (h(X, Y - 1) - h(X, Y + 1)) * k, l = Math.hypot(dx, dy, 1); d[i] = (dx / l * .5 + .5) * 255; d[i + 1] = (-dy / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(tex.repeat); t.anisotropy = ANISO; NRMC.set(key, t); return t;
+}
+const GFX_LITE = () => FXK < .6 || MOBILE;
 function texFrom(S, fn, srgb = true, rep = 8) {
   const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), im = x.createImageData(S, S), d = im.data;
   for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) { const c = fn(X, y), i = (y * S + X) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
@@ -1359,7 +1388,7 @@ function reflectify(mat) {
     sh.vertexShader = 'uniform mat4 reflMat;\nvarying vec4 vRefl;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRefl = reflMat * modelMatrix * vec4(transformed, 1.0);');
     sh.fragmentShader = 'uniform sampler2D reflTex;\nuniform float reflK;\nvarying vec4 vRefl;\n' + sh.fragmentShader.replace('#include <output_fragment>', `
       { vec3 vd = normalize(vViewPosition); float fr = .35 + .65 * pow(1. - abs(dot(normalize(normal), -vd)), 3.);
-        vec2 ruv = vRefl.xy / vRefl.w; if (reflK > 0. && ruv.x > 0. && ruv.x < 1. && ruv.y > 0. && ruv.y < 1.) { vec3 rc = texture2D(reflTex, ruv + normal.xz * .012).rgb; outgoingLight = mix(outgoingLight, rc, reflK * fr); } }
+        vec2 ruv = vRefl.xy / vRefl.w; if (reflK > 0. && ruv.x > 0. && ruv.x < 1. && ruv.y > 0. && ruv.y < 1.) { vec3 rc = texture2D(reflTex, ruv + normal.xz * .012).rgb; rc = rc / (1. + max(0., dot(rc, vec3(.333)) - .7) * 1.6); outgoingLight = mix(outgoingLight, rc, reflK * fr); } }
       #include <output_fragment>`);
   };
   mat.needsUpdate = true;
@@ -1400,7 +1429,8 @@ function realmPlaza(g, tint, inlay, opt = {}) {
   const tex = FL ? FL.map : realmStone().clone(); if (!FL) { tex.needsUpdate = true; tex.repeat.set(17, 17); }
   const PG = new THREE.RingGeometry(0, ARENA + 1.2, 128, 24); PG.rotateX(-Math.PI / 2);
   paint(PG, (col, x, y, z) => { const d = Math.hypot(x, z), n = noise(x * 1.7 + 9, z * 1.7) * .5 + .5; col.set(tint).multiplyScalar(.85 + n * .22 - ss(ARENA - 10, ARENA + 1, d) * .12); });
-  const plaza = new THREE.Mesh(PG, FL ? new THREE.MeshStandardMaterial({ map: FL.map, bumpMap: FL.bump, bumpScale: FL.bs, vertexColors: true, roughness: FL.rough, metalness: FL.metal || 0, envMapIntensity: FL.env ?? .5, emissiveMap: FL.emi || null, emissive: FL.emi ? 0xffffff : 0x000000, emissiveIntensity: FL.emiI || 0 })
+  if (FL && FL.bump) { const nm = nrmFrom(FL.bump, 1.6 + FL.bs * 3), rm = nrmFrom(FL.bump, 1, [1.15, .8]); if (nm) { FL.nrm = nm; FL.bump = null; } if (rm) FL.rm = rm; } if (FL) { if (FL.rough < .36) FL.rough = .36; if ((FL.env ?? .5) > .55) FL.env = .55; } // floors get a real normal map and a roughness map from their height detail; polished floors stay a touch rougher so the sun doesn't blow out to white on them
+  const plaza = new THREE.Mesh(PG, FL ? new THREE.MeshStandardMaterial({ map: FL.map, normalMap: FL.nrm || null, normalScale: new THREE.Vector2(1, 1), roughnessMap: FL.rm || null, bumpMap: FL.bump, bumpScale: FL.bs, vertexColors: true, roughness: FL.rough, metalness: FL.metal || 0, envMapIntensity: FL.env ?? .5, emissiveMap: FL.emi || null, emissive: FL.emi ? 0xffffff : 0x000000, emissiveIntensity: FL.emiI || 0 })
     : new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: opt.bump ?? .35, vertexColors: true, roughness: opt.rough ?? .85, metalness: opt.metal || 0, envMapIntensity: opt.env ?? .45 }));
   if (FL) g.userData.floor = plaza.material;
   plaza.position.y = .02; plaza.receiveShadow = true; g.add(plaza); reflectify(plaza.material); (g.userData.reflHide = g.userData.reflHide || []).push(plaza);
@@ -1618,6 +1648,7 @@ function setMap(k) {
   sunDir.set(...M.sunDir).normalize();
   sun.color.set(M.sun[0]); sun.intensity = M.sun[1];
   hemi.color.set(M.hemi[0]); hemi.groundColor.set(M.hemi[1]); hemi.intensity = M.hemi[2];
+  if (!fillL.parent) { scene.add(fillL); scene.add(fillL.target); } fillL.color.set(M.hemi[0]).lerp(new THREE.Color(M.hemi[1]), .35); fillL.intensity = Math.max(.22, .55 - M.hemi[2]) * (M.sun[1] > 1.9 ? 1 : .8); fillL.position.set(-sunDir.x * 50, 22, -sunDir.z * 50); fillL.target.position.set(0, 0, 0);
   scene.fog.color.set(M.fog[0]); scene.fog.near = M.fog[1]; scene.fog.far = M.fog[2];
   renderer.toneMappingExposure = M.exp;
   ruinMat.color.set(M.ruin); runeMat.color.set(M.runeC); runeMat.emissive.set(M.rune);
@@ -1837,7 +1868,7 @@ function crackWall(w, dmg) { if (REPLAY) return;
   const q = w.p.clone().setY(R(.4, w.h)); for (let k = 0; k < 4; k++) dust.emit(q.clone().add(rv(w.w * .3, 0)), rv(3, 2), COL.dirt2, R(.2, .5), .5, 12);
   if (w.hp > 0) { if (w.m.isGroup) w.m.scale.setScalar(.9 + .1 * w.hp / w.hp0); return; }
   // break apart
-  w.h = -10; w.life = 0; w.broken = 1;
+  w.h = -10; w.life = 0; w.broken = 1; if (AOM && w._aoI != null) { AOM.setMatrixAt(w._aoI, new THREE.Matrix4().makeScale(0, 0, 0)); AOM.instanceMatrix.needsUpdate = true; }
   const c = w.p.clone().setY(1); debris(c, 'rock', 12, 7); burst(c, 'rock', 24); shock(w.p.clone().setY(.08), 0xc8a26a, 4, .5); shakeAt(w.p, .6, 14); sfxWall(w.p); sfxImpact(w.p, 'rock');
   feed('Cover destroyed');
 }
@@ -1879,7 +1910,7 @@ function plazaMosaic(g, kind) {
     const sg = x.createRadialGradient(0, 0, 0, 0, 0, C * .32); sg.addColorStop(0, '#e8b850'); sg.addColorStop(1, '#a8702a'); x.beginPath(); x.arc(0, 0, C * .32, 0, Math.PI * 2); x.fillStyle = sg; x.fill();
   }
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.CircleGeometry(ARENA * .42, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: kind === 'light' || kind === 'zeus' ? .25 : kind === 'air' ? .5 : .9, metalness: kind === 'light' || kind === 'zeus' ? .3 : 0, envMapIntensity: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.CircleGeometry(ARENA * .42, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: kind === 'light' || kind === 'zeus' ? .5 : kind === 'air' ? .55 : .9, metalness: kind === 'light' || kind === 'zeus' ? .15 : 0, envMapIntensity: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
   m.position.y = .02; m.receiveShadow = true; m.renderOrder = 1; g.add(m);
 }
 function genericRealm(spec) {
@@ -3417,9 +3448,9 @@ function heroMat(mat, el, teamCol, SK, rimC, rimK, glow) {
   const pal = heroPalette(el, teamCol, SK);
   mat.color.setRGB(1, 1, 1); mat.roughness = 1; mat.metalness = 1; mat.envMapIntensity = .85;
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { rimC: { value: rimC }, rimK, uPal: { value: pal.col }, uRM: { value: pal.rm }, uGlow: glow });
-    sh.vertexShader = 'attribute float aReg;uniform vec3 uPal[11];uniform vec2 uRM[11];varying vec3 vPal;varying vec2 vRM;varying float vTrim;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { int ri = int(aReg + .5); vPal = uPal[ri]; vRM = uRM[ri]; vTrim = (ri == 4 || ri == 2) ? 1. : 0.; }');
-    sh.fragmentShader = 'uniform vec3 rimC;uniform float rimK,uGlow;varying vec3 vPal;varying vec2 vRM;varying float vTrim;\n' + sh.fragmentShader
+    Object.assign(sh.uniforms, { rimC: { value: rimC }, rimK, uPal: { value: pal.col }, uRM: { value: pal.rm }, uGlow: glow, uSunW: { value: sunDir }, uSunC: { value: sun.color } });
+    sh.vertexShader = 'attribute float aReg;uniform vec3 uPal[11];uniform vec2 uRM[11];varying vec3 vPal;varying vec2 vRM;varying float vTrim;varying float vSkin;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { int ri = int(aReg + .5); vPal = uPal[ri]; vRM = uRM[ri]; vTrim = (ri == 4 || ri == 2) ? 1. : 0.; vSkin = ri == 10 ? 1. : 0.; }');
+    sh.fragmentShader = 'uniform vec3 rimC,uSunW,uSunC;uniform float rimK,uGlow;varying vec3 vPal;varying vec2 vRM;varying float vTrim;varying float vSkin;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec4 texelColor = texture2D( map, vUv ); float tl = dot( texelColor.rgb, vec3( .299, .587, .114 ) );
         diffuseColor.rgb *= vPal * mix( 1., clamp( .55 + tl * 1.25, .55, 1.35 ), .55 );
@@ -3428,7 +3459,7 @@ function heroMat(mat, el, teamCol, SK, rimC, rimK, glow) {
       #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * (pow(rf, 2.6) * rimK + vTrim * uGlow * (.35 + .65 * pow(rf, 1.5))); }');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * (pow(rf, 2.6) * rimK + vTrim * uGlow * (.35 + .65 * pow(rf, 1.5)));\n    vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), soft = (1. - vRM.y) * (.35 + .65 * vSkin);\n    totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), vSkin) * (wrap * .22 + back * .55) * soft; }'); // subsurface scattering: light bleeds softly past the shadow line and the edges of a fighter glow warm when the sun is behind them, strongest on skin
   };
   mat.customProgramCacheKey = () => 'hero';
   return mat;
@@ -4618,9 +4649,16 @@ function triplanar(mat, tex, sc) {
     sh.fragmentShader = 'uniform float tpS;varying vec3 vTW;varying vec3 vTN;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `${tp} vec4 tc = texture2D(map, uX) * tw.x + texture2D(map, uY) * tw.y + texture2D(map, uZ) * tw.z; diffuseColor *= tc; diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= .25 + 1.6 * smoothstep(.42, .12, dot(tc.rgb, vec3(.333)));')
-      .replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>');
+      .replace('#include <bumpmap_pars_fragment>', '#include <bumpmap_pars_fragment>\nfloat tpH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat tpN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(tpH(i),tpH(i+vec3(1,0,0)),f.x),mix(tpH(i+vec3(0,1,0)),tpH(i+vec3(1,1,0)),f.x),f.y),mix(mix(tpH(i+vec3(0,0,1)),tpH(i+vec3(1,0,1)),f.x),mix(tpH(i+vec3(0,1,1)),tpH(i+vec3(1,1,1)),f.x),f.y),f.z);}')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (1.22 - .5 * dot(tc.rgb, vec3(.333))), .04, 1.);')
+      .replace('diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y));', 'diffuseColor.rgb *= mix(.7, 1., smoothstep(0., 1.2, vTW.y)); { float pn = tpN(vTW * .45) * .65 + tpN(vTW * 1.7) * .35; diffuseColor.rgb *= .86 + .28 * pn; }');
+    if (tpNrm && !GFX_LITE()) { sh.uniforms.tpNm = { value: tpNrm }; sh.fragmentShader = 'uniform sampler2D tpNm;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 Nw = normalize(vTN); vec3 nX = texture2D(tpNm, uX).xyz * 2. - 1., nY = texture2D(tpNm, uY).xyz * 2. - 1., nZ = texture2D(tpNm, uZ).xyz * 2. - 1.; nX.xy *= .9; nY.xy *= .9; nZ.xy *= .9;
+    vec3 wX = vec3(nX.xy + Nw.zy, Nw.x).zyx, wY = vec3(nY.xy + Nw.xz, Nw.y).xzy, wZ = vec3(nZ.xy + Nw.xy, Nw.z); vec3 wN = normalize(wX * tw.x + wY * tw.y + wZ * tw.z);
+    normal = normalize((viewMatrix * vec4(wN, 0.)).xyz); }`); }
   };
-  mat.customProgramCacheKey = () => 'triplanar';
+  const tpNrm = nrmFrom(tex, 3.2);
+  mat.customProgramCacheKey = () => 'triplanar' + (tpNrm && !GFX_LITE() ? 'N' : '');
   mat.flatShading = false; mat.needsUpdate = true;
   return mat;
 }
@@ -5232,10 +5270,17 @@ const COVER_KITS = {
   sand: ['corner', 'statue', 'boulders', 'columns', 'boulders', 'statue'], poseidon: ['arch', 'columns', 'boulders', 'corner', 'columns', 'boulders']
 };
 const COVER_ROCK = { earth: 0x8a5e3c, sand: 0xa8824e, thor: 0x4e5258, fire: 0x2e2622, shadow: 0x34303c, plant: 0x5a584a, sea: 0x5e6e6a, poseidon: 0x5e6e6a, temple: 0x8a7a62 };
+// rock surface: mottled grain, lichen-dark patches and fine branching cracks, with no block pattern, for boulders
+let ROCKT = null;
+function rockTex() { if (ROCKT) return ROCKT; const S = 256; ROCKT = texFrom(S, (x, y) => { const n = fbm2(x * .035, y * .035), m = fbm2(x * .12 + 7, y * .12), cr = Math.abs(noise(x * .05 + 3, y * .05 - 2)), c = cr < .035 ? .55 : 1, v = (150 + n * 60 + m * 26) * c; return [v, v * .97, v * .92]; }, true, 1); return ROCKT; }
+// a sculpted boulder: a smooth rounded rock with big planes chipped off it and layered noise for cracks and bulges, shaded smooth rather than in flat facets
+function rockSculpt(r, lite, seed) { const g = new THREE.IcosahedronGeometry(r, lite ? 2 : 3), q = g.attributes.position, v = new V3(), cuts = []; for (let i = 0; i < 5; i++) { const a = seed * 1.7 + i * 2.3, b = seed * .9 + i * 1.3; cuts.push([new V3(Math.cos(a) * Math.sin(b), Math.cos(b) * .6 + .2, Math.sin(a) * Math.sin(b)).normalize(), r * (.62 + (i % 3) * .08)]); }
+  for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = v.clone().normalize(); let L = r * (1 + noise(n.x * 2.1 + seed, n.z * 2.1 + n.y * 3) * .22 + noise(n.x * 6 + seed, n.y * 6 + n.z * 4) * .07); v.copy(n).multiplyScalar(L); for (const [cn, cd] of cuts) { const d = v.dot(cn); if (d > cd) v.addScaledVector(cn, (cd - d) * .85); } q.setXYZ(i, v.x, v.y * .86, v.z); }
+  g.computeVertexNormals(); return g; }
 function coverSet(slot, x, z, yaw, W, H, D) {
   const mk = MAPK === 'poseidon' ? 'water' : MAPK, KL = COVER_KITS[MAPK] || COVER_KITS.temple, kind = KL[slot % KL.length] || 'corner';
   const M = ROOM_WALLMAT[mk] ? ROOM_WALLMAT[mk]() : ruinMat, gk = mk === 'thor' ? 'plank' : mk === 'metal' ? 'plate' : mk === 'water' ? 'ice' : undefined, sd = slot * 1.7 + MAPK.length * .9 + x * .13;
-  const rockM = COVER_ROCK[MAPK] ? pmat('coverRock_' + MAPK, { color: COVER_ROCK[MAPK], roughness: 1, flatShading: true }) : M, c = Math.cos(yaw), sn = Math.sin(yaw), out = [], lite = FXK < .6 || MOBILE;
+  const rockM = COVER_ROCK[MAPK] ? tpWall('coverRockT_' + MAPK, COVER_ROCK[MAPK], rockTex(), .42, { roughness: .95 }) : M, c = Math.cos(yaw), sn = Math.sin(yaw), out = [], lite = FXK < .6 || MOBILE;
   const piece = (lx, lz, ly, pw, ph, pd, build, low) => { const g = new THREE.Group(), wx = x + lx * c + lz * sn, wz = z - lx * sn + lz * c; g.position.set(wx, 0, wz); g.rotation.y = yaw + ly; build(g); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); scene.add(g);
     out.push({ m: g, p: new V3(wx, 0, wz), yaw: yaw + ly, w: pw, h: ph, H: ph, d: pd, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1, hp: 110, hp0: 110, low: !!low, cover: kind, kitHead: !out.length && kind === 'corner' }); };
   const rocksAt = (g, n, sp, r0, r1) => { for (let k = 0; k < (lite ? Math.ceil(n / 2) : n); k++) RS.rock(g, rockM, R(-sp, sp), R(.05, .14), R(-sp, sp) * .6 + (Math.random() < .5 ? .9 : -.9), R(r0, r1)); };
@@ -5253,7 +5298,7 @@ function coverSet(slot, x, z, yaw, W, H, D) {
     piece(-sp, 0, 0, pw, H, pd, g => { g.add(new THREE.Mesh(roomWallGeo(pw, H, pd, sd, false, .35, gk), M)); const ar = new THREE.Mesh(lumpy(new THREE.TorusGeometry(R0, .36, 8, 22, Math.PI * R(.42, .58)), .08, 5), M); ar.rotation.y = 0; ar.position.set(sp, H - .1, 0); ar.rotation.z = Math.PI - .02; ar.scale.z = pd / .72; g.add(ar); });
     piece(sp, 0, 0, pw, H * .72, pd, g => { g.add(new THREE.Mesh(roomWallGeo(pw, H * .72, pd, sd + 5, false, 1.2, gk), M)); rocksAt(g, 5, .8, .14, .34); }); }
   else if (kind === 'boulders') { const tall = H > 4, rs = [Math.min(H * .5, 1.55), Math.min(H * .38, 1.2), Math.min(H * .3, .95)], ps = [[-W * .2, 0], [W * .18, .25], [W * .4, -.35]];
-    for (let k = 0; k < 3; k++) { const r = rs[k]; const sy = tall && !k ? H / (r * 1.6) : .95; piece(ps[k][0], ps[k][1], R(0, 3), r * 1.7, r * 1.55 * sy / .95, r * 1.6, g => { for (let q = 0; q < 3; q++) { const m = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(r * (q ? R(.55, .75) : .9), 0), .32, 2.2 + q), rockM); m.scale.set(R(.95, 1.2), sy * (q ? R(.7, 1) : 1), R(.8, 1.05)); m.position.set(q ? R(-.45, .45) * r : 0, r * .7 * sy * (q ? R(.6, 1.1) : 1), q ? R(-.4, .4) * r : 0); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(m); } /* each boulder is a few broken, flat-faced lumps of rock wedged together, not one round ball */ if (k === 0) rocksAt(g, 6, r * 1.2, .12, .32); }); } }
+    for (let k = 0; k < 3; k++) { const r = rs[k]; const sy = tall && !k ? H / (r * 1.6) : .95; piece(ps[k][0], ps[k][1], R(0, 3), r * 1.7, r * 1.55 * sy / .95, r * 1.6, g => { for (let q = 0; q < 3; q++) { const m = new THREE.Mesh(rockSculpt(r * (q ? R(.55, .75) : .9), lite, sd * 3 + q * 7 + k * 13), rockM); m.scale.set(R(.95, 1.2), sy * (q ? R(.7, 1) : 1), R(.8, 1.05)); m.position.set(q ? R(-.45, .45) * r : 0, r * .7 * sy * (q ? R(.6, 1.1) : 1), q ? R(-.4, .4) * r : 0); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(m); } /* each boulder is a few broken, flat-faced lumps of rock wedged together, not one round ball */ if (k === 0) rocksAt(g, 6, r * 1.2, .12, .32); }); } }
   else if (kind === 'shards') { const crys = mk === 'water' ? M : RS.glowMat('coverCrystal_' + MAPK, mk === 'light' ? 0xfff0c8 : 0xbfe8ff, .35);
     for (const [lx, lz, hk] of [[-W * .22, 0, 1], [W * .22, .2, .75]]) piece(lx, lz, R(0, 3), 1.7, H * hk, 1.5, g => { for (let k = 0; k < (lite ? 3 : 5); k++) { const hh = H * hk * (k ? R(.45, .8) : 1.08), sh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crys); sh.scale.set(R(.28, .45), hh / 2, R(.28, .45)); sh.position.set(k ? R(-.6, .6) : 0, hh / 2 - .1, k ? R(-.5, .5) : 0); sh.rotation.set(k ? R(-.35, .35) : R(-.08, .08), R(0, 3), k ? R(-.35, .35) : R(-.08, .08)); g.add(sh); } rocksAt(g, 4, .9, .1, .26); }); }
   else if (kind === 'statue') { const ph = 1.25, pw = 1.9;
@@ -5271,6 +5316,29 @@ function coverSet(slot, x, z, yaw, W, H, D) {
     piece(W * .34, -.15, 0, .75, H * 1.15, .75, g => { const ps = new THREE.Mesh(new THREE.CylinderGeometry(.3, .34, H * 1.15, 14, 1), steel); ps.position.y = H * .575; g.add(ps); const lip = new THREE.Mesh(new THREE.TorusGeometry(.33, .06, 6, 16), rust); lip.rotation.x = Math.PI / 2; lip.position.y = H * 1.15; g.add(lip); const el = new THREE.Mesh(new THREE.TorusGeometry(.42, .14, 8, 12, Math.PI / 2), steel); el.position.set(-.42, .9, 0); g.add(el); rocksAt(g, 3, .6, .08, .2); }); }
   return out;
 }
+// ambient occlusion where things meet the ground: a soft dark band hugs the foot of every wall, cover piece and ruin, the way corners and bases
+// catch less light, so nothing looks pasted onto the floor
+let AOM = null, AOTEX = null;
+// water caustics: on the flooded Sunken Temple floor, rippling bands of light dance across the stone the way sunlight does through shallow water
+let CAUS = null;
+function causticsSet() {
+  if (CAUS) { scene.remove(CAUS); CAUS.geometry.dispose(); CAUS.material.dispose(); CAUS = null; } if (REPLAY || !(MAPK === 'sea' || MAPK === 'poseidon')) return;
+  const it = GFX_LITE() ? 3 : 5, m = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(.42, .72, .78) }, uR: { value: ARENA } },
+    vertexShader: 'varying vec2 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float uT,uR;uniform vec3 uC;varying vec2 vW;
+      float cau(vec2 uv){vec2 p=mod(uv*6.28318,6.28318)-250.;vec2 i=p;float c=1.,inten=.005;for(int n=0;n<${it};n++){float t=uT*(1.-(3.5/float(n+1)));i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));c+=1./length(vec2(p.x/(sin(i.x+t)/inten),p.y/(cos(i.y+t)/inten)));}c/=float(${it});c=1.17-pow(c,1.4);return pow(abs(c),8.);}
+      void main(){float k=cau(vW*.09)*.75+cau(vW*.21+.37)*.35;float e=1.-smoothstep(uR-6.,uR,length(vW));gl_FragColor=vec4(uC*clamp(k,0.,1.5)*e*.55,1.);}` }));
+  m.position.y = .045; m.renderOrder = 2; m.frustumCulled = false; scene.add(m); CAUS = m;
+}
+function contactAO() {
+  if (AOM) { scene.remove(AOM); AOM.dispose(); AOM = null; } if (REPLAY) return;
+  if (!AOTEX) { const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), im = x.createImageData(S, S), d = im.data; for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) { const u = Math.abs(X / (S - 1) * 2 - 1), v = Math.abs(y / (S - 1) * 2 - 1), e = Math.max(u, v), k = Math.pow(Math.max(0, 1 - Math.max(0, e - .55) / .45), 1.8), i = (y * S + X) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = k * 255; } x.putImageData(im, 0, 0); AOTEX = new THREE.CanvasTexture(c); }
+  const list = walls.filter(w => w.m && w.h > .4 && w.w > .3 && !w.deco && !w.shift && w.mat !== 'air' && Math.hypot(w.p.x, w.p.z) < ARENA + 4); if (!list.length) return;
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: AOTEX, color: 0x000000, transparent: true, opacity: GFX_LITE() ? .32 : .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), list.length), o = new THREE.Object3D();
+  list.forEach((w, i) => { const pad = Math.min(1.1, .35 + w.h * .22); o.position.set(w.p.x, (w.p.y || 0) + .03, w.p.z); o.rotation.set(0, w.yaw, 0); o.scale.set(w.w + pad, 1, w.d + pad); o.updateMatrix(); m.setMatrixAt(i, o.matrix); w._aoI = i; });
+  m.renderOrder = 2; m.frustumCulled = false; scene.add(m); AOM = m;
+}
 function spawnArena() {
   if (tut) return;
   const stonePerm = !!ROOMS[MAPK]; // arenas with ruined rooms build their cover from the same weathered stone, and the two middle walls get a short return so they read as broken corners of old buildings
@@ -5278,6 +5346,7 @@ function spawnArena() {
   if (stonePerm && !CUR.perm) for (const sg of [-1, 1]) walls.push(...coverSet(cs++, sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2));
   spawnProps(); spawnRooms();
   (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
+  contactAO(); causticsSet();
 }
 function arenaWallTick(w, dt) {
   if (!w.shift && w.shift !== 0) return;
@@ -5828,6 +5897,7 @@ function addPrint(x, z, yaw, side, col) {
 }
 function printsTick(dt) {
   skidsTick(dt);
+  if (CAUS) CAUS.material.uniforms.uT.value += dt * .55;
   STIR.length = 0; for (const f of fighters) { if (!f.alive || !f.hv || REPLAY) continue; const sp = Math.hypot(f.hv.x, f.hv.z); if (sp > 5.5) STIR.push(f.pos.x, f.pos.z, f.hv.x, f.hv.z, Math.min(1.6, (sp - 5.5) * .2 + .4)); }
   tuftsTick(dt);
   ivyTick(dt);
