@@ -2993,6 +2993,13 @@ function nearMiss(f, b, dt, busy) {
   const u = 1 - Math.max(0, f._nmT) / .38, k = u < .18 ? 1 - Math.pow(1 - u / .18, 3) : Math.pow(1 - (u - .18) / .82, 2), sb = styleBones(b), d = f._nmD, ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize();
   rotW(sb.sp1, ax, .15 * k); rotW(sb.sp2, ax, .12 * k); rotW(sb.neck, ax, .24 * k); b.g.position.y -= .045 * k;
 }
+// in a gale or a storm the fighters lean into the wind: a touch standing still, bent well forward running against it, near upright running with it, and the head ducks a little
+function windLean(f, b, dt, busy) {
+  const on = (WX === 'gale' || WX === 'storm') && f.alive && f.grounded && !busy; let tgt = 0;
+  if (on) { const sp = Math.hypot(f.hv.x, f.hv.z), ag = sp > .5 ? Math.max(0, -f.hv.x / sp) : 0, wi = sp > .5 ? Math.max(0, f.hv.x / sp) : 0; tgt = (WX === 'gale' ? 1 : .75) * (.07 + .16 * ag * Math.min(1, sp / 6) - .05 * wi * Math.min(1, sp / 6)); }
+  f._wlA = (f._wlA || 0) + (tgt - (f._wlA || 0)) * (1 - Math.exp(-dt * 5)); const a = f._wlA; if (Math.abs(a) < .003) return;
+  const sb = styleBones(b), ax = _cp6.set(0, 0, 1); rotW(sb.sp1, ax, a * .55); rotW(sb.sp2, ax, a * .45); rotW(sb.neck, ax, a * .35);
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4054,6 +4061,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) windLean(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0);
       if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
       if (b.bones.rArm) headLead(this, b, dt, posing);
       if (b.bones.rArm) headWatch(this, b, dt, posing || cheer0);
