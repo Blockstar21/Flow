@@ -6065,6 +6065,7 @@ function travTick(f, dt) {
   if (f.travK > .05) {
     f.body.g.position.y += (m ? .26 : (T && T.hover) || 0) * f.travK; f.body.g.rotation.x += .18 * f.travK; if (m && f._tvB) { f.body.g.rotation.z += f._tvB * .8 * f.travK; f.body.g.position.y -= Math.abs(f._tvB) * .15 * f.travK; }
     const back = new V3(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)), feet = f.pos.clone().addScaledVector(back, .6).setY((f.floor || 0) + .15);
+    if (m && (T.board === 'slab' || T.board === 'plate') && !REPLAY && (f.floor || 0) < .1 && (f._tvS = (f._tvS || 0) - dt) <= 0) { f._tvS = .09; addSkid(f, f.pos.x - Math.sin(f.yaw) * .3, f.pos.z - Math.cos(f.yaw) * .3, f.yaw + (f._tvB || 0) * .5, .55, T.board === 'slab' ? .5 : .32); } /* a stone slab grinds a broad groove into the ground behind it, a magnet skate a thin scuffed line */
     if (Math.random() < dt * 40) {
       const fx = T && (T.fx || (T.board === 'wave' ? 'wave' : T.board));
       if (fx === 'fire') glow.emit(feet.clone().add(rv(.3, .1)), back.clone().multiplyScalar(3).add(new V3(0, 2, 0)), Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), .35, -2);
