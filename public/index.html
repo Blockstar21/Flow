@@ -3212,6 +3212,13 @@ function windKnocked(f, b) { const d = f.hitDir; if (!d) return; b.g.updateMatri
   rotW(sb.sp1, sd, .32 * w); rotW(sb.sp2, sd, .12 * w); rotW(sb.neck, sd, .15 * w); b.g.position.y -= .06 * w;
   BONE_W = .8 * w; pointBone(B.lArm, B.lFore, _cp3.copy(up).multiplyScalar(-.75).addScaledVector(fw, .45).addScaledVector(sd, .15).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(sd).multiplyScalar(-.85).addScaledVector(fw, .35).addScaledVector(up, .15).normalize());
   pointBone(B.rArm, B.rFore, _cp3.copy(up).multiplyScalar(-.75).addScaledVector(fw, .45).addScaledVector(sd, -.15).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(sd).multiplyScalar(.85).addScaledVector(fw, .35).addScaledVector(up, .05).normalize()); BONE_W = 1; }
+// running into another fighter: instead of sliding off them stiffly, the fighter turns a shoulder into the contact, leans their weight in and braces a forearm against them
+function bodyPress(f, b, dt, busy) { let tgt = 0, dx = 0, dz = 0;
+  if (!busy && f.alive) { const sp = Math.hypot(f.hv.x, f.hv.z); if (sp > 1.5) for (const o of fighters) { if (o === f || !o.alive) continue; const ex = o.pos.x - f.pos.x, ez = o.pos.z - f.pos.z, d = Math.hypot(ex, ez); if (d < 1.05 && d > .05 && Math.abs(o.pos.y - f.pos.y) < 1) { const into = (f.hv.x * ex + f.hv.z * ez) / (d * sp); if (into > .5) { tgt = Math.min(1, (1.05 - d) / .4 + .4) * into; dx = ex / d; dz = ez / d; break; } } } }
+  if (tgt > 0) { f._bpD = (f._bpD || new V3()).set(dx, 0, dz); } f._bpW = (f._bpW || 0) + (tgt - (f._bpW || 0)) * (1 - Math.exp(-dt * (tgt > (f._bpW || 0) ? 12 : 6))); const w = f._bpW; if (w < .02 || !f._bpD) return;
+  const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._bpD, side = d.dot(sd) > 0 ? 1 : -1;
+  const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, .18 * w); rotW(sb.sp2, up, side * .3 * w);
+  const A = side > 0 ? B.lArm : B.rArm, Fo = side > 0 ? B.lFore : B.rFore, H = side > 0 ? B.lHand : B.rHand; BONE_W = .8 * w; pointBone(A, Fo, _cp3.copy(d).multiplyScalar(.6).addScaledVector(up, -.35).normalize()); pointBone(Fo, H, _cp4.copy(d).addScaledVector(up, .4).normalize()); BONE_W = 1; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4296,6 +4303,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) bodyPress(this, b, dt, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this.flinch > 0 && (this.flinchK || 0) > .45 && this.alive && !(this.knockT > 0) && !(this.launched > 0) && this.grounded) windKnocked(this, b);
       if (b.bones.rArm && this._emT > 0) emergePose(this, b, dt);
       if (b.bones.rArm && this.travK > .05) travPose(this, b);
