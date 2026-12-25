@@ -2848,7 +2848,15 @@ function stormStatic(f) {
 }
 // on the flooded floor and in storms a landing, a knock-down or a slam throws up a crown of water: a ring of drops leaping out and up, and a wide ring on the water
 function waterCrown(p, sp) { const n = FXK < .6 ? 10 : 22; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + R(-.15, .15), v = R(.7, 1.2) * (1.2 + sp * .5); dust.emit(new V3(p.x + Math.cos(a) * .35, .06, p.z + Math.sin(a) * .35), new V3(Math.cos(a) * v, R(2.2, 3.6) + sp * .3, Math.sin(a) * v), C(i % 3 ? 0xa9cfe3 : 0xe6f4fb), R(.06, .11), R(.45, .65), 10, .85, -.2); } ripple(p, .9 + sp * .25, .8, .55); }
-function dustRing(p, n, sp) { if (p.y < 1) tuftPush(p, .9 + sp * .55, 5 + sp * 5); if ((MAPK === 'sea' || WX === 'storm') && p.y < .2 && !REPLAY) waterCrown(p, sp); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(Math.max(0, p.y) + .12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
+// a landing, knock-down or slam also throws up what the arena floor is made of: sparks off the metal floor, embers and ash in the fire realm, a glitter of snow on ice, loose leaves in the forest, grains of sand in the desert
+function groundKick(p, sp) { const n = Math.round((FXK < .6 ? 4 : 9) * Math.min(1.6, .6 + sp * .25)), y = Math.max(0, p.y) + .08;
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = R(.6, 1.2) * (1 + sp * .4), o = new V3(p.x + Math.cos(a) * .3, y, p.z + Math.sin(a) * .3);
+    if (MAPK === 'metal') glow.emit(o, new V3(Math.cos(a) * v * 2, R(1.5, 3.5), Math.sin(a) * v * 2), i % 2 ? COL.fire2 : COL.bolt, R(.03, .06), R(.25, .45), 14);
+    else if (MAPK === 'fire') { if (i % 2) glow.emit(o, new V3(Math.cos(a) * v * .6, R(1.2, 2.8), Math.sin(a) * v * .6), COL.ember, R(.05, .09), R(.6, 1), -.6); else dust.emit(o, new V3(Math.cos(a) * v, R(.4, 1), Math.sin(a) * v), C(0x3a3230), R(.25, .4), R(.6, .9), -.2, .45, 1.2); }
+    else if (MAPK === 'water' || MAPK === 'thor') glow.emit(o, new V3(Math.cos(a) * v, R(1, 2.2), Math.sin(a) * v), C(0xeaf6ff), R(.04, .08), R(.5, .8), 3, .8);
+    else if (MAPK === 'plant') { if (i % 3 === 0) dust.emit(o.setY(y + .1), new V3(Math.cos(a) * v * .7, R(1.4, 2.6), Math.sin(a) * v * .7), C(Math.random() < .5 ? 0x6f8f3a : 0x9a8a3a), R(.09, .14), R(1.2, 1.8), 1.4, .95); }
+    else if (MAPK === 'sand') dust.emit(o, new V3(Math.cos(a) * v * 1.4, R(1.2, 2.4), Math.sin(a) * v * 1.4), C(0xd9b678), R(.05, .08), R(.4, .6), 9, .9); } }
+function dustRing(p, n, sp) { if (p.y < 1) tuftPush(p, .9 + sp * .55, 5 + sp * 5); if ((MAPK === 'sea' || WX === 'storm') && p.y < .2 && !REPLAY) waterCrown(p, sp); if (p.y < 1 && !REPLAY) groundKick(p, sp); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(p.clone().setY(Math.max(0, p.y) + .12), new V3(Math.cos(a) * sp, R(.2, .6), Math.sin(a) * sp), COL.dirt2, R(.3, .55), .45, 0, .6, 1); } }
 const GHOSTS_ON = HI && !MOBILE, ghostLive = [];
 function spawnGhost(f) {
   const b = f.body;
