@@ -3131,6 +3131,12 @@ function flowSag(f, b, dt, speed, busy) {
   const sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q);
   rotW(sb.sp2, sd, .08 * w); rotW(sb.neck, sd, .1 * w); rotW(sb.lArm, fw, -.08 * w); rotW(sb.rArm, fw, .08 * w); b.g.position.y -= .02 * w;
 }
+// locked in a beam clash: the fighter braces into the push, leaning hard into the beam with the free hand thrown forward to add its weight, the whole body shaking with the strain, and the feet grinding backward in a spray of dust while losing ground
+function clashBrace(f, b, dt) { const C = CLASH, mine = C.a === f ? C.s : 1 - C.s, lose = Math.max(0, Math.min(1, (.5 - mine) * 2.4 + .5)) - .5, B = b.bones, sb = styleBones(b), t = GT.value;
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), sh = Math.sin(t * 41) * .02 + Math.sin(t * 29) * .015;
+  rotW(sb.sp1, sd, .16 + lose * .12 + sh); rotW(sb.sp2, fw, sh * 1.5); rotW(sb.neck, sd, -.1);
+  if (B.lArm && B.lFore) { BONE_W = .8; pointBone(B.lArm, B.lFore, _cp3.copy(fw).addScaledVector(sd, -.2).addScaledVector(up, .05).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(fw).addScaledVector(sd, -.3).normalize()); BONE_W = 1; }
+  b.g.position.y -= .08; if (!REPLAY && lose > .05 && Math.random() < dt * 30 * lose) { const back = f.pos.clone().addScaledVector(fw, -.25).setY((f.floor || 0) + .08).add(rv(.25, 0)); dust.emit(back, new V3(-fw.x * R(1, 2.5) + R(-.5, .5), R(.3, .9), -fw.z * R(1, 2.5) + R(-.5, .5)), COL.dirt2, R(.25, .45), R(.4, .6), 0, .6, 1); } }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4208,6 +4214,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && CLASH && (CLASH.a === this || CLASH.b === this)) clashBrace(this, b, dt);
       if (b.bones.rArm) flowSag(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0 || this.aura >= 100);
       if (b.bones.rArm) auraStance(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.slow > 0);
       if (b.bones.rArm) hasteLean(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.slow > 0);
