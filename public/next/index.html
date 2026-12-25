@@ -8213,7 +8213,7 @@ function hostStart() {
   diff = +$('diff').value;
   G = { mid: Math.random().toString(36).slice(2, 8), rid: 1, ph: 'ready', sc: [0, 0], w: -1, ro, map: pickMap($('omap').value) };
 }
-function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0) | (f.root > 0 ? ({ vine: 128, sandr: 256, stun: 384 }[f.rootK] || 0) : 0), Math.round(f.mash || 0)]; }
+function fState(f) { return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.yaw), Math.round(f.hp), f.alive ? 1 : 0, (f.slow > 0 ? 1 : 0) | (f.burn > 0 ? 2 : 0) | (f.root > 0 ? 4 : 0) | (f.blocking ? 8 : 0) | (f.slideT > 0 ? 16 : 0) | (f.vanish > 0 ? 32 : 0) | (f.trav ? 64 : 0) | (f.root > 0 ? ({ vine: 128, sandr: 256, stun: 384 }[f.rootK] || 0) : 0) | (f.splatT > .15 && f._spD ? 512 | ((Math.round(Math.atan2(f._spD.x, f._spD.z) / (Math.PI / 4)) & 7) << 10) : 0), Math.round(f.mash || 0)]; }
 const _nv = new V3(), _np = new V3();
 // half the round trip, plus a little for the 15-20 Hz update gap: how far ahead remote fighters and their attacks get predicted
 function netLead() { return Math.min(.15, (NET.rtt || 80) / 2000 + .03); }
@@ -8239,6 +8239,7 @@ function applyState(f, s) {
   const bl = !!(s[6] & 8); if (bl && !f.blocking) f.blockStart = GT.value; f.blocking = bl;
   if (s[6] & 16) f.slideT = Math.max(f.slideT, .15);
   f.vanish = s[6] & 32 ? Math.max(f.vanish || 0, .2) : 0;
+  { const sp = !!(s[6] & 512); if (sp && !f._spNet) { const a = ((s[6] >> 10) & 7) * Math.PI / 4; f._spD = (f._spD || new V3()).set(Math.sin(a), 0, Math.cos(a)); f.splatT = Math.max(f.splatT || 0, .8); } f._spNet = sp; } /* online, everyone sees a fighter splatted flat against the wall they hit */
 }
 function netTick(dt) {
   if (!NET.on || !NET.r) return;
