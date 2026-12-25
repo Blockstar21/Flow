@@ -2954,6 +2954,12 @@ function footPlant(f, b, dt, busy) {
   b.g.updateMatrixWorld(true); const sd = _cp2.set(1, 0, 0).applyQuaternion(b.g.getWorldQuaternion(_sq3));
   for (let q = 0; q < 2; q++) { const d = q ? M._fpr : M._fpl; if (d < .01) continue; const up0 = q ? sb.rUp : sb.lUp, lg0 = q ? sb.rLeg : sb.lLeg, ft0 = q ? sb.rFoot : sb.lFoot; if (!M._legL && up0 && lg0 && ft0) M._legL = up0.getWorldPosition(_cp5).distanceTo(lg0.getWorldPosition(_cp6)) + lg0.getWorldPosition(_cp6).distanceTo(ft0.getWorldPosition(_cp7)); const a = Math.acos(Math.max(.35, 1 - d * .6 / (M._legL || .9))), up = q ? sb.rUp : sb.lUp, lg = q ? sb.rLeg : sb.lLeg, ft = q ? sb.rFoot : sb.lFoot; if (up) rotW(up, sd, -a); if (lg) rotW(lg, sd, 2 * a); if (ft) rotW(ft, sd, -a); }
 }
+// in the air the eyes go where the body is going: the chin lifts a touch on the way up, and on the way down the head tips forward to watch the landing spot, more the faster the drop
+function headAir(f, b, dt, busy) {
+  const M = f._mf, sb = styleBones(b), air = !busy && f.alive && !f.grounded && !(f.flipT > 0) && !(f.launched > 0) && !(f.hangT > 0) && !f.wallSlide && !f.glide && !(f.climbT > 0) && !(f.dodgeT > 0) && !(f.slideT > 0);
+  const vy = f.vy || 0, want = air ? Math.max(-.22, Math.min(.5, -vy * .032)) : 0; M._haP = (M._haP || 0) + (want - (M._haP || 0)) * (1 - Math.exp(-dt * 7)); if (Math.abs(M._haP) < .005) return;
+  b.g.updateMatrixWorld(true); const sd = _cp2.set(Math.cos(b.g.rotation.y), 0, -Math.sin(b.g.rotation.y)); const nk = b._neck && b._neck !== -1 ? b._neck : sb.neck, hd = b._head && b._head !== -1 ? b._head : null; if (nk) rotW(nk, sd, M._haP * .45); if (hd) rotW(hd, sd, M._haP * .55);
+}
 // winded: stop after a long hard run and the fighter bends over with hands on the knees to catch their breath, straightening the moment they move again
 function windedPose(f, b, dt, busy) {
   const sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 9, still = !busy && f.alive && f.grounded && sp < .4 && !(f.mv && f.mv.lengthSq() > .02) && !(f.flinch > 0) && !(f.knockT > 0) && !(f._ttK > .1);
@@ -3984,6 +3990,7 @@ class F {
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) headLead(this, b, dt, posing);
       if (b.bones.rArm) headWatch(this, b, dt, posing || cheer0);
+      if (b.bones.rArm && this._mf) headAir(this, b, dt, posing || cheer0);
       if (b.bones.rArm) teeterPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) windedPose(this, b, dt, posing || guarding || cheer0 || this.tauntT > 0);
       if (b.bones.rArm && this._mf && this._mf.suT > 0 && !posing) stepKnee(this, b);
