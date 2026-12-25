@@ -3235,6 +3235,11 @@ function pushSlide(f, b, dt, busy) { const ks = Math.hypot(f.kb.x, f.kb.z), on =
   const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, -.22 * w); rotW(sb.neck, ax, -.1 * w); b.g.position.y -= .1 * w;
   rotW(sb.lUp, fw, .14 * w); rotW(sb.rUp, fw, -.14 * w); rotW(sb.lLeg, sd, .45 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, sd, (-.25 + lz * .2) * w); rotW(sb.rUp, sd, (-.25 - lz * .2) * w);
   const ah = _cp3.copy(d).multiplyScalar(-.7).addScaledVector(up, -.25); BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp4.copy(ah).addScaledVector(sd, .45).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(ah).addScaledVector(sd, -.45).normalize()); BONE_W = 1; void lx; }
+// steering in the air: pushing sideways mid-jump banks the body into the drift and the legs swing a little the other way, pushing ahead tips the chest forward, pulling back leans it back, so air control shows on the body
+function airSteer(f, b, dt, aw) { const m = f.mv || _cp5.set(0, 0, 0), on = aw > .3 && f.alive && !f.grounded; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q);
+  const ml = Math.min(1, Math.hypot(m.x, m.z)), lz = on && ml > .2 ? (m.x * fw.x + m.z * fw.z) : 0, lx = on && ml > .2 ? (m.x * sd.x + m.z * sd.z) : 0, e = 1 - Math.exp(-dt * 7);
+  f._asX = (f._asX || 0) + (lx - (f._asX || 0)) * e; f._asZ = (f._asZ || 0) + (lz - (f._asZ || 0)) * e; const ax = f._asX, az = f._asZ; if (Math.abs(ax) + Math.abs(az) < .02) return;
+  const sb = styleBones(b), w = Math.min(1, aw); rotW(sb.hips, fw, -ax * .2 * w); rotW(sb.hips, sd, az * .12 * w); rotW(sb.sp1, fw, -ax * .08 * w); rotW(sb.lUp, fw, ax * .22 * w); rotW(sb.rUp, fw, ax * .22 * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4324,6 +4329,7 @@ class F {
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
+      if (b.bones.rArm) airSteer(this, b, dt, this._airW || 0);
       if (b.bones.rArm) pushSlide(this, b, dt, posing || casting || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.dashT > 0 || this.slideT > 0 || this.rollT > 0);
       if (b.bones.rArm) bodyPress(this, b, dt, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this.flinch > 0 && (this.flinchK || 0) > .45 && this.alive && !(this.knockT > 0) && !(this.launched > 0) && this.grounded) windKnocked(this, b);
