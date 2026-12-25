@@ -2906,7 +2906,7 @@ function rotW(bone, axis, ang) {
   bone.quaternion.copy(_sq.multiply(_sq2));
 }
 function styleBones(b) {
-  if (b.sb) return b.sb;
+  if (b.sb) return b.sb; if (!b.root) return {}; // model not loaded yet: no bones to find, so every pose and effect that asks for them simply skips
   const f = n => findBone(b.root, n);
   return b.sb = { hips: f('Hips'), spine: f('Spine'), sp1: f('Spine1'), sp2: f('Spine2'), neck: f('Neck'), lUp: f('LeftUpLeg'), rUp: f('RightUpLeg'), lLeg: f('LeftLeg'), rLeg: f('RightLeg'), lArm: f('LeftArm'), rArm: f('RightArm'), lFoot: f('LeftFoot'), rFoot: f('RightFoot') };
 }
@@ -3168,6 +3168,12 @@ function blastFlinch(f, b, dt, busy) { f._bfl -= dt; if (busy || !f.alive) { f._
   const toB = _cp5.copy(d).negate(), side = toB.dot(sd) > 0 ? 1 : -1, A = side > 0 ? B.lArm : B.rArm, Fo = side > 0 ? B.lFore : B.rFore, H = side > 0 ? B.lHand : B.rHand;
   BONE_W = .85 * w; pointBone(A, Fo, _cp3.copy(toB).multiplyScalar(.6).addScaledVector(up, .55).normalize()); pointBone(Fo, H, _cp4.copy(sd).multiplyScalar(-side).addScaledVector(up, .35).addScaledVector(toB, .2).normalize()); BONE_W = 1;
   const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, .12 * w); rotW(sb.neck, ax, .2 * w); rotW(sb.sp2, up, -side * .25 * w); b.g.position.y -= .05 * w; }
+// arriving from a teleport: the fighter appears low in a crouch with one hand touching the floor, then rises out of it into stance
+function blinkArrive(f, b, dt) { f._blkT -= dt; if (!f.alive || f.knockT > 0) { f._blkT = 0; return; } const u = 1 - Math.max(0, f._blkT) / .38, w = u < .1 ? u / .1 : Math.pow(1 - (u - .1) / .9, 1.4), B = b.bones, sb = styleBones(b);
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  b.g.position.y -= .32 * w; rotW(sb.sp1, sd, .3 * w); rotW(sb.neck, sd, -.22 * w);
+  BONE_W = .85 * w; const dn = _cp3.copy(up).multiplyScalar(-1).addScaledVector(fw, .3).addScaledVector(sd, -.2).normalize(); pointBone(B.rArm, B.rFore, dn); pointBone(B.rFore, B.rHand, dn); pointBone(B.lArm, B.lFore, _cp4.copy(sd).multiplyScalar(.7).addScaledVector(up, -.2).addScaledVector(fw, -.3).normalize()); BONE_W = 1;
+  if (sb.lUp && sb.rUp) { rotW(sb.lUp, sd, -.7 * w); rotW(sb.lLeg, sd, 1 * w); rotW(sb.rUp, sd, -.35 * w); rotW(sb.rLeg, sd, .9 * w); } }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4247,6 +4253,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._blkT > 0) blinkArrive(this, b, dt);
       if (b.bones.rArm && this._bfl > 0) blastFlinch(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.flinch > .05 || this.launched > 0);
       if (b.bones.rArm && this._cwT > 0) clashWin(this, b, dt);
       if (b.bones.rArm && this._prT > 0) parryPose(this, b, dt);
@@ -4611,6 +4618,7 @@ function chainZap(o, a, origin, aim) {
 function blink(o, a, flat, replay) {
   const from = o.pos.clone().setY(o.pos.y + 1);
   if (a.behind && !replay) { let best = null, bd = a.behind; for (const f of fighters) if (f.team !== o.team && f.alive && f.burrow <= 0 && f.pos.distanceTo(o.pos) < bd) { bd = f.pos.distanceTo(o.pos); best = f; } if (best) { const back = new V3(-Math.sin(best.yaw), 0, -Math.cos(best.yaw)); o.pos.copy(best.pos).addScaledVector(back, 1.8); o.pos.y = Math.max(0, best.pos.y); o.yaw = best.yaw; flat = new V3(); } }
+  if (GHOSTS_ON && o.body && o.body.model && !REPLAY) spawnGhost(o); o._blkT = .38; /* an afterimage stays where they vanished, and they arrive low, one hand to the floor, rising out of it */
   if (!replay) { o.pos.addScaledVector(flat, a.dist); const d = Math.hypot(o.pos.x, o.pos.z); if (d > ARENA - 1) { o.pos.x *= (ARENA - 1) / d; o.pos.z *= (ARENA - 1) / d; } o.kb.set(0, 0, 0); o.dodgeT = .2; }
   const dest = replay ? o.pos.clone().addScaledVector(flat, a.dist) : o.pos.clone();
   if (a.vis) { burst(from, a.vis, 16); burst(dest.clone().setY(1), a.vis, 22); shock(dest.clone().setY(.08), a.vis === 'light' ? 0xfff2a0 : 0x7a5aff, a.rad, .4); if (a.vis === 'light') flashAt(dest.clone().setY(1.5), 0xfff2a0, 5, .4, 14); }
