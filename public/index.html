@@ -4248,7 +4248,8 @@ class F {
       } else speedNow = Math.hypot(this.v.x, this.v.z);
     }
     if (this.dashT > 0) {
-      for (let i = 0; i < 3; i++) (this.el === 'fire' ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), this.el === 'fire' ? COL.fire : this.el === 'poseidon' ? COL.sea : COL.ice, R(.4, .8), .4, 0, .8);
+      { const el = this.el, DT = COL._dt || (COL._dt = { earth: [0, C(0xa08060)], sand: [0, C(0xd8b878)], metal: [1, C(0xd8dee8)], plant: [0, C(0x6aa648)], shadow: [0, C(0x3a2c50)], light: [1, C(0xfff0c0)], zeus: [1, COL.bolt], thor: [1, C(0xa8d8ff)], air: [0, COL.airT], water: [0, COL.ice], poseidon: [0, COL.sea], fire: [1, COL.fire] }), t = DT[el] || [0, COL.ice];
+        for (let i = 0; i < 3; i++) (t[0] ? glow : dust).emit(this.pos.clone().add(rv(.3, .8)), rv(1), i === 2 && el === 'fire' ? COL.fire2 : t[1], t[0] ? R(.25, .5) : R(.4, .8), .4, el === 'shadow' ? -.5 : 0, t[0] ? .7 : .8, el === 'shadow' ? 1.6 : 0); } /* a dash leaves a trail of the fighter's own element: grit for Earth, sand, sparks of steel, leaves, dark mist, light, crackling blue, wisps of air, spray, flame */
       const da = this.dashA || {};
       if (da.trail === 'fire') { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = .05; hazards.push({ p: this.pos.clone().setY(0), team: this.team, o: this, life: 3, tick: 0 }); } }
       if (da.ram) { for (let i = 0; i < 6; i++) dust.emit(this.pos.clone().add(rv(1, .4)).setY(R(.2, 1.4)), rv(3, 3), i % 2 ? COL.ice : COL.ice2, R(.4, .8), .5, 6); for (const f of fighters) if (f.team !== this.team && f.alive && !this.rammed.has(f) && f.pos.distanceTo(this.pos) < 2) { this.rammed.add(f); const side = f.pos.clone().sub(this.pos).setY(0).normalize(); f.hurt(da.ram.dmg, side, da.ram.kb, this, da); } }
