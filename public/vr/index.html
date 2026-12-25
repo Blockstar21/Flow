@@ -3452,14 +3452,14 @@ function glidePose(f, b) {
   b.g.rotation.z += Math.sin(t * 1.7 + 1) * .06 * w;
 }
 // wall running: the hand on the open side swings out for balance and the wall-side arm tucks in, with the head turned along the run
-function wallRunPose(f, b) {
-  const B = b.bones, sb = styleBones(b), w = Math.min(1, f.wallRun / .15, 1); b.g.updateMatrixWorld(true);
-  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), n = f.wallN, wallLeft = -(n.x * side.x + n.z * side.z) > 0;
+function wallRunPose(f, b, dt, on) { if (on) f._wrN = (f._wrN || new V3()).copy(f.wallN); f._wrW = (f._wrW || 0) + ((on ? 1 : 0) - (f._wrW || 0)) * (1 - Math.exp(-dt * (on ? 16 : 10))); if (f._wrW < .01 || !f._wrN) return; /* the wall-run arms blend in as the run starts and back out after a jump off, instead of snapping */
+  const B = b.bones, sb = styleBones(b), w = f._wrW * (on ? Math.min(1, f.wallRun / .15) : 1); b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), n = f._wrN, wallLeft = -(n.x * side.x + n.z * side.z) > 0;
   const open = _cp3.copy(side).multiplyScalar(wallLeft ? -1 : 1).add(_cp5.set(0, .3, 0)).addScaledVector(fwd, -.2).normalize(), tuck = _cp4.copy(fwd).multiplyScalar(.5).add(_cp5.set(0, -.4, 0)).addScaledVector(side, wallLeft ? .2 : -.2).normalize();
   BONE_W = w * .85; if (wallLeft) { pointBone(B.rArm, B.rFore, open); pointBone(B.rFore, B.rHand, open); pointBone(B.lArm, B.lFore, tuck); } else { pointBone(B.lArm, B.lFore, open); pointBone(B.lFore, B.lHand, open); pointBone(B.rArm, B.rFore, tuck); } BONE_W = 1;
   if (sb.sp1) rotW(sb.sp1, side, .15 * w);
   const p0 = f._wrP || 0; f._wrP = p0 + (f._dtA || .016) * 13; // each footfall on the wall knocks a puff off it, with whatever the wall is made of
-  if (!REPLAY && w > .5 && Math.floor(p0 / Math.PI) !== Math.floor(f._wrP / Math.PI)) { const ft = Math.floor(f._wrP / Math.PI) % 2 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(new V3()).addScaledVector(n, -.25), wk = WALL_FX[MAPK] || 'spark'; wallStep(f, n, ft.getWorldPosition(new V3()));
+  if (!REPLAY && on && w > .5 && Math.floor(p0 / Math.PI) !== Math.floor(f._wrP / Math.PI)) { const ft = Math.floor(f._wrP / Math.PI) % 2 ? sb.lFoot : sb.rFoot; if (ft) { const fp = ft.getWorldPosition(new V3()).addScaledVector(n, -.25), wk = WALL_FX[MAPK] || 'spark'; wallStep(f, n, ft.getWorldPosition(new V3()));
     for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(fp.clone().add(rv(.08, .08)), n.clone().multiplyScalar(R(.8, 1.6)).add(new V3(R(-.3, .3), R(-.2, .5), R(-.3, .3))), wk === 'frost' ? COL.ice2 : wk === 'wood' ? (COL.splinter || (COL.splinter = C(0x8a6440))) : COL.dirt2, R(.14, .26), R(.3, .45), 2, .6, 1);
     if (wk === 'metal' || wk === 'spark') for (let i = 0; i < 3; i++) glow.emit(fp.clone(), n.clone().multiplyScalar(2).add(rv(1, 1.2)), COL.fire2, R(.03, .06), R(.12, .25), 10); } }
 }
@@ -4421,7 +4421,7 @@ class F {
         if (this.startT > 0) { this.startT -= dt; if (okS && b.bones.rArm && speed > 1.5) startPose(this, b); else this.startT = 0; } }
       if (this.stopT > 0) { this.stopT -= dt; if (this.grounded && !posing && b.bones.rArm && this.mv.lengthSq() < .01) { stopPose(this, b); if (!REPLAY && this.stopT > .1 && Math.random() < (FXK < .6 ? .4 : .85)) { const sb = styleBones(b); if (sb.lFoot) { const fp = sb.lFoot.getWorldPosition(_cp3).setY((this.floor || 0) + .06), hs = Math.hypot(this.hv.x, this.hv.z) || 1; dust.emit(fp.clone().add(rv(.06, 0)), new V3(this.hv.x / hs * R(1.5, 3), R(.3, .8), this.hv.z / hs * R(1.5, 3)), COL.dirt2, R(.22, .36), R(.35, .5), 0, .55, 1); } } } else this.stopT = 0; } // braking, the planted foot ploughs a little spray of dust forward as it skids
       { const gl = this.alive && !this.grounded && this.glide && !posing && !(this.launched > 0) && !(this.hangT > 0) ? 1 : 0; this._glW = (this._glW || 0) + (gl - (this._glW || 0)) * (1 - Math.exp(-dt * 8)); if (this._glW > .01 && b.bones.rArm) glidePose(this, b); }
-      if (this.wallRun > 0 && !this.grounded && this.alive && !posing && b.bones.rArm) wallRunPose(this, b);
+      if (b.bones.rArm) wallRunPose(this, b, dt, this.wallRun > 0 && !this.grounded && this.alive && !posing);
       { const ln = this.alive && this.launched > 0 && !this.grounded && !(this.flipT > 0) ? 1 : 0; this._lnW = (this._lnW || 0) + (ln - (this._lnW || 0)) * (1 - Math.exp(-dt * (ln ? 12 : 9))); if (this._lnW > .01 && b.bones.rArm) launchPose(this, b); }
       if (b.bones.rArm && !posing && this.alive && (this.hangT > 0 || this.mantleT > 0 || this.climbT > 0 || (this.wallSlide && !this.grounded))) climbPose(this, b);
       { const sw = this.alive && this.grounded && !posing && !guarding && this.sprint && !(this.slideT > 0) && !(this.dodgeT > 0) ? (this.trav ? 1 : .7) : 0; this._sprW = (this._sprW || 0) + (sw - (this._sprW || 0)) * (1 - Math.exp(-dt * 7)); if (this._sprW > .01) sprintPose(this, b); }
