@@ -2982,6 +2982,17 @@ function brushOff(f, b, dt, block) { if (!(f.brushT > 0)) return; f.brushT -= dt
   BONE_W = .8 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
   if (!REPLAY && sw > .55 && f._brS !== si && si < 2) { f._brS = si; const hp = B.lHand.getWorldPosition(_cp5); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) dust.emit(hp.clone().add(rv(.06, .08)), new V3(R(-.4, .4) - sd.x * .5 + fw.x * .3, R(-.5, .1), R(-.4, .4) - sd.z * .5 + fw.z * .3), COL.dirt2, R(.14, .24), R(.5, .75), 1.2, .5, .9); }
 }
+// a shot that just misses: the fighter jerks the head and shoulders away from it as it goes past, with a little dip at the knees
+function nearMiss(f, b, dt, busy) {
+  if (f._nmCd > 0) f._nmCd -= dt;
+  if (!busy && f.alive && !(f.flinch > .05) && !(f._nmT > 0) && !(f._nmCd > 0) && projs.length) { const cx = f.pos.x, cy = f.pos.y + 1.25, cz = f.pos.z;
+    for (const p of projs) { if (p.rise > 0 || !p.o || p.o === f || p.o.team === f.team || (p.hit && p.hit.has(f))) continue; const dx = cx - p.pos.x, dy = cy - p.pos.y, dz = cz - p.pos.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 1.3 || d2 < .2) continue;
+      const vl = Math.hypot(p.vel.x, p.vel.z); if (vl < 2) continue; const vx = p.vel.x / vl, vz = p.vel.z / vl, al = dx * vx + dz * vz; let sx = dx - vx * al, sz = dz - vz * al; const sl = Math.hypot(sx, sz); if (sl < .05) { sx = -vz; sz = vx; } else { sx /= sl; sz /= sl; }
+      f._nmT = .38; f._nmCd = .9; f._nmD = (f._nmD || new V3()).set(sx, 0, sz); break; } }
+  if (!(f._nmT > 0)) return; f._nmT -= dt; if (busy || f.flinch > .05) { f._nmT = 0; return; }
+  const u = 1 - Math.max(0, f._nmT) / .38, k = u < .18 ? 1 - Math.pow(1 - u / .18, 3) : Math.pow(1 - (u - .18) / .82, 2), sb = styleBones(b), d = f._nmD, ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize();
+  rotW(sb.sp1, ax, .15 * k); rotW(sb.sp2, ax, .12 * k); rotW(sb.neck, ax, .24 * k); b.g.position.y -= .045 * k;
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4043,6 +4054,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
       if (b.bones.rArm) headLead(this, b, dt, posing);
       if (b.bones.rArm) headWatch(this, b, dt, posing || cheer0);
       if (b.bones.rArm && this._mf) headAir(this, b, dt, posing || cheer0);
