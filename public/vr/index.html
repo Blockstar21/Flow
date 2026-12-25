@@ -2975,6 +2975,14 @@ function knockLimbs(f, b) { const e = f._kdE, p = f._kdP, lz = f._kdLz;
         rotW(sb.lUp, sd, -.35 * dn - .6 * gu); rotW(sb.lLeg, sd, .55 * dn + .9 * gu); rotW(sb.rUp, sd, -.08 * dn); rotW(sb.rLeg, sd, .25 * dn);
         if (gu > .6 && !f._guD && !REPLAY && B.rHand) { f._guD = 1; const hp = B.rHand.getWorldPosition(_cp6).setY((f.floor || 0) + .1); for (let k = 0; k < (FXK < .6 ? 5 : 10); k++) { const a = Math.random() * Math.PI * 2; dust.emit(hp.clone(), new V3(Math.cos(a) * R(1, 2.2), R(.3, .9), Math.sin(a) * R(1, 2.2)), COL.dirt2, R(.3, .5), R(.4, .55), 0, .55, 1); } } }
 }
+// back on the feet after a knock-down: two quick swipes of the hand down the front of the clothes, and a little of the floor's dust falls away
+function brushOff(f, b, dt, block) { if (!(f.brushT > 0)) return; f.brushT -= dt; if (block || !f.alive || !f.grounded || f.flinch > .2 || f.knockT > 0 || f.dodgeT > 0) { f.brushT = 0; return; }
+  const B = b.bones; if (!B.lArm || !B.lFore || !B.lHand) return; const u = 1 - Math.max(0, f.brushT) / .7, w = Math.sin(Math.min(1, u) * Math.PI), sw = Math.min(1, (u * 2) % 1 * 1.25), si = Math.floor(u * 2);
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), e = sw * sw * (3 - 2 * sw);
+  const ua = _cp3.copy(up).multiplyScalar(-.4 - .5 * e).addScaledVector(fw, .6 - .3 * e).addScaledVector(sd, .15 - .1 * e).normalize(), fa = _cp4.copy(sd).multiplyScalar(-.8 + .5 * e).addScaledVector(up, .1 - 1 * e).addScaledVector(fw, .5 - .15 * e).normalize();
+  BONE_W = .8 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
+  if (!REPLAY && sw > .55 && f._brS !== si && si < 2) { f._brS = si; const hp = B.lHand.getWorldPosition(_cp5); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) dust.emit(hp.clone().add(rv(.06, .08)), new V3(R(-.4, .4) - sd.x * .5 + fw.x * .3, R(-.5, .1), R(-.4, .4) - sd.z * .5 + fw.z * .3), COL.dirt2, R(.14, .24), R(.5, .75), 1.2, .5, .9); }
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3930,7 +3938,7 @@ class F {
       const d = this.hitDir; let lz = -1, lx = 0; if (d) { const ry = b.g.rotation.y; lz = d.x * Math.sin(ry) + d.z * Math.cos(ry); lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); const n = Math.hypot(lx, lz) || 1; lx /= n; lz /= n; }
       b.g.rotation.x += ang * lz; b.g.rotation.z -= ang * lx; b.g.position.y += Math.sin(ang) * .12; this.flinch = 0;
       this._kdE = e; this._kdP = p; this._kdLz = lz; }
-    else { this._guD = 0; this._kdE = 0; }
+    else { if (this._kdP > .9 && this.alive) { this.brushT = .7; this._brS = -1; } this._guD = 0; this._kdE = 0; this._kdP = 0; }
     // hit reaction: the body snaps away from the blow (side hits tip sideways), bigger hits stagger longer
     if (this.flinch > 0) { this.flinch -= dt; const fm = this.flinchMax || .25, pr = 1 - Math.max(0, this.flinch) / fm, sm = x => x * x * (3 - 2 * x), t = (pr < .2 ? 1 - Math.pow(1 - pr / .2, 3) : 1 - sm((pr - .2) / .8)) * (this.flinchK || .32); // snap into the hit, ease back out with no jolt at the end
       if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
@@ -4035,6 +4043,7 @@ class F {
       if (this.knockT > 0 && this._kdE > 0 && b.bones.rArm) knockLimbs(this, b);
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
+      if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
       if (b.bones.rArm) headLead(this, b, dt, posing);
       if (b.bones.rArm) headWatch(this, b, dt, posing || cheer0);
       if (b.bones.rArm && this._mf) headAir(this, b, dt, posing || cheer0);
