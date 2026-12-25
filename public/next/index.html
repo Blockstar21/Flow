@@ -3146,6 +3146,12 @@ function throwPose(f, b, dt) { const mx = f._thMiss ? .4 : .55; f._thT -= dt; if
   const la = _cp3.copy(fw).addScaledVector(sd, .18 - .9 * sw).addScaledVector(up, -.1 + .7 * sw).normalize(), ra = _cp4.copy(fw).addScaledVector(sd, -.18 - .9 * sw).addScaledVector(up, -.1 + .75 * sw).normalize();
   BONE_W = .9 * w; pointBone(B.lArm, B.lFore, la); pointBone(B.lFore, B.lHand, la); pointBone(B.rArm, B.rFore, ra); pointBone(B.rFore, B.rHand, ra); BONE_W = 1;
   rotW(sb.sp1, up, -.5 * heave * (sw - .3)); rotW(sb.sp2, up, -.3 * heave * (sw - .3)); rotW(sb.sp1, sd, .18 * reach - .1 * heave); b.g.position.y -= .06 * reach; }
+// a parry: the lead forearm snaps across the body and sweeps the blow out to the side, the chest whipping round with it, then settles back into guard
+function parryPose(f, b, dt) { f._prT -= dt; if (!f.alive || f.knockT > 0) { f._prT = 0; return; } const u = 1 - Math.max(0, f._prT) / .35, B = b.bones, sb = styleBones(b);
+  const sw = Math.min(1, u / .3), e = sw * sw * (3 - 2 * sw), w = u < .3 ? 1 : Math.pow(1 - (u - .3) / .7, 1.5);
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  const ua = _cp3.copy(fw).multiplyScalar(.8 - .4 * e).addScaledVector(sd, -.2 + .85 * e).addScaledVector(up, .1).normalize(), fa = _cp4.copy(up).multiplyScalar(.75 - .25 * e).addScaledVector(fw, .3).addScaledVector(sd, -.3 + .7 * e).normalize();
+  BONE_W = .95 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1; rotW(sb.sp1, up, (.3 * e - .1) * w); rotW(sb.sp2, up, (.2 * e - .05) * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3826,7 +3832,7 @@ class F {
     if (this.blocking && dmg > 0 && !(a && a.grab)) {
       const hp = this.pos.clone().add(new V3(0, 1.3, 0));
       if (GT.value - this.blockStart < .22) {
-        popNum(hp, 'Parry!', '#ffe66b'); if (this.kind === 'local') dailyEvent('parry'); this.flow = Math.min(100, this.flow + 20); this.aura = Math.min(100, this.aura + 10);
+        popNum(hp, 'Parry!', '#ffe66b'); this._prT = .35; if (this.kind === 'local') dailyEvent('parry'); this.flow = Math.min(100, this.flow + 20); this.aura = Math.min(100, this.aura + 10);
         burst(hp, 'bolt', 18); shock(this.pos.clone().setY(.08), 0xffe66b, 3, .35); sfxParry(this.pos); if (this.kind === 'local') hitstop(.16);
         if (src && src.alive && src.team !== this.team && !(a && a.counter)) { const to = src.pos.clone().sub(this.pos).setY(0); if (to.lengthSq() > .01) { to.normalize(); this.cd[12] = 0; const bl = this.blocking; this.blocking = false; if (this.cast(12, to)) popNum(hp.clone().setY(hp.y + .8), 'Counter!', '#ffb347'); this.blocking = bl; } }
         return;
@@ -4223,6 +4229,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._prT > 0) parryPose(this, b, dt);
       if (b.bones.rArm && this._thT > 0) throwPose(this, b, dt);
       if (b.bones.rArm && CLASH && (CLASH.a === this || CLASH.b === this)) clashBrace(this, b, dt);
       if (b.bones.rArm) flowSag(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.knockT > 0 || this.dodgeT > 0 || this.aura >= 100);
