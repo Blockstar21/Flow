@@ -5174,6 +5174,13 @@ const DRESS = { // [rubble material, growth kind, growth colour]
   sea: ['stone', 'weed', 0x2e7a4a], zeus: ['marble', 'grass', 0x6a8a4a], air: ['marble', 'flower', 0x8ac86a], light: ['marble', 'flower', 0xd8c870],
   water: ['ice', 'snow', 0xf2f8ff], poseidon: ['ice', 'snow', 0xf2f8ff], thor: ['stone', 'snow', 0xf2f8ff], fire: ['stone', 'ash', 0x3a2a24], metal: ['rust', 'scrap', 0x6a6e74]
 };
+// trails of ivy on the walls swing along the stone when a fighter brushes past, slides down beside them or kicks off the wall near them, then sway to rest
+const IVY = [];
+function ivyTick(dt) {
+  if (!IVY.length) return; const e = Math.min(dt, .05);
+  for (const t of IVY) { let fz = 0; for (const f of fighters) { if (!f.alive || f.pos.y < t.y0 || f.pos.y > t.y1) continue; const dx = f.pos.x - t.x, dz = f.pos.z - t.z, dn = dx * t.nx + dz * t.nz - t.off, dt2 = dx * t.tx + dz * t.tz; if (dn < -.2 || dn > 1.1 || Math.abs(dt2) > .7) continue; const vt = f.hv ? f.hv.x * t.tx + f.hv.z * t.tz : 0, vy = f.vy || 0, k = (1 - Math.abs(dt2) / .7) * (1 - Math.max(0, dn) / 1.1); fz += (vt * .09 + (f.wallSlide ? Math.sin(GT.value * 23 + t.x) * Math.min(4, -vy) * .05 : 0)) * k; }
+    if (!fz && Math.abs(t.a) + Math.abs(t.v) < .002) continue; t.v += (fz * 70 - t.a * 16 - t.v * 2.4) * e; t.a = Math.max(-.6, Math.min(.6, t.a + t.v * e)); t.g.rotation.z = t.a; }
+}
 // tufts of grass, weeds and flowers on the field bend away from anyone walking or running through them and spring back, wobbling, once they've passed
 const TUFTS = [];
 function tuftsTick(dt) {
@@ -5183,7 +5190,7 @@ function tuftsTick(dt) {
     t.vx += ((tx - t.ax) * 90 - t.vx * 9) * e; t.vz += ((tz - t.az) * 90 - t.vz * 9) * e; t.ax += t.vx * e; t.az += t.vz * e; t.g.rotation.x = t.ax; t.g.rotation.z = t.az; }
 }
 function dressField() {
-  TUFTS.length = 0;
+  TUFTS.length = 0; IVY.length = 0;
   const D0 = DRESS[MAPK]; if (!D0 || REPLAY) return; const [rk, gk, gc] = D0, lite = FXK < .6 || MOBILE;
   const rmat = rk === 'ice' ? ROOM_WALLMAT.water() : rk === 'rust' ? ROOM_WALLMAT.metal() : rk === 'marble' ? (ROOM_WALLMAT[MAPK] ? ROOM_WALLMAT[MAPK]() : ruinMat) : ruinMat;
   const gmat = pmat('dress_' + gk + gc, gk === 'snow' ? { color: gc, roughness: .9 } : gk === 'ash' ? { color: gc, roughness: 1 } : gk === 'scrap' ? { color: gc, roughness: .4, metalness: .8 } : { color: gc, roughness: .85, side: THREE.DoubleSide });
@@ -5203,7 +5210,8 @@ function dressField() {
     for (let i = 0; i < n; i++) { const t = R(-.5, .5) * w.w, side = Math.random() < .5 ? 1 : -1, off = w.d / 2 + R(.1, .55), x = w.p.x + t * c + side * off * sn, z = w.p.z - t * sn + side * off * c;
       if (Math.random() < .55) { rock(x, z, R(.25, .55)); if (Math.random() < .7) rock(x + R(-.35, .35), z + R(-.35, .35), R(.12, .3)); } else growth(x, z, R(1.4, 2.2)); }
     if (gk !== 'scrap' && gk !== 'ash' && !lite && w.h > 1.4) for (let i = 0; i < Math.round(w.w * .45); i++) { const t0 = R(-.42, .42) * w.w, side = Math.random() < .5 ? 1 : -1, len = R(.8, Math.min(w.h, 3.4) - .2); let t = t0; // trails of ivy (or frost) creeping down from the broken top, leaf by leaf
-      for (let y = w.h - .9; y > w.h - .9 - len; y -= R(.09, .15)) { t += R(-.08, .08); const lf = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.07, .13), 6, 5), .3), gk === 'snow' ? gmat : ivyM); lf.scale.z = .45; lf.position.set(w.p.x + t * c + side * (w.d / 2 + .04) * sn, y, w.p.z - t * sn + side * (w.d / 2 + .04) * c); lf.rotation.set(R(0, 3), w.yaw, R(0, 3)); g.add(lf); } }
+      const yt = w.h - .85, tg = new THREE.Group(); tg.position.set(w.p.x + t0 * c, yt, w.p.z - t0 * sn); tg.rotation.y = w.yaw; g.add(tg); if (gk !== 'snow') IVY.push({ g: tg, x: tg.position.x, z: tg.position.z, nx: side * sn, nz: side * c, tx: c, tz: -sn, off: w.d / 2 + .04, y0: yt - len - .4, y1: yt + .4, a: 0, v: 0 }); // each trail hangs from its top as one strand, so it can swing along the wall when someone brushes it
+      for (let y = w.h - .9; y > w.h - .9 - len; y -= R(.09, .15)) { t += R(-.08, .08); const lf = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.07, .13), 6, 5), .3), gk === 'snow' ? gmat : ivyM); lf.scale.z = .45; lf.position.set(t - t0, y - yt, side * (w.d / 2 + .04)); lf.rotation.set(R(0, 3), 0, R(0, 3)); tg.add(lf); } }
   }
   // the open paving: little piles of debris and growth in the cracks, kept off the walls
   const nf = lite ? 50 : 120; for (let i = 0; i < nf; i++) { const a = R(0, Math.PI * 2), d = R(5, ARENA - 5), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z)) continue;
@@ -5767,6 +5775,7 @@ function addPrint(x, z, yaw, side, col) {
 function printsTick(dt) {
   skidsTick(dt);
   tuftsTick(dt);
+  ivyTick(dt);
   const P = PRINTS, o = P.o; let dirty = false;
   for (let i = 0; i < P.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; const d = P.data[i], k = Math.max(0, Math.min(1, P.life[i] / 2.5)); o.position.set(d.x, .045, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(.14 * k, 1, .24 * k); o.updateMatrix(); P.m.setMatrixAt(i, o.matrix); dirty = true; }
   if (dirty) P.m.instanceMatrix.needsUpdate = true;
