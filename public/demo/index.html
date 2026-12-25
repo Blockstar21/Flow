@@ -3896,8 +3896,8 @@ class F {
       if (this.airDash) return false;
       this._adA = true; this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeMax = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
       this.kb.addScaledVector(d, 20); this.vy = Math.max(this.vy, 3); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
-      for (let k = 0; k < 16; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .12), rv(.4), COL.air, R(.4, .8), .35, 0, .6, 2);
-      if (!REPLAY) { const t1 = _jr.set(-d.z, 0, d.x), c = this.pos.clone().add(new V3(0, 1, 0)), nr = FXK < .6 ? 10 : 20; for (let k = 0; k < nr; k++) { const a = k / nr * Math.PI * 2, ca = Math.cos(a) * 3.2, sa = Math.sin(a) * 3.2; dust.emit(c.clone().addScaledVector(d, -.3), new V3(t1.x * ca - d.x * 2.5, sa, t1.z * ca - d.z * 2.5), COL.air, R(.18, .3), .32, 0, .45, 1.8); } } /* an air dash bursts out of a ring of wind behind the body */
+      for (let k = 0; k < 12; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .16), rv(.4).addScaledVector(d, -1.5), COL.air, R(.22, .4) * (1 - k / 16), .32, 0, .3, 1.6); /* a thin tapering wake of air behind the dash instead of a bright cloud */
+      if (!REPLAY) { const t1 = _jr.set(-d.z, 0, d.x), c = this.pos.clone().add(new V3(0, 1, 0)), nr = FXK < .6 ? 10 : 20; for (let k = 0; k < nr; k++) { const a = k / nr * Math.PI * 2, ca = Math.cos(a) * 3.2, sa = Math.sin(a) * 3.2; dust.emit(c.clone().addScaledVector(d, -.3), new V3(t1.x * ca - d.x * 2.5, sa, t1.z * ca - d.z * 2.5), COL.air, R(.14, .24), .3, 0, .3, 1.6); } } /* an air dash bursts out of a ring of wind behind the body */
       ghostTrace(this);
       if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Air dash'); }
       sfxDodge(this); return true;
