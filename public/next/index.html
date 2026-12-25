@@ -3058,6 +3058,14 @@ function patFlames(f, b, dt, busy) {
   BONE_W = .85 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
   if (hit && on && !REPLAY) { const hp = B.lHand.getWorldPosition(_cp5); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) glow.emit(hp.clone().add(rv(.05, .05)), new V3(R(-1.2, 1.2), R(.6, 2), R(-1.2, 1.2)), Math.random() < .5 ? COL.ember : COL.fire2, R(.04, .08), R(.25, .45), -.5); dust.emit(hp.clone(), new V3(R(-.3, .3), R(.5, 1), R(-.3, .3)), COL.smoke, R(.15, .25), R(.5, .8), -.4, .35, 1.4); }
 }
+// chilled by frost: the fighter shivers, a fast fine tremor through the chest and shoulders with the shoulders drawn up and the elbows tucked in to the body, and a few flakes of frost fall from the arms
+function chillShiver(f, b, dt, busy) {
+  const on = f.chillT > 0 && f.alive && !busy; f._csW = (f._csW || 0) + ((on ? 1 : 0) - (f._csW || 0)) * (1 - Math.exp(-dt * (on ? 7 : 4))); const w = f._csW; if (w < .02) return;
+  const sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), t = GT.value;
+  const tr = (Math.sin(t * 47) * .6 + Math.sin(t * 31 + 1.3) * .4) * .035 * w; rotW(sb.sp2, fw, tr); rotW(sb.neck, fw, -tr * 1.3); rotW(sb.sp1, sd, .07 * w);
+  rotW(sb.lArm, fw, -.26 * w); rotW(sb.rArm, fw, .26 * w); if (B.lFore) { rotW(B.lFore, sd, -.25 * w); rotW(B.rFore, sd, -.25 * w); }
+  if (on && !REPLAY && Math.random() < dt * (FXK < .6 ? 4 : 9)) { const hp = (Math.random() < .5 ? B.lFore || sb.lArm : B.rFore || sb.rArm); if (hp) dust.emit(hp.getWorldPosition(new V3()).add(rv(.06, .05)), new V3(f.hv.x * .4 + R(-.2, .2), R(-.4, 0), f.hv.z * .4 + R(-.2, .2)), C(0xeaf6ff), R(.04, .07), R(.6, .9), 1.2, .9); }
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4122,6 +4130,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) chillShiver(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.root > 0);
       if (b.bones.rArm) patFlames(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide || speed > 7);
       if (b.bones.rArm) idleFidget(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.tauntT > 0);
       if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.burn > 0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
