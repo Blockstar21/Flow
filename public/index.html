@@ -3250,6 +3250,11 @@ function dodgeRecover(f, b, dt, busy) { f._drT -= dt; if (busy || !f.alive || !f
   const A = s > 0 ? B.lArm : B.rArm, Fo = s > 0 ? B.lFore : B.rFore, H = s > 0 ? B.lHand : B.rHand, dn = _cp3.copy(up).multiplyScalar(-.85).addScaledVector(sd, s * .5).addScaledVector(fw, .15).normalize(); BONE_W = .85 * w; pointBone(A, Fo, dn); pointBone(Fo, H, dn); BONE_W = 1;
   if (u > .22 && !f._drD && !REPLAY && H) { f._drD = 1; const hp = H.getWorldPosition(_cp4).setY((f.floor || 0) + .06); for (let k = 0; k < (FXK < .6 ? 4 : 8); k++) dust.emit(hp.clone().add(rv(.1, 0)), new V3(R(-1, 1) - d.x * .8, R(.3, .9), R(-1, 1) - d.z * .8), COL.dirt2, R(.15, .28), R(.3, .5), 2, .55, 1.4); }
   if (u < .1) f._drD = 0; }
+// air dash: instead of the ground dodge's tuck, the body tips into the dash like a dive, arms swept back along the sides, legs trailing long behind with the toes pointed
+function airDashPose(f, b) { const sb = styleBones(b), B = b.bones, u = 1 - Math.max(0, f.dodgeT) / (f.dodgeMax || .18), e = u < .2 ? u / .2 : 1 - Math.pow((u - .2) / .8, 2) * .7, d = f.dodgeDir; if (!d) return; b.g.updateMatrixWorld(true);
+  const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize();
+  rotW(sb.hips, ax, .4 * e); rotW(sb.neck, ax, -.25 * e); rotW(sb.lLeg, sd, .18 * e); rotW(sb.rLeg, sd, .35 * e); rotW(sb.lFoot, sd, .4 * e); rotW(sb.rFoot, sd, .4 * e);
+  const bk = _cp3.copy(d).multiplyScalar(-.85).addScaledVector(up, -.2); BONE_W = .8 * e; pointBone(B.lArm, B.lFore, _cp4.copy(bk).addScaledVector(sd, .35).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(bk).addScaledVector(sd, -.35).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(bk).addScaledVector(sd, .2).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(bk).addScaledVector(sd, -.2).normalize()); BONE_W = 1; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3888,9 +3893,10 @@ class F {
     const d = new V3(dir.x, 0, dir.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); d.normalize();
     if (!this.grounded) {
       if (this.airDash) return false;
-      this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeMax = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
+      this._adA = true; this.airDash = true; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .5; this.dodgeT = .18; this.dodgeMax = .18; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false;
       this.kb.addScaledVector(d, 20); this.vy = Math.max(this.vy, 3); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
       for (let k = 0; k < 16; k++) dust.emit(this.pos.clone().add(new V3(0, 1, 0)).addScaledVector(d, -k * .12), rv(.4), COL.air, R(.4, .8), .35, 0, .6, 2);
+      if (!REPLAY) { const t1 = _jr.set(-d.z, 0, d.x), c = this.pos.clone().add(new V3(0, 1, 0)), nr = FXK < .6 ? 10 : 20; for (let k = 0; k < nr; k++) { const a = k / nr * Math.PI * 2, ca = Math.cos(a) * 3.2, sa = Math.sin(a) * 3.2; dust.emit(c.clone().addScaledVector(d, -.3), new V3(t1.x * ca - d.x * 2.5, sa, t1.z * ca - d.z * 2.5), COL.air, R(.18, .3), .32, 0, .45, 1.8); } } /* an air dash bursts out of a ring of wind behind the body */
       ghostTrace(this);
       if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Air dash'); }
       sfxDodge(this); return true;
@@ -3902,7 +3908,7 @@ class F {
       if (tut) tutEvent('dodge');
       sfxDodge(this); return true;
     }
-    this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeMax = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false; this.chainSprint = .65;
+    this._adA = false; this.flow -= DODGE_COST; this.flowT = .5; this.dodgeCd = .7; this.dodgeT = .35; this.dodgeMax = .35; this.dodgeDir = d; this.dodgeAt = GT.value; this.pdUsed = false; this.chainSprint = .65;
     this.kb.addScaledVector(d, 24); this.streamT = 0; this.hv.copy(d).multiplyScalar(8.5);
     for (let k = 0; k < 14; k++) dust.emit(this.pos.clone().add(rv(.4, .3)).setY(.2), rv(2, 1), COL.dirt2, R(.5, 1), .5, 0, .6, 2);
     ghostTrace(this);
@@ -4329,7 +4335,7 @@ class F {
       if (ent && b.bones.rArm) entryPose(this, b);
       { const freeAir = !this.grounded && this.alive && !posing && !guarding && !(this.launched > 0) && !(this.hangT > 0) && !(this.mantleT > 0) && !this.wallSlide && !(this.wallRun > 0) && !(this.flipT > 0) && !(this.rollT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0 && this.dashA) && !this.diving && !this.glide && !(this.climbT > 0) && !this.pound && !this.slam && this.burrow <= 0 && !ent && !(this._sdT > 0 && this.vy > -9);
         this._airW = Math.max(0, Math.min(1, (this._airW || 0) + (freeAir ? dt / .12 : -dt / .07))); this._dtA = dt; if (this._airW > 0 && b.bones.rArm) airPose(this, b); fallFlail(this, b, dt, freeAir); }
-      if (this.dodgeT > 0 && b.bones.rArm && !posing) dodgePose(this, b);
+      if (this.dodgeT > 0 && b.bones.rArm && !posing) { if (this._adA && !this.grounded) airDashPose(this, b); else dodgePose(this, b); }
       { const ok = this.alive && this.grounded && onIce(this) && !posing && !guarding && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.knockT > 0), hs = Math.hypot(this.hv.x, this.hv.z), mvl = this.mv ? Math.sqrt(this.mv.lengthSq()) : 0, want = mvl * 8.5 * (this.E.spd || 1), slip = ok ? Math.min(1, (this._iceS ? hs / 5 : Math.hypot(this.hv.x - (this.mv ? this.mv.x : 0) * want, this.hv.z - (this.mv ? this.mv.z : 0) * want) / 6)) : 0;
         this._iceW = (this._iceW || 0) + ((ok ? 1 : 0) - (this._iceW || 0)) * (1 - Math.exp(-dt * 6)); this._slip = (this._slip || 0) + (slip - (this._slip || 0)) * (1 - Math.exp(-dt * 8)); if (this._iceW > .01 && b.bones.rArm) icePose(this, b, this._iceW, this._slip); }
       if (b.bones.rArm && this.alive && !(this.knockT > 0) && !(this.launched > 0)) hitPose(this, b, speed); else this._flPrev = this.flinch;
