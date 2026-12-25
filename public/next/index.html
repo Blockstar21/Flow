@@ -5172,7 +5172,16 @@ const DRESS = { // [rubble material, growth kind, growth colour]
   sea: ['stone', 'weed', 0x2e7a4a], zeus: ['marble', 'grass', 0x6a8a4a], air: ['marble', 'flower', 0x8ac86a], light: ['marble', 'flower', 0xd8c870],
   water: ['ice', 'snow', 0xf2f8ff], poseidon: ['ice', 'snow', 0xf2f8ff], thor: ['stone', 'snow', 0xf2f8ff], fire: ['stone', 'ash', 0x3a2a24], metal: ['rust', 'scrap', 0x6a6e74]
 };
+// tufts of grass, weeds and flowers on the field bend away from anyone walking or running through them and spring back, wobbling, once they've passed
+const TUFTS = [];
+function tuftsTick(dt) {
+  if (!TUFTS.length) return; const e = Math.min(dt, .05);
+  for (const t of TUFTS) { let tx = 0, tz = 0; for (const f of fighters) { if (!f.alive || f.pos.y - (f.floor || 0) > 1.1 || f.burrow > 0) continue; const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d2 = dx * dx + dz * dz; if (d2 > .85 || d2 < 1e-4) continue; const d = Math.sqrt(d2), sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 0, a = (1 - d / .92) * Math.min(1, .45 + sp * .09) * Math.min(1.4, t.st) * 1.3; tx += a * dz / d; tz -= a * dx / d; }
+    if (!tx && !tz && Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) + Math.abs(t.vz) < .002) continue;
+    t.vx += ((tx - t.ax) * 90 - t.vx * 9) * e; t.vz += ((tz - t.az) * 90 - t.vz * 9) * e; t.ax += t.vx * e; t.az += t.vz * e; t.g.rotation.x = t.ax; t.g.rotation.z = t.az; }
+}
 function dressField() {
+  TUFTS.length = 0;
   const D0 = DRESS[MAPK]; if (!D0 || REPLAY) return; const [rk, gk, gc] = D0, lite = FXK < .6 || MOBILE;
   const rmat = rk === 'ice' ? ROOM_WALLMAT.water() : rk === 'rust' ? ROOM_WALLMAT.metal() : rk === 'marble' ? (ROOM_WALLMAT[MAPK] ? ROOM_WALLMAT[MAPK]() : ruinMat) : ruinMat;
   const gmat = pmat('dress_' + gk + gc, gk === 'snow' ? { color: gc, roughness: .9 } : gk === 'ash' ? { color: gc, roughness: 1 } : gk === 'scrap' ? { color: gc, roughness: .4, metalness: .8 } : { color: gc, roughness: .85, side: THREE.DoubleSide });
@@ -5183,8 +5192,9 @@ function dressField() {
     if (gk === 'snow') { const m = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.3, .6) * s, 9, 6), .15), gmat); m.scale.y = .3; m.position.set(x, 0, z); g.add(m); return; }
     if (gk === 'ash') { const m = new THREE.Mesh(lumpy(new THREE.SphereGeometry(R(.25, .5) * s, 8, 5), .2), gmat); m.scale.y = .2; m.position.set(x, 0, z); g.add(m); return; }
     if (gk === 'scrap') { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, R(.3, .7), 6), gmat); m.rotation.set(Math.PI / 2, R(0, 3), 0); m.position.set(x, .04, z); g.add(m); const n = new THREE.Mesh(new THREE.TorusGeometry(.07, .025, 5, 8), gmat); n.rotation.x = Math.PI / 2; n.position.set(x + R(-.2, .2), .02, z + R(-.2, .2)); g.add(n); return; }
-    const n = gk === 'weed' ? 3 : 6, hh = gk === 'weed' ? .7 : gk === 'dry' ? .32 : .38; for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(.035 * s, R(.6, 1) * hh * s, 3), gmat); b.position.set(x + R(-.12, .12) * s, b.geometry.parameters.height / 2, z + R(-.12, .12) * s); b.rotation.set(R(-.35, .35), R(0, 3), R(-.35, .35)); g.add(b); }
-    if (gk === 'flower' || (gk === 'grass' && Math.random() < .25)) { const f = new THREE.Mesh(new THREE.SphereGeometry(.05 * s, 6, 4), fmat); f.position.set(x, hh * s * .9, z); g.add(f); } };
+    const tf = new THREE.Group(); tf.position.set(x, 0, z); g.add(tf); TUFTS.push({ g: tf, x, z, ax: 0, az: 0, vx: 0, vz: 0, st: 1 / s }); // each tuft is its own little group so it can bend from the root when someone pushes through it
+    const n = gk === 'weed' ? 3 : 6, hh = gk === 'weed' ? .7 : gk === 'dry' ? .32 : .38; for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(.035 * s, R(.6, 1) * hh * s, 3), gmat); b.position.set(R(-.12, .12) * s, b.geometry.parameters.height / 2, R(-.12, .12) * s); b.rotation.set(R(-.35, .35), R(0, 3), R(-.35, .35)); tf.add(b); }
+    if (gk === 'flower' || (gk === 'grass' && Math.random() < .25)) { const f = new THREE.Mesh(new THREE.SphereGeometry(.05 * s, 6, 4), fmat); f.position.set(0, hh * s * .9, 0); tf.add(f); } };
   const free = (x, z) => { const p = _bsP.set(x, .2, z); for (const w of walls) if (w.h > 0 && w.mat !== 'air' && inWall(w, p, .35)) return false; return Math.hypot(x, z) < ARENA - 3; };
   // along the foot of every wall, on both faces, and loose chunks up on the broken tops
   for (const w of walls) { if (!w.room && !(w.arena && w.hp0 === 110)) continue; if (w.w < .5 || w.low || w.h < .6) continue; const c = Math.cos(w.yaw), sn = Math.sin(w.yaw), n = Math.round(w.w * (lite ? .9 : 1.8));
@@ -5754,6 +5764,7 @@ function addPrint(x, z, yaw, side, col) {
 }
 function printsTick(dt) {
   skidsTick(dt);
+  tuftsTick(dt);
   const P = PRINTS, o = P.o; let dirty = false;
   for (let i = 0; i < P.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; const d = P.data[i], k = Math.max(0, Math.min(1, P.life[i] / 2.5)); o.position.set(d.x, .045, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(.14 * k, 1, .24 * k); o.updateMatrix(); P.m.setMatrixAt(i, o.matrix); dirty = true; }
   if (dirty) P.m.instanceMatrix.needsUpdate = true;
