@@ -3178,6 +3178,12 @@ function orbTake(f, b, dt, busy) { f._orbT -= dt; if (busy || !f.alive) { f._orb
   rotW(sb.sp1, sd, -.12 * w); rotW(sb.neck, sd, -.12 * w);
   BONE_W = .6 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.85).addScaledVector(up, -.25).addScaledVector(fw, .15).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-.85).addScaledVector(up, -.25).addScaledVector(fw, .15).normalize()); BONE_W = 1;
   if (!REPLAY && u < .7 && Math.random() < dt * (FXK < .6 ? 25 : 50)) { const ch = f.pos.clone().setY(f.pos.y + 1.25), a = Math.random() * Math.PI * 2, r = R(.7, 1.1), p = ch.clone().add(new V3(Math.cos(a) * r, R(-.5, .6), Math.sin(a) * r)); glow.emit(p, ch.clone().sub(p).multiplyScalar(4), C(f._orbC || 0xffffff), R(.06, .11), .24, 0, .9); } }
+// knocking an opponent out: a quick fist pump, the arm driving down and back with the elbow bent and the chest puffing up for a beat
+function koPump(f, b, dt, busy) { f._kpT -= dt; if (busy || !f.alive) { f._kpT = 0; return; } const u = 1 - Math.max(0, f._kpT) / .7, w = u < .15 ? u / .15 : Math.pow(1 - (u - .15) / .85, 1.5), B = b.bones, sb = styleBones(b), s2 = f._kpS || 1;
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  const A = s2 > 0 ? B.lArm : B.rArm, Fo = s2 > 0 ? B.lFore : B.rFore, H = s2 > 0 ? B.lHand : B.rHand, pump = Math.sin(Math.min(1, u / .4) * Math.PI * 2) * .25;
+  BONE_W = .85 * w; pointBone(A, Fo, _cp3.copy(up).multiplyScalar(-.7).addScaledVector(fw, -.35 + pump).addScaledVector(sd, s2 * .25).normalize()); pointBone(Fo, H, _cp4.copy(up).multiplyScalar(.85).addScaledVector(fw, .35).normalize()); BONE_W = 1;
+  rotW(sb.sp1, sd, -.1 * w); rotW(sb.sp2, up, -s2 * .15 * w); }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3902,6 +3908,7 @@ class F {
     if (tc && this.alive) this.hurt(tc.dmg, null, 0, src, tc.a);
   }
   die(src) {
+    if (src && src !== this && src.alive && src.team !== this.team) { src._kpT = .7; src._kpS = Math.random() < .5 ? 1 : -1; }
     if ((src && src.kind === 'local') || this.kind === 'local') hitstop(.35, .3);
     if (src && src.kind === 'local' && src !== this && !tut && !PRACTICE) { STATS.kos++; saveStats(); addXP(15); dailyEvent('ko'); say(src, (VOICE[src.el] || {}).ko); }
     sfxKO(this.pos.clone().setY(1));
@@ -4257,6 +4264,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._kpT > 0) koPump(this, b, dt, posing || guarding || casting || this.knockT > 0 || this.dodgeT > 0 || this.flinch > .05 || !this.grounded);
       if (b.bones.rArm && this._orbT > 0) orbTake(this, b, dt, posing || guarding || casting || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this._blkT > 0) blinkArrive(this, b, dt);
       if (b.bones.rArm && this._bfl > 0) blastFlinch(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.flinch > .05 || this.launched > 0);
