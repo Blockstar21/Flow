@@ -3744,12 +3744,14 @@ function iceShellGeo() { const m = new THREE.IcosahedronGeometry(1, 3), q = m.at
     for (const gg of [g, t]) { gg.rotateZ(-(lo ? R(.9, 1.3) : R(.5, .9))); gg.rotateY(-a); gg.translate(Math.cos(a) * .72, y, Math.sin(a) * .72); parts.push(gg.toNonIndexed()); } }
   return smoothNormals(mergeGeos(parts).toNonIndexed()); }
 const shellMats = {
-  storm: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, .4), wireframe: true, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+  storm: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, uniforms: { t: GT, c: { value: new THREE.Color(1.4, 1.25, .45) } }, // storm armor: forked veins of lightning crawling over a faint charged bubble, brightest at the rim, instead of a wire net
+    vertexShader: 'varying vec3 vP;varying float vF;void main(){vP=position;vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);vF=1.-abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: 'uniform float t;uniform vec3 c;varying vec3 vP;varying float vF;float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}void main(){float k=floor(t*12.);vec3 q=vP*2.2+vec3(0.,k*.37,k*.21);float a=n3(q)+.5*n3(q*2.1);float v=1.-smoothstep(0.,.05,abs(a-.75));float b=1.-smoothstep(0.,.035,abs(n3(q*1.7+3.1)-.5));float l=max(v,b*.7)*(.55+.45*step(.35,h(vec3(k))));gl_FragColor=vec4(c*(l*1.6+pow(vF,3.)*.35+.04),1.);}' }),
   stone: new THREE.MeshStandardMaterial({ color: new THREE.Color(0x9a7a58).convertSRGBToLinear(), vertexColors: true, roughness: .92 }),
   fire: new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }),
   ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .52, roughness: .06, metalness: .1, emissive: 0x1a4a66, depthWrite: false })
 };
-const shellGeo = { storm: new THREE.IcosahedronGeometry(1.35, 4), stone: stoneShellGeo(), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: iceShellGeo() };
+const shellGeo = { storm: new THREE.SphereGeometry(1.35, 40, 28), stone: stoneShellGeo(), fire: new THREE.SphereGeometry(1.4, 28, 20), ice: iceShellGeo() };
 
 const shieldGeo = new THREE.SphereGeometry(1.25, 40, 14, 0, Math.PI * 2, 0, .72).rotateX(Math.PI / 2).translate(0, 0, -1.25 * Math.cos(.72) - .05);
 // block shield: a curved hex-cell energy barrier in the element's colour, bright rim, ripple when it takes a hit
