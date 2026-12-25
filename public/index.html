@@ -3172,6 +3172,12 @@ function blinkArrive(f, b, dt) { f._blkT -= dt; if (!f.alive || f.knockT > 0) { 
   b.g.position.y -= .32 * w; rotW(sb.sp1, sd, .3 * w); rotW(sb.neck, sd, -.22 * w);
   BONE_W = .85 * w; const dn = _cp3.copy(up).multiplyScalar(-1).addScaledVector(fw, .3).addScaledVector(sd, -.2).normalize(); pointBone(B.rArm, B.rFore, dn); pointBone(B.rFore, B.rHand, dn); pointBone(B.lArm, B.lFore, _cp4.copy(sd).multiplyScalar(.7).addScaledVector(up, -.2).addScaledVector(fw, -.3).normalize()); BONE_W = 1;
   if (sb.lUp && sb.rUp) { rotW(sb.lUp, sd, -.7 * w); rotW(sb.lLeg, sd, 1 * w); rotW(sb.rUp, sd, -.35 * w); rotW(sb.rLeg, sd, .9 * w); } }
+// picking up a power orb: the chest lifts and the arms open as its light streams into the body, then the fighter settles back
+function orbTake(f, b, dt, busy) { f._orbT -= dt; if (busy || !f.alive) { f._orbT = 0; return; } const u = 1 - Math.max(0, f._orbT) / .5, w = Math.sin(Math.min(1, u) * Math.PI), B = b.bones, sb = styleBones(b);
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  rotW(sb.sp1, sd, -.12 * w); rotW(sb.neck, sd, -.12 * w);
+  BONE_W = .6 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.85).addScaledVector(up, -.25).addScaledVector(fw, .15).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-.85).addScaledVector(up, -.25).addScaledVector(fw, .15).normalize()); BONE_W = 1;
+  if (!REPLAY && u < .7 && Math.random() < dt * (FXK < .6 ? 25 : 50)) { const ch = f.pos.clone().setY(f.pos.y + 1.25), a = Math.random() * Math.PI * 2, r = R(.7, 1.1), p = ch.clone().add(new V3(Math.cos(a) * r, R(-.5, .6), Math.sin(a) * r)); glow.emit(p, ch.clone().sub(p).multiplyScalar(4), C(f._orbC || 0xffffff), R(.06, .11), .24, 0, .9); } }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4251,6 +4257,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._orbT > 0) orbTake(this, b, dt, posing || guarding || casting || this.knockT > 0 || this.dodgeT > 0);
       if (b.bones.rArm && this._blkT > 0) blinkArrive(this, b, dt);
       if (b.bones.rArm && this._bfl > 0) blastFlinch(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.flinch > .05 || this.launched > 0);
       if (b.bones.rArm && this._cwT > 0) clashWin(this, b, dt);
@@ -6341,6 +6348,7 @@ function updateOrbs(dt) {
         else taker.haste = 5;
         if (taker.kind === 'local') { STATS.orbs = (STATS.orbs || 0) + 1; dailyEvent('orb'); }
       }
+      taker._orbT = .5; taker._orbC = ORB_T[o.k].col;
       popNum(taker.pos.clone().add(new V3(0, 2.6, 0)), ORB_T[o.k].n, '#' + new THREE.Color(ORB_T[o.k].col).getHexString());
       burst(o.g.position.clone(), 'light', 16); shock(taker.pos.clone().setY(.08), ORB_T[o.k].col, 3, .4); sfxParry(taker.pos);
     }
