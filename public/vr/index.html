@@ -5120,7 +5120,7 @@ function fieldTerrain() {
       const ck = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, d * .8).rotateX(-Math.PI / 2), crackM); ck.position.set(wx, h + .012, wz); ck.rotation.y = R(0, 6); g.add(ck);
       for (let j = 0; j < (lite ? 2 : 4); j++) RS.rock(g, mat, wx + R(-w, w) * .7, .1, wz + R(-d, d) * .7, R(.12, .3)); } }
   // rubble heaped where each cover wall has crumbled at one end
-  let pi = 0; for (const w of walls.slice()) { if (!(w.arena && w.hp0 === 110)) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), e = (pi++ % 2 ? 1 : -1) * (w.w / 2 + .9), x = w.p.x + e * c, z = w.p.z - e * s;
+  let pi = 0; for (const w of walls.slice()) { if (!(w.arena && w.hp0 === 110) || (w.cover && !w.kitHead)) continue; /* only one rubble heap per cover piece, at its main wall */ const c = Math.cos(w.yaw), s = Math.sin(w.yaw), e = (pi++ % 2 ? 1 : -1) * (w.w / 2 + .9), x = w.p.x + e * c, z = w.p.z - e * s;
     const mound = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), .25, 3), mat); mound.scale.set(1.5, .45, 1.2); mound.rotation.y = w.yaw; mound.position.set(x, -.05, z); g.add(mound);
     for (let j = 0; j < (lite ? 6 : 12); j++) RS.rock(g, mat, x + R(-1.6, 1.6), R(.15, .35), z + R(-1.2, 1.2), R(.2, .55)); lowWall(x, z, w.yaw, 2.2, .36, 1.8); }
   // worn flagstone patches laid across the open ground
@@ -5221,11 +5221,63 @@ function dressField() {
     const k = Math.random(); if (k < .35) { rock(x, z, R(.12, .32)); for (let j = 0; j < 3; j++) rock(x + R(-.6, .6), z + R(-.6, .6), R(.06, .16)); } else if (k < .55) { const pt = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), patchM); pt.rotation.y = R(0, 6); pt.scale.setScalar(R(.8, 1.8)); pt.position.set(x, .07, z); g.add(pt); for (let j = 0; j < 4; j++) rock(x + R(-.8, .8), z + R(-.8, .8), R(.05, .12)); if (gk !== 'scrap') growth(x + R(-.5, .5), z + R(-.5, .5), 1.2); } else { growth(x, z, R(1, 1.6)); growth(x + R(-.4, .4), z + R(-.4, .4), R(.7, 1.1)); } } // patches of broken paving and dirt, debris piles and clumps of growth
   walls.push(decoWall(g));
 }
+// cover pieces: each realm gets its own mix of shapes for the loose cover on the field instead of the same broken wall everywhere:
+// a broken house corner, a row of standing columns (one snapped), a half-fallen archway, a heap of boulders, a cluster of ice or crystal spires,
+// a statue on its plinth, a stack of fallen logs, or a rusted boiler with its smokestack. Every solid part is its own breakable cover with a collider that matches it
+const COVER_KITS = {
+  temple: ['corner', 'columns', 'arch', 'statue', 'corner', 'columns'], earth: ['corner', 'corner', 'boulders', 'boulders', 'boulders', 'boulders', 'arch', 'arch'],
+  fire: ['boulders', 'corner', 'statue', 'boulders', 'corner', 'boulders'], air: ['columns', 'arch', 'statue', 'columns', 'arch', 'statue'],
+  water: ['shards', 'corner', 'shards', 'arch', 'shards', 'shards'], zeus: ['columns', 'statue', 'arch', 'corner', 'columns', 'statue'],
+  sea: ['arch', 'columns', 'boulders', 'corner', 'columns', 'boulders'], metal: ['machine', 'corner', 'machine', 'corner', 'machine', 'machine'],
+  thor: ['logs', 'boulders', 'corner', 'logs', 'boulders', 'logs'], plant: ['logs', 'corner', 'columns', 'arch', 'logs', 'columns'],
+  shadow: ['statue', 'corner', 'boulders', 'arch', 'statue', 'boulders'], light: ['shards', 'columns', 'arch', 'statue', 'shards', 'columns'],
+  sand: ['corner', 'statue', 'boulders', 'columns', 'boulders', 'statue'], poseidon: ['arch', 'columns', 'boulders', 'corner', 'columns', 'boulders']
+};
+const COVER_ROCK = { earth: 0x8a5e3c, sand: 0xa8824e, thor: 0x4e5258, fire: 0x2e2622, shadow: 0x34303c, plant: 0x5a584a, sea: 0x5e6e6a, poseidon: 0x5e6e6a, temple: 0x8a7a62 };
+function coverSet(slot, x, z, yaw, W, H, D) {
+  const mk = MAPK === 'poseidon' ? 'water' : MAPK, KL = COVER_KITS[MAPK] || COVER_KITS.temple, kind = KL[slot % KL.length] || 'corner';
+  const M = ROOM_WALLMAT[mk] ? ROOM_WALLMAT[mk]() : ruinMat, gk = mk === 'thor' ? 'plank' : mk === 'metal' ? 'plate' : mk === 'water' ? 'ice' : undefined, sd = slot * 1.7 + MAPK.length * .9 + x * .13;
+  const rockM = COVER_ROCK[MAPK] ? pmat('coverRock_' + MAPK, { color: COVER_ROCK[MAPK], roughness: 1, flatShading: true }) : M, c = Math.cos(yaw), sn = Math.sin(yaw), out = [], lite = FXK < .6 || MOBILE;
+  const piece = (lx, lz, ly, pw, ph, pd, build, low) => { const g = new THREE.Group(), wx = x + lx * c + lz * sn, wz = z - lx * sn + lz * c; g.position.set(wx, 0, wz); g.rotation.y = yaw + ly; build(g); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); scene.add(g);
+    out.push({ m: g, p: new V3(wx, 0, wz), yaw: yaw + ly, w: pw, h: ph, H: ph, d: pd, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1, hp: 110, hp0: 110, low: !!low, cover: kind, kitHead: !out.length && kind === 'corner' }); };
+  const rocksAt = (g, n, sp, r0, r1) => { for (let k = 0; k < (lite ? Math.ceil(n / 2) : n); k++) RS.rock(g, rockM, R(-sp, sp), R(.05, .14), R(-sp, sp) * .6 + (Math.random() < .5 ? .9 : -.9), R(r0, r1)); };
+  if (kind === 'corner') { const dd = Math.min(D, 1), L = W * .72, L2 = W * .48, h2 = H * R(.55, .7);
+    piece(-W * .14, 0, 0, L, H, dd, g => { g.add(new THREE.Mesh(roomWallGeo(L, H, dd, sd, false, 1.15, gk), M)); rocksAt(g, 6, L * .45, .14, .38); });
+    piece(W * .22 - dd / 2, L2 / 2 + dd / 2, Math.PI / 2, L2, h2, dd, g => g.add(new THREE.Mesh(roomWallGeo(L2, h2, dd, sd + 3, false, 1.3, gk), M))); }
+  else if (kind === 'columns') { const hs = [H * 1.05, H * R(.4, .55), H * R(.72, .86)], o = Math.floor(sd * 7) % 3;
+    for (let k = 0; k < 3; k++) { const ch = hs[(k + o) % 3], r = .42; piece((k - 1) * W * .38, R(-.15, .15), 0, r * 2, ch, r * 2, g => {
+      const col = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(r * .92, r * 1.05, ch, 16, 6), .035, 6), M); col.position.y = ch / 2; g.add(col);
+      const base = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(r * 1.35, r * 1.45, .28, 16, 1), .04), M); base.position.y = .14; g.add(base);
+      if (ch > H * .95) { const cap = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(r * 1.45, r * 1.05, .34, 16, 1), .05), M); cap.position.y = ch + .17; g.add(cap); }
+      else { for (let q = 0; q < 3; q++) { const br = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(r * R(.45, .7), 0), .25, 4), M); br.scale.y = R(.35, .6); br.position.set(R(-.2, .2), ch + R(-.02, .08), R(-.2, .2)); br.rotation.set(R(-.4, .4), R(0, 3), R(-.4, .4)); g.add(br); } } }); } // a snapped column ends in a jagged, broken top
+    piece(W * .12, 1.15, R(-.4, .4), 2.1, .5, .52, g => { const dr = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.25, .27, 2, 14, 3), .05), M); dr.rotation.z = Math.PI / 2; dr.position.y = .25; g.add(dr); rocksAt(g, 4, 1, .1, .25); }, true); }
+  else if (kind === 'arch') { const sp = W * .38, pw = 1.05, pd = Math.min(D, 1.15), R0 = sp;
+    piece(-sp, 0, 0, pw, H, pd, g => { g.add(new THREE.Mesh(roomWallGeo(pw, H, pd, sd, false, .35, gk), M)); const ar = new THREE.Mesh(lumpy(new THREE.TorusGeometry(R0, .36, 8, 22, Math.PI * R(.42, .58)), .08, 5), M); ar.rotation.y = 0; ar.position.set(sp, H - .1, 0); ar.rotation.z = Math.PI - .02; ar.scale.z = pd / .72; g.add(ar); });
+    piece(sp, 0, 0, pw, H * .72, pd, g => { g.add(new THREE.Mesh(roomWallGeo(pw, H * .72, pd, sd + 5, false, 1.2, gk), M)); rocksAt(g, 5, .8, .14, .34); }); }
+  else if (kind === 'boulders') { const tall = H > 4, rs = [Math.min(H * .5, 1.55), Math.min(H * .38, 1.2), Math.min(H * .3, .95)], ps = [[-W * .2, 0], [W * .18, .25], [W * .4, -.35]];
+    for (let k = 0; k < 3; k++) { const r = rs[k]; const sy = tall && !k ? H / (r * 1.6) : .95; piece(ps[k][0], ps[k][1], R(0, 3), r * 1.7, r * 1.55 * sy / .95, r * 1.6, g => { for (let q = 0; q < 3; q++) { const m = new THREE.Mesh(lumpy(new THREE.DodecahedronGeometry(r * (q ? R(.55, .75) : .9), 0), .32, 2.2 + q), rockM); m.scale.set(R(.95, 1.2), sy * (q ? R(.7, 1) : 1), R(.8, 1.05)); m.position.set(q ? R(-.45, .45) * r : 0, r * .7 * sy * (q ? R(.6, 1.1) : 1), q ? R(-.4, .4) * r : 0); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); g.add(m); } /* each boulder is a few broken, flat-faced lumps of rock wedged together, not one round ball */ if (k === 0) rocksAt(g, 6, r * 1.2, .12, .32); }); } }
+  else if (kind === 'shards') { const crys = mk === 'water' ? M : RS.glowMat('coverCrystal_' + MAPK, mk === 'light' ? 0xfff0c8 : 0xbfe8ff, .35);
+    for (const [lx, lz, hk] of [[-W * .22, 0, 1], [W * .22, .2, .75]]) piece(lx, lz, R(0, 3), 1.7, H * hk, 1.5, g => { for (let k = 0; k < (lite ? 3 : 5); k++) { const hh = H * hk * (k ? R(.45, .8) : 1.08), sh = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), crys); sh.scale.set(R(.28, .45), hh / 2, R(.28, .45)); sh.position.set(k ? R(-.6, .6) : 0, hh / 2 - .1, k ? R(-.5, .5) : 0); sh.rotation.set(k ? R(-.35, .35) : R(-.08, .08), R(0, 3), k ? R(-.35, .35) : R(-.08, .08)); g.add(sh); } rocksAt(g, 4, .9, .1, .26); }); }
+  else if (kind === 'statue') { const ph = 1.25, pw = 1.9;
+    piece(0, 0, R(-.3, .3), pw, ph + 1.75, pw, g => { const pl = new THREE.Mesh(roomWallGeo(pw, ph, pw, sd, true, .2), M); g.add(pl); const top = new THREE.Mesh(roomWallGeo(pw + .25, .2, pw + .25, sd + 1, true, .1), M); top.position.y = ph; g.add(top);
+      const fig = new THREE.Group(); fig.position.y = ph + .2; g.add(fig); const lg = (sx) => { const l = new THREE.Mesh(lumpy(new THREE.CapsuleGeometry(.17, .6, 4, 8), .05), M); l.position.set(sx, .45, 0); fig.add(l); }; lg(-.2); lg(.2);
+      const tor = new THREE.Mesh(lumpy(new THREE.CapsuleGeometry(.36, .55, 4, 10), .06), M); tor.position.y = 1.15; tor.scale.z = .7; fig.add(tor); const arm = new THREE.Mesh(lumpy(new THREE.CapsuleGeometry(.12, .45, 4, 8), .05), M); arm.position.set(.42, 1.35, .1); arm.rotation.z = -.6; fig.add(arm);
+      const brk = new THREE.Mesh(lumpy(new THREE.ConeGeometry(.3, .32, 8, 2), .35, 4), M); brk.position.y = 1.62; fig.add(brk); fig.rotation.y = R(-.6, .6);
+      const hd = new THREE.Mesh(lumpy(new THREE.SphereGeometry(.24, 10, 8), .08), M); hd.position.set(R(-.9, .9), .2, pw * .55 + .3); g.add(hd); rocksAt(g, 5, 1, .12, .3); });
+    piece(W * .36, .4, R(0, 3), 1.2, .5, 1, g => { const b = new THREE.Mesh(roomWallGeo(1.1, .48, .9, sd + 9, false, 1.1), M); g.add(b); }, true); }
+  else if (kind === 'logs') { const wood = pmat('coverLog_' + MAPK, { color: mk === 'thor' ? 0x5a4636 : 0x5e4a30, roughness: .92 }), end = pmat('coverLogEnd', { color: 0xa88a62, roughness: .9 }), L = W * .85;
+    piece(-W * .05, 0, 0, L, 1.75, 1.25, g => { for (const [y, zz, rr] of [[.42, -.3, .42], [.42, .32, .44], [1.15, 0, .4]]) { const lg = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(rr, rr * 1.06, L * R(.85, 1), 12, 4), .05, 3), wood); lg.rotation.z = Math.PI / 2; lg.rotation.y = R(-.06, .06); lg.position.set(R(-.3, .3), y, zz); g.add(lg); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(rr * .98, 12), end); e.position.set(lg.position.x + sx * L * .46, y, zz); e.rotation.y = sx * Math.PI / 2; g.add(e); } } rocksAt(g, 3, L * .4, .1, .22); });
+    piece(W * .44, .9, 0, 1.15, H * .75, 1.15, g => { const st = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.5, .62, H * .75, 12, 5), .07, 4), wood); st.position.y = H * .375; g.add(st); for (let k = 0; k < 5; k++) { const rt = new THREE.Mesh(new THREE.ConeGeometry(.16, 1, 6), wood); const a = k / 5 * 6.28; rt.position.set(Math.cos(a) * .55, .2, Math.sin(a) * .55); rt.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); g.add(rt); } }); }
+  else if (kind === 'machine') { const rust = M, steel = pmat('coverSteel', { color: 0x5e6268, roughness: .45, metalness: .8 }), L = W * .62, r = Math.min(1.05, H * .34);
+    piece(-W * .12, 0, 0, L, r * 2 + .3, r * 2, g => { const tk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 22, 1), rust); tk.rotation.z = Math.PI / 2; tk.position.y = r + .3; g.add(tk); for (const sx of [-1, 1]) { const cp = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), rust); cp.scale.y = .4; cp.rotation.z = -sx * Math.PI / 2; cp.position.set(sx * L / 2, r + .3, 0); g.add(cp); } for (let k = 0; k < 4; k++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(r + .02, .05, 6, 24), steel); rg.rotation.y = Math.PI / 2; rg.position.set(-L / 2 + L * (k + .5) / 4, r + .3, 0); g.add(rg); } for (const sx of [-.32, .32]) { const ft = new THREE.Mesh(roomWallGeo(.3, r + .3, r * 1.6, sd + sx, true, .1), steel); ft.position.x = sx * L; g.add(ft); } });
+    piece(W * .34, -.15, 0, .75, H * 1.15, .75, g => { const ps = new THREE.Mesh(new THREE.CylinderGeometry(.3, .34, H * 1.15, 14, 1), steel); ps.position.y = H * .575; g.add(ps); const lip = new THREE.Mesh(new THREE.TorusGeometry(.33, .06, 6, 16), rust); lip.rotation.x = Math.PI / 2; lip.position.y = H * 1.15; g.add(lip); const el = new THREE.Mesh(new THREE.TorusGeometry(.42, .14, 8, 12, Math.PI / 2), steel); el.position.set(-.42, .9, 0); g.add(el); rocksAt(g, 3, .6, .08, .2); }); }
+  return out;
+}
 function spawnArena() {
   if (tut) return;
   const stonePerm = !!ROOMS[MAPK]; // arenas with ruined rooms build their cover from the same weathered stone, and the two middle walls get a short return so they read as broken corners of old buildings
-  for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) walls.push(Object.assign(stonePerm ? roomWall(x, z, yaw, w, h, d || 1.6) : arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 }));
-  if (stonePerm && !CUR.perm) for (const sg of [-1, 1]) walls.push(Object.assign(roomWall(sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2), { hp: 110, hp0: 110 }));
+  let cs = 0; for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) { if (stonePerm) walls.push(...coverSet(cs++, x, z, yaw, w, h, d || 1.6)); else walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 })); }
+  if (stonePerm && !CUR.perm) for (const sg of [-1, 1]) walls.push(...coverSet(cs++, sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2));
   spawnProps(); spawnRooms();
   (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
 }
