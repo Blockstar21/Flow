@@ -3265,6 +3265,14 @@ function blockPose(f, b, dt, busy) { const on = f.blocking && f.alive && !busy; 
   rotW(sb.sp1, sd, (.14 - .3 * j) * w); rotW(sb.neck, sd, .18 * w); b.g.position.y -= (.08 + .03 * j) * w; rotW(sb.lUp, sd, -.28 * w); rotW(sb.rUp, sd, -.28 * w); rotW(sb.lLeg, sd, .45 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, fw, .08 * w); rotW(sb.rUp, fw, -.08 * w);
   const ia = .55 - .2 * j; BONE_W = .9 * w; pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(ia).addScaledVector(sd, .45).addScaledVector(up, -.35).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(fw).multiplyScalar(ia).addScaledVector(sd, -.45).addScaledVector(up, -.35).normalize());
   pointBone(B.lFore, B.lHand, _cp4.copy(up).multiplyScalar(.75).addScaledVector(sd, -.6).addScaledVector(fw, .25).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(up).multiplyScalar(.75).addScaledVector(sd, .6).addScaledVector(fw, .25).normalize()); BONE_W = 1; }
+// holding a heavy to charge: the fighter coils, the chest turning away and the striking arm drawing back with the fist cocked by the hip, the other arm out in front to aim, the knees sinking deeper as it builds; at full charge the whole body trembles with it and grit lifts off the floor at the feet
+function chargePose(f, b, dt, busy) { const c = f.charging || 0, tgt = !busy && f.alive && c > .05 ? Math.min(1, c / .45) * (.7 + .3 * Math.min(1, c / 1.05)) : 0; f._chW = (f._chW || 0) + (tgt - (f._chW || 0)) * (1 - Math.exp(-dt * (tgt > (f._chW || 0) ? 10 : 18))); const w = f._chW; if (w < .02) return;
+  const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), mx = c > 1.05 ? 1 : 0, tr = mx * Math.sin(GT.value * 70) * .025;
+  rotW(sb.sp2, up, (-.45 + tr) * w); rotW(sb.sp1, up, -.15 * w); rotW(sb.neck, up, .45 * w); rotW(sb.sp1, sd, .08 * w); b.g.position.y -= (.06 + .06 * Math.min(1, c / 1.05)) * w + Math.abs(tr) * .5;
+  rotW(sb.lUp, sd, -.3 * w); rotW(sb.rUp, sd, -.15 * w); rotW(sb.lLeg, sd, .5 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, fw, .1 * w); rotW(sb.rUp, fw, -.12 * w);
+  BONE_W = .85 * w; pointBone(B.rArm, B.rFore, _cp3.copy(fw).multiplyScalar(-.8).addScaledVector(sd, -.35).addScaledVector(up, -.3).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(fw).multiplyScalar(.6).addScaledVector(up, .2).addScaledVector(sd, .3).normalize());
+  pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(.85).addScaledVector(sd, .25).addScaledVector(up, .05).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(fw).addScaledVector(sd, -.15).normalize()); BONE_W = 1;
+  if (mx && !REPLAY && Math.random() < dt * (FXK < .6 ? 14 : 28)) { const a = Math.random() * Math.PI * 2, r = R(.4, .9); dust.emit(new V3(f.pos.x + Math.cos(a) * r, (f.floor || 0) + .05, f.pos.z + Math.sin(a) * r), new V3(-Math.sin(a) * 1.2, R(1.2, 2.4), Math.cos(a) * 1.2), COL.dirt2, R(.1, .2), R(.4, .7), -1, .5, .6); } }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4356,6 +4364,7 @@ class F {
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) airSteer(this, b, dt, this._airW || 0);
+      if (b.bones.rArm) chargePose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.blocking);
       if (b.bones.rArm) blockPose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0);
       if (b.bones.rArm && this._drT > 0) dodgeRecover(this, b, dt, posing || guarding || casting);
       if (b.bones.rArm && this._toT > 0) takeoffPose(this, b, dt, posing || guarding || this.flipT > 0 || this.dodgeT > 0);
