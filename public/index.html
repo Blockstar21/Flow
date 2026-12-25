@@ -4118,7 +4118,7 @@ class F {
     this.wallT -= dt;
     this.castT -= dt; this.flash -= dt; this.slow -= dt; this.armor -= dt; this.dashT -= dt;
     this.root -= dt; if (this.splatT > 0) this.splatT -= dt; this.chillT -= dt; if (this.dodgeT > 0 && this.dodgeT - dt <= 0 && (this.dodgeMax || 0) > .3 && this.grounded && this.alive) this._drT = .34; this.dodgeT -= dt; this.dodgeCd -= dt;
-    if (this.dodgeT > 0 && Math.random() < .6) dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5), COL.air, R(.4, .7), .3, 0, .5);
+    if (this.dodgeT > 0 && Math.random() < .6) { if (this._dgE !== this.el) { this._dgE = this.el; this._dgC = new THREE.Color(ELS[this.el] ? ELS[this.el].col : 0xffffff).lerp(new THREE.Color(1, 1, 1), .6); } dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5).addScaledVector(this.dodgeDir || _cp5.set(0, 0, 0), -1.2), this._dgC, R(.3, .55), .3, 0, .4, 1.3); } /* the dodge's wake is a pale wash of the fighter's own colour streaming back off the body, not a flat white puff */
     if (this.streamT > 0) {
       this.streamT -= dt; const a = this.streamA;
       if (this.kind !== 'local') this.aim.set(Math.sin(this.yaw), this.aim.y, Math.cos(this.yaw)).normalize();
