@@ -2743,7 +2743,7 @@ function moveFx(f, dt, speed) {
   else M.adOn = 0;
   // skid: reversing hard at speed kicks up dust
   // hard stop: let go of the stick at a run and the fighter plants a foot and brakes
-  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY((f.floor || 0) + .1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
+  if (gr && f.alive && f.auth && (M.spPrev || 0) > 7 && (!f.mv || f.mv.lengthSq() < .01) && !(f.stopT > 0) && !onIce(f) && !(f.slideT > 0) && !(f.dodgeT > 0)) { f.stopT = .32; f.stopK = Math.min(1, (M.spPrev - 5) / 6); skidPair(f, Math.atan2(vx, vz), .5 + M.spPrev * .07, -.05); for (let k = 0; k < 6 * f.stopK; k++) dust.emit(f.pos.clone().setY((f.floor || 0) + .1).add(rv(.25, 0)), new V3(vx, 0, vz).multiplyScalar(.12).add(new V3(R(-.4, .4), R(.4, 1), R(-.4, .4))), COL.dirt2, R(.25, .45), R(.35, .5), 0, .6, 1); }
   if (gr && f.alive && !REPLAY && !(f.dodgeT > 0) && !(f.slideT > 0)) { if (speed < 1) M.rest = (M.rest || 0) + dt; else { if ((M.rest || 0) > .25 && speed > 3) { footPuff(f, 0, 1.3); footPuff(f, 1, .8); f.stretchT = Math.max(f.stretchT || 0, .12); } M.rest = 0; } } // breaking into a run from a standstill: the back foot digs in and kicks up a puff as the body springs forward
   M.spPrev = speed;
   { if (gr && speed > 3.5 && f.mv && f.mv.lengthSq() > .04 && (f.mv.x * vx + f.mv.z * vz) / (speed * Math.sqrt(f.mv.lengthSq())) < -.35) { if (!(M.skT > 0)) { M.skD = Math.atan2(vx, vz); } M.skT = .24; } M.skT = (M.skT || 0) - dt; const sk = M.skT > 0 && gr ? 1 : 0; M.sk = (M.sk || 0) + (sk - (M.sk || 0)) * (1 - Math.exp(-dt * (sk ? 18 : 7))); // reversing at a run: the fighter sits back and digs in against the slide before pushing off the other way
@@ -2755,7 +2755,7 @@ function moveFx(f, dt, speed) {
     if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) { f.rollT = .42; dustRing(f.pos, 10, 2.2); }
     else { if (M.air > .25 && M.vmin < -5) { f.landK = Math.min(1, (-M.vmin - 4) / 14); f.landT = .16 + .12 * f.landK; f.landMax = f.landT; if (!REPLAY && M.vmin >= -17) dustRing(f.pos, FXK < .6 ? 5 : 8, .8 + f.landK * 1.4); } } /* an ordinary landing puffs a little dust from under the feet, scaled to the drop */
     if (M.air > .5 && speed > 6.5 && !(f.slideT > 0)) {} else if (M.vmin < -17) { dustRing(f.pos, 14, 3); if (!REPLAY && M.vmin < -21) { decal(f.pos, 0x1a140e, 1 + Math.min(.8, (-M.vmin - 21) / 10), 5, .45, false, 'crack'); debris(f.pos.clone().setY(.15), 'rock', FXK < .6 ? 3 : 6, 5); } /* a really long drop cracks the floor and knocks chips loose */ if (f.kind === 'local') { const L = locals.find(l => l.f === f); if (L) L.shake = Math.min(1, (L.shake || 0) + .2); } }
-    if (M.air > .3 && speed > 3.5 && !(f.rollT > 0) && !(f.slideT > 0) && f.alive) { M.lsT = .26; M.lsD = Math.atan2(f.hv.x, f.hv.z); } // landing while moving: the feet skid along the ground for a moment and draw out a streak of dust
+    if (M.air > .3 && speed > 3.5 && !(f.rollT > 0) && !(f.slideT > 0) && f.alive) { M.lsT = .26; M.lsD = Math.atan2(f.hv.x, f.hv.z); skidPair(f, M.lsD, .35 + speed * .06, -.1); } // landing while moving: the feet skid along the ground for a moment and draw out a streak of dust
     if (!REPLAY && M.air > .25 && (f.floor || 0) > .05 && (f.floor || 0) < .95 && f.alive) { const n = Math.round((FXK < .6 ? 5 : 10) * Math.min(1.6, .5 + (-M.vmin) / 12)); for (let i = 0; i < n; i++) { const a = R(0, 6.28), v = R(1.2, 2.8); dust.emit(f.pos.clone().setY(f.floor + .05).add(new V3(Math.cos(a) * .25, 0, Math.sin(a) * .25)), new V3(Math.cos(a) * v, R(1.5, 3.2), Math.sin(a) * v), COL.pebble || (COL.pebble = C(0x7a6a58)), R(.06, .12), R(.3, .4), 14, 1, 0); } } // coming down on rubble or broken paving scatters loose stones
     { const drop = (M.y0 ?? f.pos.y) - f.pos.y; if (drop > .25 && drop < 1.4 && M.air < .45 && !(f.landT > 0) && !(f.rollT > 0) && f.alive) { f.landK = Math.min(.42, .18 + drop * .25); f.landT = .13; f.landMax = .13; if (!REPLAY) dustRing(f.pos, FXK < .6 ? 4 : 6, .7); } } // stepping off a ledge: a soft dip of the knees as the feet take the drop
     M.air = 0; M.vmin = 0;
@@ -5695,6 +5695,23 @@ const PRINTS = (() => {
   m.frustumCulled = false; m.renderOrder = 2; scene.add(m); // drawn after the floor mosaic in the middle of each arena, which used to cover them
   return { m, N, i: 0, life: new Float32Array(N), data: [], o };
 })();
+// skid streaks: a hard stop or a skidding landing scrapes two short streaks into the ground under the feet, which fade after a few seconds
+const SKIDS = (() => {
+  const N = HI ? 60 : 24, g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x = c.getContext('2d');
+  for (let i = 0; i < 5; i++) { const cx = 16 + (i - 2) * 3.2, gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.25, `rgba(255,255,255,${.35 + Math.random() * .3})`); gr.addColorStop(.85, `rgba(255,255,255,${.55 + Math.random() * .35})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(cx - 1.4, 4 + Math.random() * 10, 2.8, 116 - Math.random() * 14); } // a few ragged scrape lines, faint where the slide starts and heavier where the foot dug in
+  { const gr = x.createRadialGradient(16, 64, 2, 16, 64, 30); gr.addColorStop(0, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 128); }
+  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xffffff, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
+  const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(0)); }
+  m.frustumCulled = false; m.renderOrder = 2; scene.add(m);
+  return { m, N, i: 0, life: new Float32Array(N), data: [], o };
+})();
+function addSkid(f, x, z, yaw, len, wid) {
+  if (REPLAY || (f.floor || 0) > .1 || f.burrow > 0 || onIce(f)) return; const col = PRINTCOL[MAPK] != null ? PRINTCOL[MAPK] : 0x5a4a3a, S = SKIDS, i = S.i; S.i = (i + 1) % S.N; S.life[i] = FXK < .6 ? 4 : 7;
+  S.data[i] = { x, z, yaw, len, wid }; S.m.setColorAt(i, new THREE.Color(col)); S.m.instanceColor.needsUpdate = true;
+}
+function skidPair(f, ang, len, ahead) { const fx = Math.sin(ang), fz = Math.cos(ang), cx = f.pos.x + fx * (ahead + len / 2), cz = f.pos.z + fz * (ahead + len / 2); for (const sd of [-1, 1]) addSkid(f, cx + fz * sd * .13 + R(-.03, .03), cz - fx * sd * .13 + R(-.03, .03), ang + R(-.06, .06), len * R(.85, 1.1), R(.17, .22)); }
+function skidsTick(dt) { const S = SKIDS, o = S.o; let dirty = false; for (let i = 0; i < S.N; i++) { if (S.life[i] <= 0) continue; S.life[i] -= dt; const d = S.data[i], k = Math.max(0, Math.min(1, S.life[i] / 2.5)); o.position.set(d.x, .044, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(d.wid * k, 1, d.len * (.6 + .4 * k)); o.updateMatrix(); S.m.setMatrixAt(i, o.matrix); dirty = true; } if (dirty) S.m.instanceMatrix.needsUpdate = true; }
 const PRINTCOL = { sea: 0x5a6a60, thor: 0x8a8680, sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
 function addPrintAt(x, z, yaw, col) { const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9; P.data[i] = { x, z, yaw }; P.m.setColorAt(i, new THREE.Color(col)); P.m.instanceColor.needsUpdate = true; }
 function addPrint(x, z, yaw, side, col) {
@@ -5703,6 +5720,7 @@ function addPrint(x, z, yaw, side, col) {
   P.m.setColorAt(i, new THREE.Color(col)); P.m.instanceColor.needsUpdate = true;
 }
 function printsTick(dt) {
+  skidsTick(dt);
   const P = PRINTS, o = P.o; let dirty = false;
   for (let i = 0; i < P.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; const d = P.data[i], k = Math.max(0, Math.min(1, P.life[i] / 2.5)); o.position.set(d.x, .045, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(.14 * k, 1, .24 * k); o.updateMatrix(); P.m.setMatrixAt(i, o.matrix); dirty = true; }
   if (dirty) P.m.instanceMatrix.needsUpdate = true;
@@ -5998,7 +6016,7 @@ function cineCam(L, dt) {
 }
 addEventListener('keydown', e => { if (REPLAY && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) stopReplay(); });
 addEventListener('pointerdown', () => { if (REPLAY) stopReplay(); });
-function clearArena() { clearOrbs(); ultFxClear(); ribbonsClear(); PRINTS.life.fill(0); { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => { scene.remove(b.ln); b.ln.children.forEach(m => m.geometry.dispose()); b.mats.forEach(m => m.dispose()); }); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
+function clearArena() { clearOrbs(); ultFxClear(); ribbonsClear(); PRINTS.life.fill(0); SKIDS.life.fill(0); { const o = SKIDS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < SKIDS.N; i++) SKIDS.m.setMatrixAt(i, o.matrix); SKIDS.m.instanceMatrix.needsUpdate = true; } { const o = PRINTS.o; o.position.set(0, -50, 0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < PRINTS.N; i++) PRINTS.m.setMatrixAt(i, o.matrix); PRINTS.m.instanceMatrix.needsUpdate = true; } zones.splice(0).forEach(z => { scene.remove(z.m); z.m.material.dispose(); }); DECALS.splice(0).forEach(e => { scene.remove(e.m); e.m.material.dispose(); }); DEBRIS.forEach(d => { d.on = false; d.m.visible = false; }); strikes.length = 0; boltLines.splice(0).forEach(b => { scene.remove(b.ln); b.ln.children.forEach(m => m.geometry.dispose()); b.mats.forEach(m => m.dispose()); }); towers.splice(0).forEach(t => scene.remove(t.m)); hazards.length = 0; spikes.splice(0).forEach(s => scene.remove(s.m)); projs.splice(0).forEach(p => scene.remove(p.m)); walls.splice(0).forEach(w => { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); }); }
 const tmp = new V3(), tmpMv = new V3();
 // ---------- Ribbon trails: a glowing streak follows every projectile and fades after it lands ----------
 const RIBN = 14, RIBS = [], RIBPOOL = [];
