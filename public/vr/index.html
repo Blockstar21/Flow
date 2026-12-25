@@ -3049,6 +3049,15 @@ function idleFidget(f, b, dt, speed, busy) {
   else if (f._fgK === 1) { rotW(sb.neck, fw, .26 * w * Math.sin(a) * f._fgS); rotW(sb.sp2, fw, .05 * w * Math.sin(a) * f._fgS); }
   else { const hd = f._fgS > 0 ? B.lHand : B.rHand, fo = f._fgS > 0 ? B.lFore : B.rFore; rotW(hd, fw, .55 * w * Math.sin(u * Math.PI * 7)); rotW(fo, sd, -.25 * w); }
 }
+// set on fire, the fighter swats at the flames on the far shoulder with one hand, each slap knocking off a puff of embers and smoke; a sprint, a guard or an attack takes the hand away
+function patFlames(f, b, dt, busy) {
+  const on = f.burn > 0 && f.alive && !busy && srcEl(f.el) !== 'fire'; f._pfW = (f._pfW || 0) + ((on ? 1 : 0) - (f._pfW || 0)) * (1 - Math.exp(-dt * (on ? 8 : 10))); const w = f._pfW; if (w < .02) { f._pfP = 0; return; }
+  const B = b.bones; if (!B.lArm || !B.lFore || !B.lHand) return; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  const p0 = f._pfP || 0; f._pfP = p0 + dt * 2.6; const s = Math.sin(f._pfP * Math.PI * 2), hit = Math.floor(p0 + .25) !== Math.floor(f._pfP + .25);
+  const ua = _cp3.copy(fw).multiplyScalar(.55).addScaledVector(sd, -.3).addScaledVector(up, -.35).normalize(), fa = _cp4.copy(sd).multiplyScalar(-.8).addScaledVector(up, .5).addScaledVector(fw, .3 + .3 * Math.max(0, s)).normalize();
+  BONE_W = .85 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1;
+  if (hit && on && !REPLAY) { const hp = B.lHand.getWorldPosition(_cp5); for (let k = 0; k < (FXK < .6 ? 3 : 6); k++) glow.emit(hp.clone().add(rv(.05, .05)), new V3(R(-1.2, 1.2), R(.6, 2), R(-1.2, 1.2)), Math.random() < .5 ? COL.ember : COL.fire2, R(.04, .08), R(.25, .45), -.5); dust.emit(hp.clone(), new V3(R(-.3, .3), R(.5, 1), R(-.3, .3)), COL.smoke, R(.15, .25), R(.5, .8), -.4, .35, 1.4); }
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4113,8 +4122,9 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) patFlames(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide || speed > 7);
       if (b.bones.rArm) idleFidget(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.tauntT > 0);
-      if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
+      if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.burn > 0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
       if (b.bones.rArm) windLean(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0);
       if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
       if (b.bones.rArm) headLead(this, b, dt, posing);
