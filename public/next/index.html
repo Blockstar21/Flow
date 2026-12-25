@@ -3039,6 +3039,16 @@ function koLimbs(f, b, kt, dt) { b.g.updateMatrixWorld(true); const q = b.g.getW
   if (sb.rUp && sb.rLeg && sb.rFoot) { const kn = _cp5.copy(up).multiplyScalar(-1).addScaledVector(fw, .3 * bk).addScaledVector(sd, -.22 * st).normalize(); pointBone(sb.rUp, sb.rLeg, kn); pointBone(sb.rLeg, sb.rFoot, _cp6.copy(up).multiplyScalar(-1).addScaledVector(fw, -.15 * bk).normalize()); }
   BONE_W = 1;
 }
+// left standing for a few seconds the fighter fidgets now and then: rolls a shoulder, stretches the neck to one side and the other, or shakes out a hand, so a waiting fighter never freezes like a statue
+function idleFidget(f, b, dt, speed, busy) {
+  if (busy || speed > .4 || !f.alive || (state !== 'play' && state !== 'count')) { f._idT = 0; f._fgT = 0; return; }
+  f._idT = (f._idT || 0) + dt; if (!(f._fgT > 0)) { if (f._idT > 2.4 && (f._fgN = (f._fgN == null ? R(.5, 2.5) : f._fgN) - dt) <= 0) { f._fgN = R(2.5, 5.5); f._fgT = 1.1; f._fgK = Math.floor(Math.random() * 3); f._fgS = Math.random() < .5 ? 1 : -1; } return; }
+  f._fgT -= dt; const u = 1 - Math.max(0, f._fgT) / 1.1, w = Math.sin(u * Math.PI), B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true);
+  const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), a = u * Math.PI * 2;
+  if (f._fgK === 0) { const arm = f._fgS > 0 ? sb.lArm : sb.rArm; rotW(arm, sd, -.28 * w * Math.sin(a)); rotW(arm, fw, f._fgS * .18 * w * (1 - Math.cos(a)) * .5); rotW(sb.neck, fw, -f._fgS * .06 * w); }
+  else if (f._fgK === 1) { rotW(sb.neck, fw, .26 * w * Math.sin(a) * f._fgS); rotW(sb.sp2, fw, .05 * w * Math.sin(a) * f._fgS); }
+  else { const hd = f._fgS > 0 ? B.lHand : B.rHand, fo = f._fgS > 0 ? B.lFore : B.rFore; rotW(hd, fw, .55 * w * Math.sin(u * Math.PI * 7)); rotW(fo, sd, -.25 * w); }
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4103,6 +4113,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) idleFidget(this, b, dt, speed, posing || guarding || casting || cheer0 || !this.grounded || this.hp < 35 || this.knockT > 0 || this.flinch > 0 || this.tauntT > 0);
       if (b.bones.rArm) hurtPose(this, b, dt, speed, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0 || this.hangT > 0 || this.wallSlide);
       if (b.bones.rArm) windLean(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.slideT > 0);
       if (b.bones.rArm) nearMiss(this, b, dt, posing || guarding || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0);
