@@ -2765,6 +2765,7 @@ function moveFx(f, dt, speed) {
   if (gr && f.dodgeT > 0 && f.dodgeMax !== .18 && f.dodgeDir && f.alive && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const sb3 = styleBones(f.body), d = f.dodgeDir; if (sb3.lFoot && sb3.rFoot) { const a1 = sb3.lFoot.getWorldPosition(_cp3), a2 = sb3.rFoot.getWorldPosition(_cp4), tr = (a1.x - f.pos.x) * d.x + (a1.z - f.pos.z) * d.z < (a2.x - f.pos.x) * d.x + (a2.z - f.pos.z) * d.z ? a1 : a2; // a ground dodge: the trailing foot drags and draws a short line of dust behind the move
       dust.emit(tr.clone().setY((f.floor || 0) + .05), new V3(-d.x * R(.6, 1.4) + R(-.3, .3), R(.2, .7), -d.z * R(.6, 1.4) + R(-.3, .3)), COL.dirt2, R(.16, .3), R(.35, .5), 0, .6, 1.2); } }
   M.wasDodge = f.dodgeT > 0;
+  f._prT = (f._prT || 0) - dt; if (f.body && f.body.model && f.alive && !REPLAY) { const sbF = styleBones(f.body); f._prFoot = !!(sbF.lFoot && sbF.rFoot); if (f._prFoot && gr && (f.floor || 0) <= .1 && !(f.slideT > 0)) for (let q = 0; q < 2; q++) { const ft = q ? sbF.rFoot : sbF.lFoot, k = q ? 'pR' : 'pL', fp = ft.getWorldPosition(_cp5), h = fp.y - (f.floor || 0); if (h > .22) M[k] = 1; else if (h < .13 && M[k]) { M[k] = 0; if (f._prT > 0 && f._prC != null && speed > 1.2) addPrintAt(fp.x - Math.sin(f.yaw) * .05, fp.z - Math.cos(f.yaw) * .05, f.yaw + (q ? .1 : -.1), f._prC); } } } // each footprint goes down where that foot actually lands in the stride, toes turned slightly out, instead of at a fixed spacing beside the body
   // jump takeoff: the feet push off with a small puff of dust and the body stretches upward for a moment, so a jump has a launch instead of just floating up
   if (M.wasG && !gr && (f.vy || 0) > 2.5 && f.alive && !(f.dodgeT > 0) && !(f.flinch > 0) && !(f.launched > 0)) { f.stretchT = .2; if (!REPLAY) { const pp = f.pos.clone().setY((f.floor || 0) + .08), n = FXK < .6 ? 4 : 8; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; dust.emit(pp.clone(), new V3(Math.cos(a) * 1.3, R(.1, .4), Math.sin(a) * 1.3).addScaledVector(new V3(-vx, 0, -vz), .08), COL.dirt2, R(.2, .34), R(.3, .42), 0, .6, 1); } } }
   // stepping up onto a knee-high ledge: the body glides up onto it with a small forward lean instead of snapping up, and the leading foot scuffs grit off the edge
@@ -5227,7 +5228,7 @@ function decal(p, col, r, life, op = .55, add = false, kind) {
   const fl = ROOMS[MAPK] ? floorAt(p.x, p.z, Math.max(0, p.y) + .3) : 0; // scorch marks and cracks land on whatever floor is under them: a platform, a step or a slab of paving, not the ground beneath it
   if (p.y > fl + 1.2) return;
   const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, map: kind ? decalTex(kind) : null, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
-  m.position.set(p.x, fl + .05 + DECALS.length * .0005, p.z); m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
+  m.position.set(p.x, fl + .05 + DECALS.length * .0005, p.z); m.renderOrder = 2; m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
   if (DECALS.length > (MOBILE ? 18 : 30)) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
 }
 // Every element leaves its own mark where it lands
@@ -5658,13 +5659,15 @@ function specialCam(f, a) {
 }
 // ---------- Footprints and surfaces that react to fighters ----------
 const PRINTS = (() => {
-  const N = HI ? 220 : 90, g = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
-  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
+  const N = HI ? 220 : 90, g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const sole = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); const pad = (cx, cy, rx, ry, a) => { x.save(); x.translate(cx, cy); x.scale(1, ry / rx); const gr = x.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.65, `rgba(255,255,255,${a * .85})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill(); x.restore(); }; pad(33, 102, 21, 25, 1); pad(30, 64, 13, 20, .55); pad(30, 26, 17, 20, .95); return new THREE.CanvasTexture(c); })(); // a sole-shaped print: the ball of the foot, a lighter arch, and the heel
+  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: sole, color: 0xffffff, transparent: true, opacity: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
   const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(0)); }
-  m.frustumCulled = false; scene.add(m);
+  m.frustumCulled = false; m.renderOrder = 2; scene.add(m); // drawn after the floor mosaic in the middle of each arena, which used to cover them
   return { m, N, i: 0, life: new Float32Array(N), data: [], o };
 })();
 const PRINTCOL = { sea: 0x5a6a60, thor: 0x8a8680, sand: 0x5a3c18, water: 0xdff4ff, fire: 0x141010, plant: 0x3a5a2a, earth: 0x5a4030, shadow: 0x0a0812, metal: 0x2a2420, light: 0xc8b890, air: 0x8a8a90, zeus: 0x8a8680 };
+function addPrintAt(x, z, yaw, col) { const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9; P.data[i] = { x, z, yaw }; P.m.setColorAt(i, new THREE.Color(col)); P.m.instanceColor.needsUpdate = true; }
 function addPrint(x, z, yaw, side, col) {
   const P = PRINTS, i = P.i; P.i = (i + 1) % P.N; P.life[i] = 9;
   P.data[i] = { x: x + Math.cos(yaw) * .16 * side, z: z - Math.sin(yaw) * .16 * side, yaw };
@@ -5684,7 +5687,7 @@ function surfaceTick(f, dt) {
   for (const d of DECALS) { const c = d.m.material.color; if (c.b > c.r + .2 && d.m.position.distanceTo(foot) < d.m.scale.x * .9) { f.wetT = 2.5; for (let k = 0; k < 10; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-2, 2), R(2, 4), R(-2, 2)), COL.ice, R(.08, .16), .45, 12); shock(foot.clone(), 0x9fdcff, 1.3, .5); break; }
   }
   const wet = f.wetT > 0, ice = onIce(f), col = wet ? 0x2a3440 : PRINTCOL[key];
-  if (col != null && !(ice && !wet) && !f.travK) addPrint(f.pos.x, f.pos.z, f.yaw, f.stepSide, col);
+  const pc = col != null && !(ice && !wet) && !f.travK ? col : null; f._prC = pc; f._prT = .6; if (pc != null && !f._prFoot) addPrint(f.pos.x, f.pos.z, f.yaw, f.stepSide, pc); // fighters with feet leave each print where that foot actually comes down (in the motion code); this is the fallback
   if (FXK < .6 && Math.random() > FXK) return;
   if (key === 'sand') for (let k = 0; k < 5; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.sand, R(.15, .3), .5, 3, .6, 1.5);
   else if (key === 'water') { if (ice) { for (let k = 0; k < 4; k++) glow.emit(foot.clone().add(rv(.3, 0)), rv(1.2, .6), COL.ice, R(.05, .1), .4, 4); if (f.stepSide > 0) shock(foot.clone(), 0xbfeaff, 1.1, .6); } else for (let k = 0; k < 4; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.8, .8), R(.6, 1.4), R(-.8, .8)), COL.air, R(.1, .22), .55, 3, .8, 1); }
