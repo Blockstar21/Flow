@@ -3085,6 +3085,14 @@ function breakFree(f, b, dt, busy) { f._bfT -= dt; if (busy || !f.alive) { f._bf
   b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), fw = _cp1.set(0, 0, 1).applyQuaternion(q);
   BONE_W = .85 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).addScaledVector(up, .35).addScaledVector(fw, .1).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-1).addScaledVector(up, .35).addScaledVector(fw, .1).normalize()); BONE_W = 1;
   rotW(styleBones(b).sp1, sd, -.12 * w); }
+// blinded by a flash or swallowed by darkness: a forearm comes up across the eyes, the head turns down and away, and the other hand reaches out in front to feel the way
+function blindPose(f, b, dt, busy) {
+  const on = f.blind > 0 && f.alive && !busy; f._blW = (f._blW || 0) + ((on ? 1 : 0) - (f._blW || 0)) * (1 - Math.exp(-dt * (on ? 14 : 5))); const w = f._blW; if (w < .02) return;
+  const B = b.bones, sb = styleBones(b); if (!B.rArm || !B.rFore || !B.lArm) return; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  BONE_W = .9 * w; pointBone(B.rArm, B.rFore, _cp3.copy(fw).multiplyScalar(.55).addScaledVector(up, .35).addScaledVector(sd, -.45).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(sd).multiplyScalar(.95).addScaledVector(up, .12).addScaledVector(fw, .1).normalize());
+  BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(.8).addScaledVector(sd, .35).addScaledVector(up, -.25).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(fw).addScaledVector(up, -.05).normalize()); BONE_W = 1;
+  rotW(sb.neck, sd, .2 * w); rotW(sb.neck, up, .25 * w); rotW(sb.sp1, sd, -.06 * w);
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4157,6 +4165,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm) blindPose(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.hangT > 0);
       if (b.bones.rArm && this._bfT > 0) breakFree(this, b, dt, posing || cheer0);
       if (b.bones.rArm) rootStruggle(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0);
       if (b.bones.rArm) chillShiver(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0 || this.root > 0);
