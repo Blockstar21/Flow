@@ -3091,6 +3091,13 @@ function blindPose(f, b, dt, busy) {
   BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(.8).addScaledVector(sd, .35).addScaledVector(up, -.25).normalize()); pointBone(B.lFore, B.lHand, _cp4.copy(fw).addScaledVector(up, -.05).normalize()); BONE_W = 1;
   rotW(sb.neck, sd, .2 * w); rotW(sb.neck, up, .25 * w); rotW(sb.sp1, sd, -.06 * w);
 }
+// shocked: the current locks the body for a moment, arms jerked stiff from the sides, the chest and head twitching in hard little spasms, with sparks crawling over the limbs
+function shockJolt(f, b, dt) { f._shT -= dt; if (!f.alive) { f._shT = 0; return; } const w = Math.min(1, f._shT / .2), B = b.bones, sb = styleBones(b), t = GT.value;
+  b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  const j = (a, b2) => (Math.sin(t * a) > .3 ? 1 : -1) * (.6 + .4 * Math.sin(t * b2));
+  rotW(sb.sp2, fw, .07 * w * j(53, 17)); rotW(sb.neck, sd, .12 * w * j(61, 23)); rotW(sb.sp1, sd, -.06 * w * j(47, 29));
+  BONE_W = .5 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.7).addScaledVector(up, -.55 + .12 * j(71, 13)).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(sd).multiplyScalar(-.7).addScaledVector(up, -.55 + .12 * j(67, 19)).normalize()); BONE_W = 1;
+  if (!REPLAY && Math.random() < dt * (FXK < .6 ? 14 : 30)) { const src = [B.lHand, B.rHand, sb.neck, sb.lFoot, sb.rFoot][Math.floor(Math.random() * 5)]; if (src) { const p = src.getWorldPosition(new V3()); for (let i = 0; i < 3; i++) glow.emit(p.clone().add(rv(.08, .08)), rv(2, 2), C(i ? 0xfff3a0 : 0xffffff), R(.06, .1), R(.08, .14), 0, 1); } } }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -3799,7 +3806,7 @@ class F {
       if (a && a.launch && this.burrow <= 0) { this.vy = Math.max(this.vy, 10.5); this.launched = 1.4; this.jug = 0; popNum(this.pos.clone().add(new V3(0, 2.6, 0)), 'Launched!', '#ffd27a'); }
       else if (this.launched > 0 && !this.grounded) { this.jug = (this.jug || 0) + 1; this.vy = Math.max(this.vy, this.jug < 5 ? 5.5 : 0); this.launched = this.jug < 5 ? 1 : 0; this.kb.multiplyScalar(.35); if (this.jug >= 2) popNum(this.pos.clone().add(new V3(0, 3, 0)), (this.jug + 1) + ' hit air combo', '#ffb347'); }
     }
-    if (a && a.fx === 'shock') { this.root = Math.max(this.root, .3); this.slow = Math.max(this.slow, .8); }
+    if (a && a.fx === 'shock') { this.root = Math.max(this.root, .3); this.slow = Math.max(this.slow, .8); this._shT = .55; }
     if (a && a.fx === 'freeze') this.rootK = rootKOf(a);
     if (a && a.fx === 'freeze') { this.slow = 1.8; this.chill = (this.chillT > 0 ? this.chill : 0) + 1; this.chillT = 3; if (this.chill >= 3 || a.root) { this.root = a.root || 1.2; this.chill = 0; } }
     if (dmg >= 1) popNum(this.pos.clone().add(new V3(R(-.4, .4), 2.2, 0)), Math.round(dmg) + (tm > 1 ? '!' : ''), tm > 1 ? '#ffb347' : tm < 1 ? '#bbb' : src && src.kind === 'local' ? '#ffd27a' : this.kind === 'local' ? '#ff8a80' : '#fff', Math.min(2.1, .8 + dmg / 22 + (tm > 1 ? .35 : 0) + (a && (a.ult || a.fin) ? .3 : 0)));
@@ -4163,6 +4170,7 @@ class F {
       if (this.pivotT > 0 && this.grounded && b.bones.rArm && !posing) pivotPose(this, b);
       if (b.bones.rArm) wallBrush(this, b, dt, posing || guarding);
       if (b.bones.rArm) brushOff(this, b, dt, posing || guarding);
+      if (b.bones.rArm && this._shT > 0) shockJolt(this, b, dt);
       if (b.bones.rArm) blindPose(this, b, dt, posing || guarding || casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.hangT > 0);
       if (b.bones.rArm && this._bfT > 0) breakFree(this, b, dt, posing || cheer0);
       if (b.bones.rArm) rootStruggle(this, b, dt, posing || cheer0 || this.knockT > 0 || this.launched > 0);
