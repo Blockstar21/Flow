@@ -3495,7 +3495,7 @@ function slidePose(f, b) {
   if (sb.sp1) rotW(sb.sp1, side, .3 * e); if (sb.neck) rotW(sb.neck, side, .15 * e);
   const trail = _cp3.set(0, -1, 0).addScaledVector(fwd, -.45).addScaledVector(side, -.55).normalize(), lead = _cp4.copy(fwd).multiplyScalar(.85).addScaledVector(side, .35).add(_cp5.set(0, .15, 0)).normalize();
   BONE_W = e; pointBone(B.rArm, B.rFore, trail); pointBone(B.rFore, B.rHand, trail); pointBone(B.lArm, B.lFore, lead); pointBone(B.lFore, B.lHand, lead); BONE_W = 1;
-  if (e > .6 && B.rHand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = B.rHand.getWorldPosition(_cp5).setY((f.floor || 0) + .05); dust.emit(hp, new V3(R(-.4, .4) - f.hv.x * .05, R(.2, .6), R(-.4, .4) - f.hv.z * .05), COL.dirt2, R(.12, .24), R(.3, .45), 0, .55, 1); if (Math.random() < .3) glow.emit(hp.clone(), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.fire2, R(.02, .04), R(.1, .2), 9); } // the trailing hand drags along the ground, fingers scraping up grit and the odd spark
+  if (e > .6 && B.rHand && !REPLAY && Math.random() < (FXK < .6 ? .5 : 1)) { const hp = B.rHand.getWorldPosition(_cp5).setY((f.floor || 0) + .05); dust.emit(hp, new V3(R(-.4, .4) - f.hv.x * .05, R(.2, .6), R(-.4, .4) - f.hv.z * .05), COL.dirt2, R(.12, .24), R(.3, .45), 0, .55, 1); if (PR(.3)) glow.emit(hp.clone(), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.fire2, R(.02, .04), R(.1, .2), 9); } // the trailing hand drags along the ground, fingers scraping up grit and the odd spark
 }
 // gliding: arms spread wide like wings with a slow sway, body tipped forward and legs trailing together
 function glidePose(f, b) {
@@ -4255,7 +4255,7 @@ class F {
           this.hv.x -= n.x * (dn + 2); this.hv.z -= n.z * (dn + 2);
           this.vy = Math.max(this.vy, this.wallRun > .45 ? 1.2 : -2.5); this.wallT = .3;
           if (this.wrBudget <= 0 || this.mv.lengthSq() < .05) this.wallRun = 0;
-          if (Math.random() < .6) dust.emit(this.pos.clone().addScaledVector(n, -.45).add(rv(.15, .2)), n.clone().multiplyScalar(1.2).add(new V3(0, .4, 0)), COL.dirt2, R(.2, .4), .35, 0, .6, 1);
+          if (PR(.6)) dust.emit(this.pos.clone().addScaledVector(n, -.45).add(rv(.15, .2)), n.clone().multiplyScalar(1.2).add(new V3(0, .4, 0)), COL.dirt2, R(.2, .4), .35, 0, .6, 1);
         }
       }
       // wall slide: hold toward a wall in the air and you grip it, sliding down slowly with sparks and dust, ready to wall jump off
@@ -4265,14 +4265,14 @@ class F {
           this.vy = Math.max(this.vy, was ? -3.4 : this.vy * .35); this.hv.multiplyScalar(Math.exp(-6 * dt)); this.kb.multiplyScalar(Math.exp(-6 * dt));
           if (!was) { for (let k = 0; k < 8; k++) dust.emit(this.pos.clone().setY(this.pos.y + 1.2).addScaledVector(n, -.45).add(rv(.2, .3)), n.clone().multiplyScalar(1.5).add(new V3(0, .6, 0)), COL.dirt2, R(.25, .45), .4, 0, .6, 1); if (this.kind === 'local') { const L = locals.find(l => l.f === this); if (L) callout(L, 'Wall slide'); } }
           this._wsD = (this._wsD || 0) + Math.max(0, -this.vy) * dt; if (!was) this._wsD = .3; if (this._wsD > .42 && !REPLAY) { this._wsD = 0; wallScrape(this, n); }
-          if (Math.random() < .55) dust.emit(this.pos.clone().setY(this.pos.y + R(.2, 1.4)).addScaledVector(n, -.42).add(rv(.12, 0)), n.clone().multiplyScalar(.8).add(new V3(0, 1.1, 0)), COL.dirt2, R(.18, .32), .35, 0, .6, 1);
+          if (PR(.55)) dust.emit(this.pos.clone().setY(this.pos.y + R(.2, 1.4)).addScaledVector(n, -.42).add(rv(.12, 0)), n.clone().multiplyScalar(.8).add(new V3(0, 1.1, 0)), COL.dirt2, R(.18, .32), .35, 0, .6, 1);
           { const wk = WALL_FX[MAPK] || 'spark', q = this.pos.clone().setY(this.pos.y + R(.15, .5)).addScaledVector(n, -.4); // what scrapes off under the hands and feet depends on what the wall is made of
-            if (wk === 'spark') { if (Math.random() < .3) glow.emit(q, n.clone().multiplyScalar(2).add(rv(1, 1.5)), COL.fire2, R(.04, .08), R(.15, .3), 9); }
-            else if (wk === 'metal') { if (Math.random() < .6) glow.emit(q, n.clone().multiplyScalar(2.4).add(rv(1.4, 2)), Math.random() < .5 ? COL.fire2 : COL.bolt, R(.03, .07), R(.18, .34), 14); }
-            else if (wk === 'frost') { if (Math.random() < .5) glow.emit(q, n.clone().multiplyScalar(1.2).add(rv(.6, .8)), COL.ice, R(.05, .1), R(.3, .5), 2); if (Math.random() < .3) dust.emit(q.clone(), n.clone().add(new V3(0, .8, 0)), COL.ice2, R(.15, .28), .5, 0, .5, 1); }
-            else if (wk === 'wood') { if (Math.random() < .45) dust.emit(q, n.clone().multiplyScalar(1.4).add(rv(.6, 1.2)), COL.splinter || (COL.splinter = C(0x8a6440)), R(.05, .09), R(.35, .5), 14, 1, 0); }
-            else if (wk === 'leaf') { if (Math.random() < .35) dust.emit(q.clone().setY(this.pos.y + R(.6, 1.6)), n.clone().add(rv(.6, .3)), COL.leafy || (COL.leafy = C(0x4f8a2e)), R(.08, .14), R(.6, .9), 2.5, 1, 0); }
-            else if (wk === 'sand') { if (Math.random() < .5) dust.emit(q, n.clone().multiplyScalar(.6).add(new V3(0, -.4, 0)), COL.dirt2, R(.12, .24), R(.4, .6), 8, .7, .6); } }
+            if (wk === 'spark') { if (PR(.3)) glow.emit(q, n.clone().multiplyScalar(2).add(rv(1, 1.5)), COL.fire2, R(.04, .08), R(.15, .3), 9); }
+            else if (wk === 'metal') { if (PR(.6)) glow.emit(q, n.clone().multiplyScalar(2.4).add(rv(1.4, 2)), Math.random() < .5 ? COL.fire2 : COL.bolt, R(.03, .07), R(.18, .34), 14); }
+            else if (wk === 'frost') { if (PR(.5)) glow.emit(q, n.clone().multiplyScalar(1.2).add(rv(.6, .8)), COL.ice, R(.05, .1), R(.3, .5), 2); if (PR(.3)) dust.emit(q.clone(), n.clone().add(new V3(0, .8, 0)), COL.ice2, R(.15, .28), .5, 0, .5, 1); }
+            else if (wk === 'wood') { if (PR(.45)) dust.emit(q, n.clone().multiplyScalar(1.4).add(rv(.6, 1.2)), COL.splinter || (COL.splinter = C(0x8a6440)), R(.05, .09), R(.35, .5), 14, 1, 0); }
+            else if (wk === 'leaf') { if (PR(.35)) dust.emit(q.clone().setY(this.pos.y + R(.6, 1.6)), n.clone().add(rv(.6, .3)), COL.leafy || (COL.leafy = C(0x4f8a2e)), R(.08, .14), R(.6, .9), 2.5, 1, 0); }
+            else if (wk === 'sand') { if (PR(.5)) dust.emit(q, n.clone().multiplyScalar(.6).add(new V3(0, -.4, 0)), COL.dirt2, R(.12, .24), R(.4, .6), 8, .7, .6); } }
         } }
       if (this.blocking) { this.flow = Math.max(0, this.flow - 4 * dt); this.flowT = Math.max(this.flowT, .3); if (this.flow <= 0 || this.burrow > 0 || !this.alive) this.blocking = false; }
       if (this.kind === 'bot') { this.botBlock -= dt; this.blocking = this.botBlock > 0 && this.flow > 5; }
@@ -4321,12 +4321,12 @@ class F {
       if (this.hitDir) { const ry = b.g.rotation.y, d = this.hitDir, lz = d.x * Math.sin(ry) + d.z * Math.cos(ry), lx = d.x * Math.cos(ry) - d.z * Math.sin(ry); b.g.rotation.x += t * lz; b.g.rotation.z -= t * lx * .8; }
       else b.g.rotation.x -= t; } blobTick(this);
     travTick(this, dt); surfaceTick(this, dt);
-    if (this.slideT > 0) { { const u = Math.max(0, Math.min(1, (.6 - this.slideT) / .2, this.slideT / .14)); b.g.position.y -= .45 * u * u * (3 - 2 * u); } /* the body drops into the slide and rises out of it instead of snapping down and popping back up */ if (Math.random() < .7) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); if (!REPLAY && this.alive && b.bones.rArm) { const sp = Math.hypot(this.hv.x, this.hv.z); if (sp > 2.5 && Math.random() < (FXK < .6 ? .5 : 1)) { const fx = this.hv.x / sp, fz = this.hv.z / sp, fp = this.pos.clone().setY((this.floor || 0) + .08).add(_cp5.set(fx * .55, 0, fz * .55)), kd = Math.min(1, sp / 9);
+    if (this.slideT > 0) { { const u = Math.max(0, Math.min(1, (.6 - this.slideT) / .2, this.slideT / .14)); b.g.position.y -= .45 * u * u * (3 - 2 * u); } /* the body drops into the slide and rises out of it instead of snapping down and popping back up */ if (PR(.7)) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.3, 0)), rv(1.2, .8), COL.dirt2, R(.3, .6), .4, 0, .6, 1); if (!REPLAY && this.alive && b.bones.rArm) { const sp = Math.hypot(this.hv.x, this.hv.z); if (sp > 2.5 && Math.random() < (FXK < .6 ? .5 : 1)) { const fx = this.hv.x / sp, fz = this.hv.z / sp, fp = this.pos.clone().setY((this.floor || 0) + .08).add(_cp5.set(fx * .55, 0, fz * .55)), kd = Math.min(1, sp / 9);
         if (MAPK === 'metal') { for (let k = 0; k < 2; k++) glow.emit(fp.clone().add(rv(.1, 0)), new V3(fx * R(2, 4.5) + fz * R(-2, 2), R(.6, 2.2), fz * R(2, 4.5) - fx * R(-2, 2)).multiplyScalar(kd), k ? COL.fire2 : COL.bolt, R(.03, .06), R(.2, .35), 14); }
-        else if (MAPK === 'fire') { if (Math.random() < .5) glow.emit(fp.clone(), new V3(fx * R(1, 2.5), R(1, 2.5), fz * R(1, 2.5)), COL.ember, R(.04, .08), R(.3, .5), -1); }
+        else if (MAPK === 'fire') { if (PR(.5)) glow.emit(fp.clone(), new V3(fx * R(1, 2.5), R(1, 2.5), fz * R(1, 2.5)), COL.ember, R(.04, .08), R(.3, .5), -1); }
         else if (MAPK === 'water' || MAPK === 'thor') { for (let k = 0; k < 2; k++) glow.emit(fp.clone().add(rv(.12, 0)), new V3(fx * R(1.5, 3) + fz * R(-1.5, 1.5), R(.4, 1.4), fz * R(1.5, 3) - fx * R(-1.5, 1.5)).multiplyScalar(kd), COL.ice, R(.04, .08), R(.3, .5), 6); }
         else if (MAPK === 'sea' || WX === 'storm') { for (let k = 0; k < 2; k++) glow.emit(fp.clone().add(rv(.12, 0)), new V3(fx * R(1, 2) + fz * R(-2.5, 2.5), R(1.5, 3), fz * R(1, 2) - fx * R(-2.5, 2.5)).multiplyScalar(kd), COL.foam, R(.04, .08), R(.3, .45), 14); }
-        for (const sd of [-1, 1]) if (Math.random() < .6) dust.emit(fp.clone().add(_cp6.set(fz * sd * .2, 0, -fx * sd * .2)), new V3(fz * sd * R(1.5, 3) + fx * R(.6, 1.6), R(.5, 1.3), -fx * sd * R(1.5, 3) + fz * R(.6, 1.6)).multiplyScalar(kd), COL.dirt2, R(.2, .38), R(.35, .5), 2, .6, 1.2); } } } // the leading heels push a bow wave of the ground out to both sides as the slide carves along, with sparks off the forge plates, ice off the frozen lagoon and fjord, spray off flooded stone and embers off the caldera
+        for (const sd of [-1, 1]) if (PR(.6)) dust.emit(fp.clone().add(_cp6.set(fz * sd * .2, 0, -fx * sd * .2)), new V3(fz * sd * R(1.5, 3) + fx * R(.6, 1.6), R(.5, 1.3), -fx * sd * R(1.5, 3) + fz * R(.6, 1.6)).multiplyScalar(kd), COL.dirt2, R(.2, .38), R(.35, .5), 2, .6, 1.2); } } } // the leading heels push a bow wave of the ground out to both sides as the slide carves along, with sparks off the forge plates, ice off the frozen lagoon and fjord, spray off flooded stone and embers off the caldera
     if (this.sprint && this.grounded && Math.random() < .35) dust.emit(this.pos.clone().setY((this.floor || 0) + .1).add(rv(.25, 0)), rv(.6, .6), COL.dirt2, R(.25, .45), .35, 0, .5, 1);
     this.animate(dt, speedNow); armSmooth(this, dt);
     gearTick(this, dt, speedNow);
@@ -4631,7 +4631,7 @@ function ultFx(o, a) {
     ULTFX.push({ g, t: 0, life: .95, up(u, k) {
       const e = 1 - Math.pow(1 - Math.min(1, k / .8), 3), r = 1 + (a.rad - 1) * e, sc = k > .8 ? (1 - k) / .2 : 1;
       for (const b of bl) { const ang = b.a0 + b.dir * (k * 7); b.m.position.set(Math.cos(ang) * r, b.h, Math.sin(ang) * r); b.m.rotation.set(Math.sin(ang) * .25, u.t * 40 * b.dir, 0); b.m.scale.setScalar(sc * (1.5 - (b.h - .9) / .7 * .2));
-        if (Math.random() < .35) glow.emit(b.m.getWorldPosition(new V3()), rv(2, 1), Math.random() < .5 ? COL.light2 || COL.bolt : COL.ice, R(.15, .3), .2); }
+        if (PR(.35)) glow.emit(b.m.getWorldPosition(new V3()), rv(2, 1), Math.random() < .5 ? COL.light2 || COL.bolt : COL.ice, R(.15, .3), .2); }
     } });
   } else if (a.vis === 'plant') { // overgrowth: thick roots burst out of the ground in every direction, hold, then sink back
     const n = 16, roots = []; for (let k = 0; k < n; k++) { const ang = k / n * 6.283 + R(-.15, .15), len = a.rad * R(.85, 1.08), th = R(.8, 1.25);
@@ -6427,7 +6427,7 @@ function surfaceTick(f, dt) {
   else if (key === 'earth' || key === 'air') for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.5, .5), R(.3, .8), R(-.5, .5)), COL.dirt2, R(.15, .3), .4, 0, .5, 1.5);
   else if (key === 'shadow') for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.18, 0)), new V3(R(-.4, .4), R(.3, .7), R(-.4, .4)), COL._shM || (COL._shM = C(0x2a2038)), R(.25, .4), R(.6, .9), -.4, .45, 1.8); /* steps in the shadow realm stir up curls of dark mist */
   else if (key === 'light') for (let k = 0; k < 3; k++) glow.emit(foot.clone().add(rv(.2, .03)), new V3(R(-.5, .5), R(.6, 1.6), R(-.5, .5)), COL._liG || (COL._liG = C(0xfff0b8)), R(.03, .06), R(.4, .7), -.6); /* on the realm of light each step shakes off a few glints */
-  else if (key === 'metal') { for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.5, .5), R(.3, .7), R(-.5, .5)), COL._mtG || (COL._mtG = C(0x8a8c90)), R(.12, .2), .4, 2, .45, 1.2); if (Math.random() < .3) glow.emit(foot.clone(), new V3(R(-1.5, 1.5), R(1, 2), R(-1.5, 1.5)), SPARK, R(.02, .04), R(.15, .25), 14); } /* metal deck: a little grey grit and now and then a spark off a boot plate */
+  else if (key === 'metal') { for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.5, .5), R(.3, .7), R(-.5, .5)), COL._mtG || (COL._mtG = C(0x8a8c90)), R(.12, .2), .4, 2, .45, 1.2); if (PR(.3)) glow.emit(foot.clone(), new V3(R(-1.5, 1.5), R(1, 2), R(-1.5, 1.5)), SPARK, R(.02, .04), R(.15, .25), 14); } /* metal deck: a little grey grit and now and then a spark off a boot plate */
   else if (key === 'zeus' || key === 'thor' || key === 'temple') for (let k = 0; k < 2; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.5, .5), R(.3, .7), R(-.5, .5)), COL._mbD || (COL._mbD = C(0xd8d0c0)), R(.12, .22), .45, 2, .4, 1.3); /* marble and stone plazas give up a pale puff of dust */
 }
 // Lava reacts to impacts in the Fire realm; ice cracks under heavy hits in the Water realm
@@ -6769,7 +6769,7 @@ function popAt(p, t, c) { if (locals.some(L => L.f.pos.distanceTo(p) < 30)) popN
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const p = projs[i], a = p.a;
-    if (p.rise > 0) { p.rise -= dt; p.pos.lerpVectors(p.riseTo, p.riseFrom, Math.max(0, p.rise) / .14); p.m.position.copy(p.pos); if (Math.random() < .6) dust.emit(p.pos.clone().add(rv(.4, 0)), rv(1.5, 2), COL.dirt, R(.3, .6), .5, 9); continue; }
+    if (p.rise > 0) { p.rise -= dt; p.pos.lerpVectors(p.riseTo, p.riseFrom, Math.max(0, p.rise) / .14); p.m.position.copy(p.pos); if (PR(.6)) dust.emit(p.pos.clone().add(rv(.4, 0)), rv(1.5, 2), COL.dirt, R(.3, .6), .5, 9); continue; }
     p.t += dt; p.life -= dt;
     if (a.ret) { // the hammer flies back to the thrower's hand, hitting again on the way
       if (!p.back && p.t > a.life * .45) { p.back = true; p.hit.clear(); }
@@ -6780,17 +6780,17 @@ function updateProjs(dt) {
     p.m.position.copy(p.pos);
     { const hh = p.m.children[0]; if (hh && hh.isSprite) hh.scale.setScalar(hh.userData.s * Math.min(1, p.t * 5)); }
     const sh = a.shape;
-    if (sh === 'rock') { p.m.rotation.x += dt * 8; p.m.rotation.z += dt * 5; if (Math.random() < .5) dust.emit(p.pos, rv(.5), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
+    if (sh === 'rock') { p.m.rotation.x += dt * 8; p.m.rotation.z += dt * 5; if (PR(.5)) dust.emit(p.pos, rv(.5), COL.dirt2, R(.3, .6), .4, 0, .6, 1); }
     else if (sh === 'fire') { const h = p.m.children[0]; if (h && h.isSprite) h.scale.setScalar(h.userData.s * Math.min(1, p.t * 5)); for (let k = 0; k < (a.k === 'spread' ? 1 : 3); k++) glow.emit(p.pos, rv(.8), k ? COL.fire : COL.fire2, R(.5, .9), R(.15, .3)); }
     else if (sh === 'spikeline') { p.pos.y = 0; p.m.position.y = 0; p.spT = (p.spT || 0) - dt; if (p.spT <= 0) { p.spT = .04; const side = new V3(p.vel.z, 0, -p.vel.x).normalize(); for (let k = 0; k < 2; k++) { const sp = new THREE.Mesh(pGeo.spike, pMat.rock); sp.position.copy(p.pos).addScaledVector(side, R(-.7, .7)).setY(-1.2); const sc = (a.big || 1) * R(.7, 1.2); sp.scale.set(sc, sc * R(.8, 1.4), sc); sp.rotation.set(R(-.3, .3), R(0, 6), R(-.3, .3)); sp.castShadow = true; scene.add(sp); spikes.push({ m: sp, t: 0, life: R(.5, .8) }); } burst(p.pos.clone().setY(.2), 'rock', 2); } }
     else if (sh === 'gust') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); for (let k = 0; k < 2; k++) dust.emit(p.pos.clone().add(new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-1.6, 1.6))), rv(.5), k ? COL.air : COL.airT, R(.3, .6), .25, 0, .22, 1.2); }
     else if (sh === 'air') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(Math.PI / 2); dust.emit(p.pos, rv(.3), COL.air, .5, .25, 0, .35, 2); }
-    else if (sh === 'thorn') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateZ(p.t * 30); if (Math.random() < .45) dust.emit(p.pos.clone(), rv(.8), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.12, .22), R(.25, .4), 3, .9); }
-    else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .6) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
+    else if (sh === 'thorn') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateZ(p.t * 30); if (PR(.45)) dust.emit(p.pos.clone(), rv(.8), Math.random() < .5 ? COL.leaf : COL.leaf2, R(.12, .22), R(.25, .4), 3, .9); }
+    else if (sh === 'ice') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (PR(.6)) glow.emit(p.pos, rv(.3), COL.ice, .25, .3, 3); }
     else if (sh === 'bolt') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); for (let k = 0; k < 2; k++) glow.emit(p.pos.clone().add(rv(.15)), rv(1.5), k ? COL.bolt : COL.bolt2, R(.2, .4) * (a.big || 1), R(.08, .18)); }
-    else if (sh === 'hammer') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(p.t * 22); if (Math.random() < .8) glow.emit(p.pos.clone().add(rv(.3)), rv(2), Math.random() < .5 ? COL.ice : COL.bolt, R(.15, .3) * (a.big || 1), R(.08, .16)); if (Math.random() < .08) boltLine(p.pos.clone(), p.pos.clone().add(rv(1.6)), .08, .3); }
-    else if (sh === 'trident') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .5) dust.emit(p.pos, rv(.3), COL.sea, .25, .3, 4); }
-    else if (sh === 'dolphin') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (Math.random() < .7) dust.emit(p.pos, rv(.4), Math.random() < .5 ? COL.sea : COL.foam, R(.2, .4), .4, 10); }
+    else if (sh === 'hammer') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); p.m.rotateX(p.t * 22); if (PR(.8)) glow.emit(p.pos.clone().add(rv(.3)), rv(2), Math.random() < .5 ? COL.ice : COL.bolt, R(.15, .3) * (a.big || 1), R(.08, .16)); if (Math.random() < .08) boltLine(p.pos.clone(), p.pos.clone().add(rv(1.6)), .08, .3); }
+    else if (sh === 'trident') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (PR(.5)) dust.emit(p.pos, rv(.3), COL.sea, .25, .3, 4); }
+    else if (sh === 'dolphin') { p.m.lookAt(tmp.copy(p.pos).add(p.vel)); if (PR(.7)) dust.emit(p.pos, rv(.4), Math.random() < .5 ? COL.sea : COL.foam, R(.2, .4), .4, 10); }
     else if (sh === 'tsunami') { p.pos.y = 0; p.m.position.y = 0; const k = Math.min(1, p.t * 3) * Math.min(1, p.life * 2); p.m.scale.set(1, k, 1); for (let j = 0; j < 4; j++) { const side = new V3(p.vel.z, 0, -p.vel.x).normalize().multiplyScalar(R(-6, 6)); dust.emit(p.pos.clone().add(side).setY(R(3, 4.5) * k), rv(2, 2), Math.random() < .6 ? COL.foam : COL.sea, R(.4, .9), .6, 8, .8); } }
     else if (sh === 'tornado') {
       p.pos.y = 0; p.m.position.y = 0; p.m.rotation.y += dt * 12;
@@ -6841,7 +6841,7 @@ function updateProjs(dt) {
     const rise = Math.min(1, w.t / .25), sink = Math.min(1, Math.max(0, w.life) / .4);
     w.m.position.y = -w.h * (1 - Math.min(rise, sink));
     if (w.mat === 'sea' && Math.random() < .6) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), w.h * Math.min(1, w.t / .25), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), rv(1, 2), COL.foam, R(.2, .4), .5, 8);
-    if (w.mat === 'air') { if (Math.random() < .5) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
+    if (w.mat === 'air') { if (PR(.5)) dust.emit(w.p.clone().add(new V3(Math.cos(w.yaw) * R(-w.w / 2, w.w / 2), R(0, w.h), -Math.sin(w.yaw) * R(-w.w / 2, w.w / 2))), new V3(0, 4, 0), COL.air, R(.3, .6), .5, 0, .5); }
     if (w.life <= 0) { scene.remove(w.m); if (w.m.geometry) w.m.geometry.dispose(); walls.splice(i, 1); }
   }
 }
@@ -8592,12 +8592,15 @@ function css(el, k, v) { const c = _dcOf(el); if (c[k] !== v) { c[k] = v; el.sty
 function cssV(el, k, v) { const c = _dcOf(el); if (c[k] !== v) { c[k] = v; el.style.setProperty(k, v); } }
 function cssPct(el, v) { css(el, 'width', Math.round(Math.max(0, v) * 2) / 2 + '%'); }
 function tog(el, k, on) { const c = _dcOf(el), key = 'c:' + k; on = !!on; if (c[key] !== on) { c[key] = on; el.classList.toggle(k, on); } }
+/* per-frame sparkle and dust chances scaled to the frame time, so wall slides, slides and flying rocks shed the same amount of dust at 30, 60 or 120 frames a second */
+var FDT = 1 / 60; function PR(p) { return Math.random() < 1 - Math.pow(1 - Math.min(p, .999), FDT * 60); }
 function frame(now) {
   if (!XR.on) requestAnimationFrame(frame);
   const realDt = Math.min(.05, (now - last) / 1000); last = now;
   netTick(realDt);
   adaptQuality(realDt);
   let dt = realDt; if (slowT > 0) { slowT -= realDt; dt *= slowK; }
+  FDT = Math.max(1e-3, dt);
   if (state === 'menu') {
     menuAng += dt * .05;
     menuCam.position.set(Math.sin(menuAng) * 30, 3.6, Math.cos(menuAng) * 30); menuCam.lookAt(0, 2.4, 0);
