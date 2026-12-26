@@ -1371,7 +1371,7 @@ const FLOORS = {
   water() { const S = 256, v = vorCells(S, 18);
     const map = texFrom(S, (x, y) => { const i = y * S + x, e = v.edge[i], n = fbm2(x * .04, y * .04), fr = Math.max(0, fbm2(x * .09 + 3, y * .09)) * 70; let r = 52 + n * 20 + fr, g = 104 + n * 24 + fr, b = 150 + n * 20 + fr * .8; if (e < 1.2) { r += 120; g += 110; b += 90; } if (Math.random() < .004) { r += 80; g += 80; b += 70; } return [Math.min(255, r), Math.min(255, g), Math.min(255, b)]; }, true, 5);
     const bump = texFrom(S, (x, y) => { const e = v.edge[y * S + x], h = e < 1.2 ? 90 : 160 + fbm2(x * .1, y * .1) * 20; return [h, h, h]; }, false, 5);
-    return { map, bump, bs: .08, rough: .12, env: 1.2, metal: .1 }; }
+    return { map, bump, bs: .08, rough: .5, env: .55, metal: .05 }; } /* wind-scoured lake ice: still glossy, but the low sun no longer burns a blinding white patch into it */
 };
 // ---------- Planar floor reflections (High graphics on desktop) ----------
 const REFL = (() => {
