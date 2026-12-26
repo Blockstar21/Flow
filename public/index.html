@@ -3458,7 +3458,7 @@ function climbPose(f, b) {
   const arms = (lA, rA, lF, rF, w) => { BONE_W = w; pointBone(B.lArm, B.lFore, lA); pointBone(B.rArm, B.rFore, rA); pointBone(B.lFore, B.lHand, lF || lA); pointBone(B.rFore, B.rHand, rF || rA); BONE_W = 1; };
   const upL = _cp3.set(0, 1, 0).addScaledVector(fwd, .32).addScaledVector(side, .12).normalize(), upR = _cp4.set(0, 1, 0).addScaledVector(fwd, .32).addScaledVector(side, -.12).normalize();
   if (f.hangT > 0) { const ht = GT.value - (f._hcS || 0), cs = Math.min(1, (f._hcV || 0) / 12) * Math.exp(-ht * 2.6) * Math.sin(ht * 7.5), sw = Math.sin(GT.value * 3.2) * .08 + cs * .55; arms(upL, upR, null, null, 1); legs(.12 + sw, .05 - sw * .7, .35 + Math.max(0, cs) * .5, .22 + Math.max(0, -cs) * .4); b.g.rotation.x += cs * .22; return; } // catching a ledge from a fall, the legs swing on under the hands like a pendulum and settle
-  const k = f.mantleT > 0 ? 1 - Math.max(0, f.mantleT) / .35 : f.climbT > 0 ? 1 - Math.max(0, f.climbT) / .6 : -1;
+  const k = f.mantleT > 0 ? 1 - Math.max(0, f.mantleT) / .35 : f.climbT > 0 && !f._mtD ? 1 - Math.max(0, f.climbT) / .6 : -1; /* once a ledge pull-up has finished, the rest of its climb time no longer restarts the pull-up pose halfway through */
   if (k >= 0) { // pull up, then press down over the edge
     const dnL = _cp5.set(0, -1, 0).addScaledVector(fwd, .45).addScaledVector(side, .3).normalize(), dnR = _cp6.set(0, -1, 0).addScaledVector(fwd, .45).addScaledVector(side, -.3).normalize(), u = sm(k / .7), w = 1 - sm((k - .75) / .25);
     arms(upL.clone().lerp(dnL, u).normalize(), upR.clone().lerp(dnR, u).normalize(), null, null, w);
@@ -4471,6 +4471,7 @@ class F {
       { const gl = this.alive && !this.grounded && this.glide && !posing && !(this.launched > 0) && !(this.hangT > 0) ? 1 : 0; this._glW = (this._glW || 0) + (gl - (this._glW || 0)) * (1 - Math.exp(-dt * 8)); if (this._glW > .01 && b.bones.rArm) glidePose(this, b); }
       if (b.bones.rArm) wallRunPose(this, b, dt, this.wallRun > 0 && !this.grounded && this.alive && !posing);
       { const ln = this.alive && this.launched > 0 && !this.grounded && !(this.flipT > 0) ? 1 : 0; this._lnW = (this._lnW || 0) + (ln - (this._lnW || 0)) * (1 - Math.exp(-dt * (ln ? 12 : 9))); if (this._lnW > .01 && b.bones.rArm) launchPose(this, b); }
+      if (this._mtD && !(this.climbT > 0) && !(this.mantleT > 0)) this._mtD = 0;
       if (b.bones.rArm && !posing && this.alive && (this.hangT > 0 || this.mantleT > 0 || this.climbT > 0 || (this.wallSlide && !this.grounded))) climbPose(this, b);
       { const sw = this.alive && this.grounded && !posing && !guarding && this.sprint && !(this.slideT > 0) && !(this.dodgeT > 0) ? (this.trav ? 1 : .7) : 0; this._sprW = (this._sprW || 0) + (sw - (this._sprW || 0)) * (1 - Math.exp(-dt * 7)); if (this._sprW > .01) sprintPose(this, b); }
       if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && !(this.heroT > 0) && b.bones.rArm) landPose(this, b); }
@@ -7084,7 +7085,7 @@ function ledgeGrab(f, top, nx, nz) {
 }
 function ledgeMantle(f) {
   f.hangT = 0; if (!f.alive) return; const n = f.hangN || new V3();
-  f.vy = Math.sqrt(2 * 32 * Math.max(.5, f.hangTop - f.pos.y + .45)); f.kb.copy(n).multiplyScalar(4.5); f.climbT = .6; f.mantleT = .35; if (!REPLAY) for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(new V3(f.pos.x - n.x * .1 + R(-.3, .3), f.hangTop + .05, f.pos.z - n.z * .1 + R(-.3, .3)), new V3(n.x * R(.3, .8), R(.4, 1), n.z * R(.3, .8)), COL.dirt2, R(.16, .28), R(.3, .45), 0, .6, 1); /* pulling up over the edge kicks a little dust off the top as the knee comes over */
+  f.vy = Math.sqrt(2 * 32 * Math.max(.5, f.hangTop - f.pos.y + .45)); f.kb.copy(n).multiplyScalar(4.5); f.climbT = .6; f.mantleT = .35; f._mtD = 1; if (!REPLAY) for (let i = 0; i < (FXK < .6 ? 3 : 6); i++) dust.emit(new V3(f.pos.x - n.x * .1 + R(-.3, .3), f.hangTop + .05, f.pos.z - n.z * .1 + R(-.3, .3)), new V3(n.x * R(.3, .8), R(.4, 1), n.z * R(.3, .8)), COL.dirt2, R(.16, .28), R(.3, .45), 0, .6, 1); /* pulling up over the edge kicks a little dust off the top as the knee comes over */
 }
 // hop chain: jump again within a moment of landing while sprinting and you keep your speed and build a little more, up to 3 hops
 function hopChain(f, L) {
