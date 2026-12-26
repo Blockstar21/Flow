@@ -3293,6 +3293,11 @@ function splatPose(f, b) { const u = 1 - Math.max(0, f.splatT) / .9, sm = x => x
   rotW(sb.sp1, ax, -.3 * hit); rotW(sb.neck, ax, -.35 * hit + .3 * sl); rotW(sb.lLeg, sd, .7 * sl); rotW(sb.rLeg, sd, .6 * sl); rotW(sb.lUp, sd, -.35 * sl); rotW(sb.rUp, sd, -.3 * sl); b.g.position.y -= .14 * sl;
   BONE_W = .85 * hit; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.9).addScaledVector(up, .35).addScaledVector(d, -.3).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(sd).multiplyScalar(-.9).addScaledVector(up, .35).addScaledVector(d, -.3).normalize());
   pointBone(B.lFore, B.lHand, _cp4.copy(sd).multiplyScalar(.6).addScaledVector(up, .75).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(sd).multiplyScalar(-.6).addScaledVector(up, .75).normalize()); BONE_W = 1; }
+// caught in a tornado: the fighter is spun round and round inside it, limbs thrown out by the whirl and the body tipping, winding down once they drop out of it
+function twisterSpin(f, b, dt) { const on = f._twT > 0 && f.alive && !f.grounded; if (f._twT > 0) f._twT -= dt; f._twW = (f._twW || 0) + ((on ? 1 : 0) - (f._twW || 0)) * (1 - Math.exp(-dt * (on ? 8 : 5))); const w = f._twW; if (w < .01) return; { const A = f._twA || 0, T2 = Math.PI * 2; f._twA = on ? A + dt * 16 : A + (Math.round(A / T2) * T2 - A) * (1 - Math.exp(-dt * 6)); }
+  const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
+  rotW(sb.hips, UP, f._twA % (Math.PI * 2)); rotW(sb.hips, fw, Math.sin(f._twA * .7) * .35 * w); rotW(sb.lUp, fw, .4 * w); rotW(sb.rUp, fw, -.4 * w);
+  BONE_W = .7 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.9).addScaledVector(up, .3).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(sd).multiplyScalar(-.9).addScaledVector(up, .3).normalize()); BONE_W = 1; }
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4386,6 +4391,7 @@ class F {
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) airSteer(this, b, dt, this._airW || 0);
+      if (b.bones.rArm && (this._twT > 0 || this._twW > .01)) twisterSpin(this, b, dt);
       if (b.bones.rArm && this.splatT > 0 && this._spD && this.alive) splatPose(this, b);
       if (b.bones.rArm) chargePose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.blocking);
       if (b.bones.rArm) blockPose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0);
@@ -6747,7 +6753,7 @@ function updateProjs(dt) {
       if (sh === 'spikeline' && f.pos.y > 2.5) continue;
       if (a.pierce) {
         const last = p.hit.has(f) ? p.hit.get(f) : -9;
-        if (p.t - last >= a.tick) { p.hit.set(f, p.t); f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); if (f.auth && a.lift) f.vy = Math.max(f.vy, a.lift); if (f.auth && a.pull) f.kb.addScaledVector(new V3(p.pos.x - f.pos.x, 0, p.pos.z - f.pos.z).normalize(), a.pull); }
+        if (p.t - last >= a.tick) { p.hit.set(f, p.t); f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); if (f.auth && a.lift) f.vy = Math.max(f.vy, a.lift); if (a.shape === 'tornado') f._twT = .6; if (f.auth && a.pull) f.kb.addScaledVector(new V3(p.pos.x - f.pos.x, 0, p.pos.z - f.pos.z).normalize(), a.pull); }
       } else { f.hurt(a.dmg, p.vel.clone().setY(0).normalize(), a.kb, p.o, a); p.direct = f; dead = true; break; }
     }
     if (dead && a.splash) { for (const f of fighters) if (f !== p.direct && f.team !== p.o.team && f.alive && f.pos.distanceTo(p.pos) < a.splash) f.hurt(a.dmg * .5, f.pos.clone().sub(p.pos).setY(0).normalize(), a.kb * .6, p.o, a); burst(p.pos, 'rock', 20); }
