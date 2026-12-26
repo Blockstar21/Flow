@@ -1734,7 +1734,7 @@ Object.assign(FLOORS, {
   // Light: white and gold crystal-marble tiles
   light() { const S = 256, G = 64; const map = texFrom(S, (x, y) => { const gx = x % G, gy = y % G; if (gx < 2 || gy < 2) return [214, 168, 84]; const cx = gx - G / 2, cy = gy - G / 2, r = Math.hypot(cx, cy); if (((x / G | 0) + (y / G | 0)) % 2 && Math.abs(r - 20) < .9) return [206, 160, 80]; const w = Math.abs(Math.sin((x - y * .5) * .03 + fbm2(x * .015, y * .015) * 5)), vein = Math.pow(1 - w, 10) * 70, cl = fbm2(x * .04, y * .04) * 10, tl = ((x / G | 0) + (y / G | 0)) % 2 ? 0 : 8; return [226 - vein + cl - tl, 218 - vein + cl - tl, 204 - vein * .7 + cl - tl * .5]; }, true, 8);
     const bump = texFrom(S, (x, y) => { const gx = x % G, gy = y % G, h = gx < 2 || gy < 2 ? 0 : 200; return [h, h, h]; }, false, 8);
-    return { map, bump, bs: .1, rough: .24, metal: .05, env: .6 }; },
+    return { map, bump, bs: .1, rough: .62, metal: 0, env: .35 }; }, /* honed rather than polished marble, so the low sun no longer burns a blinding white patch across half the floor */
   // Sand: wind-worn sandstone tiles half covered in sand
   sand() { return floorVor(256, 34, 9, (x, y, n, t) => { const dr = Math.max(0, fbm2(x * .02, y * .02) - .1) * 1.6, rp = Math.sin(x * .35 + fbm2(x * .05, y * .05) * 6) * 6 * dr, k = Math.min(1, dr); const st = [(170 + n * 14) * t, (140 + n * 12) * t, (100 + n * 10) * t], sd = [226 + rp, 192 + rp, 136 + rp * .6]; return [st[0] + (sd[0] - st[0]) * k, st[1] + (sd[1] - st[1]) * k, st[2] + (sd[2] - st[2]) * k]; }, (x, y, n) => [208 + n * 10, 172 + n * 10, 112]); },
   // Olympus: white marble with gold seams (warmer than the Air realm)
