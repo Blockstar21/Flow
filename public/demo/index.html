@@ -5744,16 +5744,23 @@ function spawnArena() {
   let cs = 0; for (const [x, z, yaw, w, h, d] of (CUR.perm || ARENA_PERM)) { if (stonePerm) walls.push(...coverSet(cs++, x, z, yaw, w, h, d || 1.6)); else walls.push(Object.assign(arenaWall(x, z, yaw, w, h, d || 1.6, ruinMat), { hp: 110, hp0: 110 })); }
   if (stonePerm && !CUR.perm) for (const sg of [-1, 1]) walls.push(...coverSet(cs++, sg * 12.3, sg * 1.9, Math.PI / 2, 3.2, 2.9, 1.2));
   spawnProps(); spawnRooms();
-  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; walls.push(wl); });
+  (CUR.shift || ARENA_SHIFT).forEach(([x, z, yaw, ph]) => { const wl = arenaWall(x, z, yaw, 7, 3.2, 1.1, stoneUp(runeMat.clone())); { const t = ruinTexFor(MAPK); if (t) wl.m.material.map = t; } wl.shift = ph; wl.k = 0; wl.h = -10; wl.m.position.y = -wl.H; runeGlyphs(wl); walls.push(wl); });
   contactAO(); causticsSet();
 }
+// rising rune walls: instead of the whole wall glowing like a block of green glass, a few carved glyphs on each face hold the light, so it reads as old stone with runes cut into it
+const RUNETEX = (() => { const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 8; x.lineWidth = 6;
+  const C = S / 2; x.beginPath(); x.arc(C, C, 46, 0, Math.PI * 2); x.stroke(); x.lineWidth = 7; x.beginPath(); x.moveTo(C, 26); x.lineTo(C, 102); x.moveTo(C, 50); x.lineTo(C - 22, 34); x.moveTo(C, 50); x.lineTo(C + 22, 34); x.moveTo(C, 78); x.lineTo(C - 20, 94); x.moveTo(C, 70); x.lineTo(C + 24, 86); x.stroke();
+  const t = new THREE.CanvasTexture(c); return t; })();
+function runeGlyphs(wl) { const col = new THREE.Color(CUR.rune || 0xffb050), n = Math.max(2, Math.round(wl.w / 2.6)); wl.runes = [];
+  for (const side of [-1, 1]) for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: RUNETEX, color: col, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    m.position.set((i - (n - 1) / 2) * (wl.w / n), wl.H * (.45 + (i % 2) * .15), side * (wl.d / 2 + .02)); if (side < 0) m.rotation.y = Math.PI; m.rotation.z = R(-.2, .2); wl.m.add(m); wl.runes.push(m); } }
 function arenaWallTick(w, dt) {
   if (!w.shift && w.shift !== 0) return;
   const T = 14, ct = state === 'play' ? roundClock : 0, ph = ((ct + w.shift) % T + T) % T;
   const want = state === 'play' && ph > 4 && ph < 11 ? 1 : 0, prevK = w.k;
   w.k += Math.sign(want - w.k) * Math.min(Math.abs(want - w.k), dt / .9);
   w.m.position.y = -w.H * (1 - w.k); w.h = w.k > .15 ? w.H * w.k : -10;
-  w.m.material.emissiveIntensity = (want ? .5 : 0) + Math.abs(want - w.k) * 1.2;
+  w.m.material.emissiveIntensity = (want ? .06 : 0) + Math.abs(want - w.k) * .3; if (w.runes) { const gl = (want ? .55 + Math.sin(GT.value * 2.4 + w.shift) * .15 : .15) + Math.abs(want - w.k) * .6; for (const r of w.runes) r.material.opacity = Math.min(1, gl); } /* the stone itself only warms faintly; the light lives in the carved runes, which flare as the wall grinds up or down */
   if (w.k !== prevK && Math.random() < dt * 20) { const s2 = Math.cos(w.yaw), c2 = Math.sin(w.yaw), off = R(-w.w / 2, w.w / 2); dust.emit(new V3(w.p.x + off * s2, .2, w.p.z - off * c2), rv(2, 2), COL.dirt2, R(.6, 1.2), .7, 0, .6, 2); }
   if ((prevK === 0 && w.k > 0) || (prevK === 1 && w.k < 1)) { sfxWall(w.p); shakeAt(w.p, .25, 10); }
 }
