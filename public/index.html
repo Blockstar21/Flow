@@ -3169,12 +3169,12 @@ function throwPose(f, b, dt) { const mx = f._thMiss ? .4 : .55; f._thT -= dt; if
   rotW(sb.sp1, up, -.5 * heave * (sw - .3)); rotW(sb.sp2, up, -.3 * heave * (sw - .3)); rotW(sb.sp1, sd, .18 * reach - .1 * heave); b.g.position.y -= .06 * reach; }
 // a parry: the lead forearm snaps across the body and sweeps the blow out to the side, the chest whipping round with it, then settles back into guard
 function parryPose(f, b, dt) { f._prT -= dt; if (!f.alive || f.knockT > 0) { f._prT = 0; return; } const u = 1 - Math.max(0, f._prT) / .35, B = b.bones, sb = styleBones(b);
-  const sw = Math.min(1, u / .3), e = sw * sw * (3 - 2 * sw), w = u < .3 ? 1 : Math.pow(1 - (u - .3) / .7, 1.5);
+  const sw = Math.min(1, u / .3), e = sw * sw * (3 - 2 * sw), w = (u < .3 ? 1 : Math.pow(1 - (u - .3) / .7, 1.5)) * (u < .08 ? (u / .08) * (u / .08) * (3 - 2 * u / .08) : 1); /* the forearm whips across from the guard over a couple of frames instead of appearing there */
   b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
   const ua = _cp3.copy(fw).multiplyScalar(.8 - .4 * e).addScaledVector(sd, -.2 + .85 * e).addScaledVector(up, .1).normalize(), fa = _cp4.copy(up).multiplyScalar(.75 - .25 * e).addScaledVector(fw, .3).addScaledVector(sd, -.3 + .7 * e).normalize();
   BONE_W = .95 * w; pointBone(B.lArm, B.lFore, ua); pointBone(B.lFore, B.lHand, fa); BONE_W = 1; rotW(sb.sp1, up, (.3 * e - .1) * w); rotW(sb.sp2, up, (.2 * e - .05) * w); }
 // winning a beam clash: both arms drive forward through the last of the push, the body lunging after them, then they pull back into stance with a sharp breath out
-function clashWin(f, b, dt) { f._cwT -= dt; if (!f.alive || f.knockT > 0) { f._cwT = 0; return; } const u = 1 - Math.max(0, f._cwT) / .6, B = b.bones, sb = styleBones(b), e = u < .2 ? 1 - Math.pow(1 - u / .2, 3) : 1, w = u < .45 ? 1 : Math.pow(1 - (u - .45) / .55, 1.6);
+function clashWin(f, b, dt) { f._cwT -= dt; if (!f.alive || f.knockT > 0) { f._cwT = 0; return; } const u = 1 - Math.max(0, f._cwT) / .6, B = b.bones, sb = styleBones(b), e = u < .2 ? 1 - Math.pow(1 - u / .2, 3) : 1, w = u < .45 ? Math.min(1, u / .06) : Math.pow(1 - (u - .45) / .55, 1.6);
   b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
   BONE_W = .9 * w; for (const [A, Fo, H, s2] of [[B.lArm, B.lFore, B.lHand, 1], [B.rArm, B.rFore, B.rHand, -1]]) { const d = _cp3.copy(fw).addScaledVector(sd, s2 * .14 * (1 - e)).addScaledVector(up, .12).normalize(); pointBone(A, Fo, d); pointBone(Fo, H, d); } BONE_W = 1;
   rotW(sb.sp1, sd, .16 * e * w); b.g.position.y -= .07 * e * w;
