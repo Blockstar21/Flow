@@ -2911,6 +2911,7 @@ const STYLE = {
 };
 const _mkP = [0, 1, 2, 3].map(() => new V3()), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion(), _sv = new V3(), _sf = new V3(), _ss = new V3();
 // rotate a bone about a world axis, keeping the animation underneath
+let _stTint = null;
 function rotW(bone, axis, ang) {
   if (!bone || !ang) return;
   _sq.setFromAxisAngle(axis, ang);
@@ -4304,7 +4305,9 @@ class F {
     if (this.haste > 0) { this.haste -= dt; if (Math.random() < dt * 20) glow.emit(this.pos.clone().add(rv(.4, .2)).setY(.3), new V3(0, .6, 0), C(0x9dff7a), R(.1, .18), .4, 0, .7); }
     if (this.vanish > 0) this.vanish -= dt; if (this.backstab > 0) this.backstab -= dt;
     { const hid = this.vanish > 0 && this.alive && this.team !== myTeam() && !(mode === 'local' && $('vs').value === 'versus'); b.g.visible = !hid || Math.random() < .03; this.hiddenNow = hid; }
-    for (const m of b.mats) { if (this.flash > 0) m.emissive.setHex(0x884444); else if (this.slow > 0) m.emissive.setHex(0x224466); else if (this.burn > 0) m.emissive.setHex(0x442200); else if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0); }
+    { const e = 1 - Math.exp(-dt * 10), fw = this.flash > 0 ? Math.min(1, this.flash / .12) : 0; this._slW = (this._slW || 0) + ((this.slow > 0 ? .8 + Math.sin(GT.value * 4) * .2 : 0) - (this._slW || 0)) * e; this._bnW = (this._bnW || 0) + ((this.burn > 0 ? .75 + Math.sin(GT.value * 9) * .25 : 0) - (this._bnW || 0)) * e; const T = _stTint || (_stTint = { f: new THREE.Color(0x884444), s: new THREE.Color(0x224466), b: new THREE.Color(0x442200) });
+      for (const m of b.mats) { if (m.userData.skinEm) m.emissive.setHex(m.userData.skinEm).multiplyScalar(m.userData.skinEmI * (.8 + Math.sin(GT.value * 3) * .2)); else if (m.userData.base) m.emissive.setHex(m.userData.base).multiplyScalar(.22); else m.emissive.setHex(0);
+        if (this._bnW > .01) m.emissive.lerp(T.b, Math.min(1, this._bnW)); if (this._slW > .01) m.emissive.lerp(T.s, Math.min(1, this._slW)); if (fw > 0) m.emissive.lerp(T.f, fw); } } /* hit flashes, chill and burning glow fade in and out (the burn flickers, the chill pulses) instead of switching the whole body's colour on and off */
     for (const k in this.shells) {
       const s = this.shells[k], on = (k === 'ice' || k === 'vine' || k === 'sandr') ? this.root > (this.launched > 0 ? .06 : 0) && this.burrow <= 0 && (this.rootK || 'ice') === k : this.armor > 0 && this.armorA && this.armorA.vis === k && this.burrow <= 0;
       const was = s.visible; s.visible = on; if (was && !on && (k === 'ice' || k === 'vine' || k === 'sandr') && this.alive && !(this.burrow > 0) && !REPLAY) shellBurst(this, k);
