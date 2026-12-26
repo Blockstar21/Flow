@@ -2004,7 +2004,7 @@ Object.assign(MAPS, {
 });
 // ---------- Sea Realm: Poseidon's sunken temple, a marble platform in a bright tropical sea ----------
 FLOORS.sea = () => { // pale sea-washed flagstones, wet in the cracks, with a few barnacle spots and shell inlays
-  return floorVor(256, 30, 9, (x, y, n, t, e) => { const b = fbm2(x * .12 + 4, y * .12) > .62 ? 1 : 0, wet = Math.max(0, 1 - e / 6) * .25; return [(196 + n * 16) * t * (1 - wet) - b * 30, (190 + n * 14) * t * (1 - wet * .8) - b * 26, (172 + n * 12) * t * (1 - wet * .5) - b * 18]; }, (x, y, n) => [40 + n * 10, 92 + n * 14, 96 + n * 12], 2.4); };
+  return floorVor(256, 30, 9, (x, y, n, t, e) => { const b = fbm2(x * .12 + 4, y * .12) > .62 ? 1 : 0, wet = Math.max(0, 1 - e / 6) * .25; return [(170 + n * 18) * t * (1 - wet) - b * 30, (164 + n * 16) * t * (1 - wet * .8) - b * 26, (146 + n * 14) * t * (1 - wet * .5) - b * 18]; } /* sea-washed stone a shade deeper, so the platform no longer reads as blown-out white */, (x, y, n) => [40 + n * 10, 92 + n * 14, 96 + n * 12], 2.4); };
 function buildSeaRealm(g) {
   const om = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0f7f96).convertSRGBToLinear(), roughness: .06, metalness: .1, envMapIntensity: 1.5 });
   om.onBeforeCompile = sh => {
