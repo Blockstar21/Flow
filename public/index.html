@@ -2111,15 +2111,16 @@ if (HI && THREE.EffectComposer) {
           gl_FragColor=vec4(c,1.);}`
     });
     motionPass.enabled = false; composer.addPass(motionPass);
-    // sun shafts: light from the sun streams past trees, ruins and fighters (desktop High graphics)
+    // sun shafts: light from the sun streams past trees, ruins and fighters (desktop High graphics); the step along each ray is capped and jittered per pixel and the shafts fade as the sun leaves the screen, so bright flames no longer smear into a staircase of hard squares
     if (!MOBILE) {
       raysPass = new THREE.ShaderPass({
         uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(.5, .8) }, uK: { value: 0 }, uTint: { value: new THREE.Color(1, .9, .7) } },
         vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uSun;uniform float uK;uniform vec3 uTint;varying vec2 vUv;
-          void main(){vec3 base=texture2D(tDiffuse,vUv).rgb;vec2 d=(vUv-uSun)*(.75/20.);vec2 t=vUv;float dec=1.;vec3 acc=vec3(0.);
+          void main(){vec3 base=texture2D(tDiffuse,vUv).rgb;vec2 dv=vUv-uSun;float L=length(dv);vec2 d=dv*min(1.,.55/max(L,1e-4))*(.75/20.);float jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec2 t=vUv-d*jit;float dec=1.;vec3 acc=vec3(0.);
             for(int i=0;i<20;i++){t-=d;vec3 s=texture2D(tDiffuse,clamp(t,0.,1.)).rgb;float l=dot(s,vec3(.2126,.7152,.0722));acc+=s*smoothstep(.75,1.5,l)*dec;dec*=.93;}
-            gl_FragColor=vec4(base+acc*uTint*uK*.09,1.);}`
+            float fade=1.-smoothstep(.75,1.6,length(uSun-.5));
+            gl_FragColor=vec4(base+acc*uTint*uK*fade*.09,1.);}`
       });
       raysPass.enabled = false; composer.addPass(raysPass);
     }
@@ -6365,7 +6366,12 @@ function surfaceTick(f, dt) {
   const wet = f.wetT > 0, ice = onIce(f), col = wet ? 0x2a3440 : PRINTCOL[key];
   const tvc = f.travK > .5 && TRAV[f.el] && !TRAV[f.el].board ? ({ bolt: 0xffe27a, fire: 0x2a1408, light: 0xfff2c4 })[TRAV[f.el].fx] : undefined; /* a thunder run or lightning streak leaves glowing yellow steps, a flame dash scorched ones, a light run bright ones */
   if (tvc === 0x2a1408 && !REPLAY) for (let k = 0; k < 3; k++) glow.emit(foot.clone().add(rv(.12, 0)), new V3(R(-.3, .3), R(.6, 1.4), R(-.3, .3)), COL.ember, R(.04, .08), R(.5, .9), -.5);
-  const pc = tvc != null ? tvc : col != null && !(ice && !wet) && !f.travK ? col : null; f._prC = pc; f._prT = .6; if (pc != null && !f._prFoot) addPrint(f.pos.x, f.pos.z, f.yaw, f.stepSide, pc); // fighters with feet leave each print where that foot actually comes down (in the motion code); this is the fallback
+  if (!REPLAY && !f.travK && (FXK >= .6 || Math.random() < .5)) { const el = f.el; /* each fighter's own element shows in their footsteps: Fire's boots leave faint scorch and a stray ember, Plant's a few petals, the storm fighters a crackle of static, Light a glint */
+    if (el === 'fire' && !wet) glow.emit(foot.clone().add(rv(.1, 0)), new V3(R(-.4, .4), R(.8, 1.8), R(-.4, .4)), COL.ember, R(.03, .06), R(.3, .5), -1);
+    else if (el === 'plant') dust.emit(foot.clone().add(rv(.12, .02)), new V3(R(-.5, .5), R(.5, 1.1), R(-.5, .5)), Math.random() < .5 ? (COL._pt1 || (COL._pt1 = C(0xf0a8c8))) : (COL._pt2 || (COL._pt2 = C(0xfff2a0))), R(.05, .08), R(.6, 1), 2.5, 1, 0);
+    else if (el === 'zeus' || el === 'thor') glow.emit(foot.clone().add(rv(.12, 0)), new V3(R(-1.2, 1.2), R(.3, 1), R(-1.2, 1.2)), el === 'zeus' ? COL.bolt : (COL._th || (COL._th = C(0xa8d8ff))), R(.02, .04), R(.1, .18), 0);
+    else if (el === 'light') glow.emit(foot.clone().add(rv(.12, .03)), new V3(R(-.3, .3), R(.5, 1.2), R(-.3, .3)), COL._liG || (COL._liG = C(0xfff0b8)), R(.03, .05), R(.4, .6), -.5); }
+  const pc = tvc != null ? tvc : f.el === 'fire' && !wet && !f.travK && col != null ? 0x1a1008 : col != null && !(ice && !wet) && !f.travK ? col : null; f._prC = pc; f._prT = .6; if (pc != null && !f._prFoot) addPrint(f.pos.x, f.pos.z, f.yaw, f.stepSide, pc); // fighters with feet leave each print where that foot actually comes down (in the motion code); this is the fallback
   if (FXK < .6 && Math.random() > FXK) return;
   if (key === 'sand') for (let k = 0; k < 5; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-1, 1), R(.5, 1.5), R(-1, 1)), COL.sand, R(.15, .3), .5, 3, .6, 1.5);
   else if (key === 'water') { if (ice) { for (let k = 0; k < 4; k++) glow.emit(foot.clone().add(rv(.3, 0)), rv(1.2, .6), COL.ice, R(.05, .1), .4, 4); if (f.stepSide > 0) shock(foot.clone(), 0xbfeaff, 1.1, .6); } else for (let k = 0; k < 4; k++) dust.emit(foot.clone().add(rv(.2, 0)), new V3(R(-.8, .8), R(.6, 1.4), R(-.8, .8)), COL.air, R(.1, .22), .55, 3, .8, 1); }
