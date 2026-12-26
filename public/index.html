@@ -5868,6 +5868,7 @@ function decalTex(kind) {
 function decal(p, col, r, life, op = .55, add = false, kind) {
   const fl = ROOMS[MAPK] ? floorAt(p.x, p.z, Math.max(0, p.y) + .3) : 0; // scorch marks and cracks land on whatever floor is under them: a platform, a step or a slab of paving, not the ground beneath it
   if (p.y > fl + 1.2) return;
+  if (!add && kind === 'crack' && (col === 0x1a140e || col === 0x1c140e || col === 0x2a2016 || col === 0x3a2a18)) col = COL.dirt2.clone().multiplyScalar(col === 0x3a2a18 ? .45 : .35).convertSRGBToLinear(); /* landing, knockdown and impact cracks take a dark shade of this arena's own ground, blue-grey in ice, near-black in lava rock, instead of one brown everywhere */
   const m = new THREE.Mesh(decGeo, new THREE.MeshBasicMaterial({ color: col, map: kind ? decalTex(kind) : null, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !add }));
   m.position.set(p.x, fl + .05 + DECALS.length * .0005, p.z); m.renderOrder = 2; m.scale.setScalar(r); m.rotation.y = R(0, 6); scene.add(m); DECALS.push({ m, t: life, max: life, op });
   if (DECALS.length > (MOBILE ? 18 : 30)) { const o = DECALS.shift(); scene.remove(o.m); o.m.material.dispose(); }
