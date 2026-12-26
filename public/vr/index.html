@@ -2176,7 +2176,11 @@ function raysTick(views) {
   if (k) raysPass.uniforms.uTint.value.copy(sun.color);
 }
 let SHF = 0;
+const _rfQ = new THREE.Quaternion(), _rfV = new V3();
+/* the team ring under each fighter stays flat on the floor beneath them, like a shadow, instead of tipping with the body through stumbles, flips and hit reactions, sinking into the floor in crouches or riding up into the air with every jump */
+function ringsFlat() { for (const f of fighters) { const b = f.body; if (!b || !b.ring || !b.g || !b.ring.visible || b.ring.parent !== b.g) continue; b.g.updateMatrixWorld(true); b.g.getWorldQuaternion(_rfQ).invert(); b.ring.quaternion.copy(_rfQ); b.ring.position.copy(b.g.worldToLocal(_rfV.set(f.pos.x, (f.floor || 0) + .03, f.pos.z))); const h = Math.max(0, f.pos.y - (f.floor || 0)); b.ring.material.opacity = .55 / (1 + h * .25); } }
 function drawViews(views) {
+  ringsFlat();
   if (XR.on) { renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.render(scene, XR.cam); return; }
   { const n = performance.now(); MBDT = MBT ? (n - MBT) / 1000 : .016; MBT = n; }
   // when the frame rate is struggling, refresh the sun's shadows every other frame instead of every frame
