@@ -3300,6 +3300,16 @@ function twisterSpin(f, b, dt) { const on = f._twT > 0 && f.alive && !f.grounded
   const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q);
   rotW(sb.hips, UP, f._twA % (Math.PI * 2)); rotW(sb.hips, fw, Math.sin(f._twA * .7) * .35 * w); rotW(sb.lUp, fw, .4 * w); rotW(sb.rUp, fw, -.4 * w);
   BONE_W = .7 * w; pointBone(B.lArm, B.lFore, _cp3.copy(sd).multiplyScalar(.9).addScaledVector(up, .3).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(sd).multiplyScalar(-.9).addScaledVector(up, .3).normalize()); BONE_W = 1; }
+/* hop chain: each chained sprint hop opens into a long running bound, the lead knee driven high and the trail leg stretched out behind, the opposite arm swinging through and the chest pitched over the stride; the lead leg swaps every hop and the legs gather under the body as it drops to land */
+function hopBound(f, b, dt, busy) {
+  const on = !busy && f.alive && !f.grounded && f.hopN > 0; f._hbW = (f._hbW || 0) + ((on ? Math.min(1, .7 + f.hopN * .15) : 0) - (f._hbW || 0)) * (1 - Math.exp(-dt * (on ? 12 : 9))); const w = f._hbW; if (w < .01) return;
+  if (on) f._hbS = f.hopN % 2 ? 1 : -1; const sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
+  const fwd = _cp1.set(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = _cp2.set(fwd.z, 0, -fwd.x), vy = f.vy || 0, open = w * (.55 + .45 * Math.max(0, Math.min(1, (vy + 4) / 10)));
+  const lead = (f._hbS || 1) > 0, LU = lead ? sb.lUp : sb.rUp, LL = lead ? sb.lLeg : sb.rLeg, TU = lead ? sb.rUp : sb.lUp, TL = lead ? sb.rLeg : sb.lLeg, TF = lead ? sb.rFoot : sb.lFoot;
+  if (LU) rotW(LU, side, -.95 * open); if (LL) rotW(LL, side, 1.05 * open); if (TU) rotW(TU, side, .6 * open); if (TL) rotW(TL, side, .55 * open); if (TF) rotW(TF, side, .35 * open);
+  if (sb.sp1) rotW(sb.sp1, side, .2 * w); if (sb.sp2) rotW(sb.sp2, fwd, (lead ? -1 : 1) * .1 * open);
+  const FA = lead ? B.rArm : B.lArm, BA = lead ? B.lArm : B.rArm; if (FA) rotW(FA, side, -.7 * open); if (BA) rotW(BA, side, .55 * open);
+}
 // a sprint pivot: the body drops low into the turn, the inside hand drags along the floor and the outside leg braces wide
 function pivotPose(f, b) {
   const u = 1 - Math.max(0, f.pivotT) / .24, k = Math.sin(u * Math.PI), sd0 = f.pivotS || 1, sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true);
@@ -4395,6 +4405,7 @@ class F {
       if (b.bones.rArm && this._suY > .005) stepUpPose(this, b, dt);
       if (b.bones.rArm && (this._sdT > 0 || this._sdL > 0)) stepDownPose(this, b, dt, posing || guarding);
       if (b.bones.rArm) airSteer(this, b, dt, this._airW || 0);
+      if (b.bones.rArm && (this.hopN > 0 || this._hbW > .01)) hopBound(this, b, dt, posing || casting || this.launched > 0 || this.dodgeT > 0 || this.dashT > 0 || this.knockT > 0 || this.glide);
       if (b.bones.rArm && (this._twT > 0 || this._twW > .01)) twisterSpin(this, b, dt);
       if (b.bones.rArm && this.splatT > 0 && this._spD && this.alive) splatPose(this, b);
       if (b.bones.rArm) chargePose(this, b, dt, casting || cheer0 || this.knockT > 0 || this.launched > 0 || this.dodgeT > 0 || this.blocking);
