@@ -4926,7 +4926,7 @@ function spawnProj(o, a, pos, dir, rawVel) {
   if (a.shape === 'tsunami') m.rotation.y = Math.atan2(p.vel.x, p.vel.z);
   if (a.shape === 'rock') p.vel.y += 2;
   if (a.shape === 'rock' && srcEl(o.el) === 'earth') { p.rise = .14; p.riseTo = p.pos.clone(); p.riseFrom = p.pos.clone().setY(-.6); p.pos.copy(p.riseFrom); }
-  m.position.copy(p.pos); scene.add(m); projs.push(p); if (o && o.body && !(o._rcT > .1)) { o._rcT = .28; o._rcK = Math.min(1, .35 + ((a.big || 1) - 1) * .4 + (a.ult ? .4 : 0) + (a.heavy || a.fin ? .3 : 0)); } /* the throw kicks back through the arm and shoulders */
+  m.position.copy(p.pos); scene.add(m); projs.push(p); if (o && o.body && !(o._rcT > .1)) { o._rcT = .28; o._rcK = Math.min(1, .35 + ((a.big || 1) - 1) * .4 + (a.ult ? .4 : 0) + (a.heavy || a.fin ? .3 : 0)); } if (o && o._rcK > .6 && o.grounded && !REPLAY && p.vel) { const vl = Math.hypot(p.vel.x, p.vel.z) || 1, ang = Math.atan2(-p.vel.x / vl, -p.vel.z / vl); skidPair(o, ang, .25 + (o._rcK - .6) * .6, -.05); for (let k = 0; k < (FXK < .6 ? 4 : 8); k++) dust.emit(o.pos.clone().setY((o.floor || 0) + .06).add(rv(.25, 0)), new V3(-p.vel.x / vl * R(1, 2.5), R(.3, .9), -p.vel.z / vl * R(1, 2.5)).add(rv(.4, 0)), COL.dirt2, R(.18, .32), R(.3, .5), 2, .5, 1.4); } /* a big heavy or Aura shot shoves the caster's heels back a little, scraping short drag marks and a puff of grit behind them */ /* the throw kicks back through the arm and shoulders */
 }
 const wallMat = {
   sea: new THREE.MeshStandardMaterial({ color: 0x1a8fa0, transparent: true, opacity: .7, roughness: .05, metalness: .1, emissive: 0x0a4a50, emissiveIntensity: .6, envMapIntensity: 1.8 }),
