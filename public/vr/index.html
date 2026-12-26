@@ -382,7 +382,7 @@ select,input{background:#140d08d0;border-color:#ffffff30}
 </div>
 <div id="menu">
   <div class="wrap">
-    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx"></button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button><button class="alt" id="acctBtn">Profile</button></div>
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx">Graphics</button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button><button class="alt" id="acctBtn">Profile</button></div>
     <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
     <p class="sub">A 3v3, 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
     <div class="tabs" role="group" aria-label="Mode">
@@ -1430,7 +1430,8 @@ function realmPlaza(g, tint, inlay, opt = {}) {
   const FL = opt.floor ? FLOORS[opt.floor]() : null;
   const tex = FL ? FL.map : realmStone().clone(); if (!FL) { tex.needsUpdate = true; tex.repeat.set(17, 17); }
   const PG = new THREE.RingGeometry(0, ARENA + 1.2, 128, 24); PG.rotateX(-Math.PI / 2);
-  paint(PG, (col, x, y, z) => { const d = Math.hypot(x, z), n = noise(x * 1.7 + 9, z * 1.7) * .5 + .5; col.set(tint).multiplyScalar(.85 + n * .22 - ss(ARENA - 10, ARENA + 1, d) * .12); });
+  const tK = { light: .76, air: .84 }[opt.floor] || 1; /* the palest floors (Light, Air) are held back a little so they read as stone in full sun instead of glaring white */
+  paint(PG, (col, x, y, z) => { const d = Math.hypot(x, z), n = noise(x * 1.7 + 9, z * 1.7) * .5 + .5; col.set(tint).multiplyScalar(tK * (.85 + n * .22 - ss(ARENA - 10, ARENA + 1, d) * .12)); });
   if (FL && FL.bump) { const nm = nrmFrom(FL.bump, 1.6 + FL.bs * 3), rm = nrmFrom(FL.bump, 1, [1.15, .8]); if (nm) { FL.nrm = nm; FL.bump = null; } if (rm) FL.rm = rm; } if (FL) { if (FL.rough < .36) FL.rough = .36; if ((FL.env ?? .5) > .55) FL.env = .55; } // floors get a real normal map and a roughness map from their height detail; polished floors stay a touch rougher so the sun doesn't blow out to white on them
   const plaza = new THREE.Mesh(PG, FL ? new THREE.MeshStandardMaterial({ map: FL.map, normalMap: FL.nrm || null, normalScale: new THREE.Vector2(1, 1), roughnessMap: FL.rm || null, bumpMap: FL.bump, bumpScale: FL.bs, vertexColors: true, roughness: FL.rough, metalness: FL.metal || 0, envMapIntensity: FL.env ?? .5, emissiveMap: FL.emi || null, emissive: FL.emi ? 0xffffff : 0x000000, emissiveIntensity: FL.emiI || 0 })
     : new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: opt.bump ?? .35, vertexColors: true, roughness: opt.rough ?? .85, metalness: opt.metal || 0, envMapIntensity: opt.env ?? .45 }));
@@ -1956,7 +1957,7 @@ Object.assign(MAPS, {
         for (let i = 0; i < 12; i++) { const [x, z] = ring(R(0, 6.3), ARENA + 8, ARENA + 50), y0 = hF(x, z), w = R(3, 7), h = R(1.2, 3.5), wl = new THREE.Mesh(lumpy(new THREE.BoxGeometry(w, h, 1.1, 4, 2, 1), .15, .12).translate(0, h / 2, 0), rs); wl.position.set(x, y0 - .2, z); wl.rotation.y = R(0, 6.3); wl.castShadow = wl.receiveShadow = true; g.add(wl); const mc = new THREE.Mesh(new THREE.BoxGeometry(w * .9, .3, 1.2), moss); mc.position.set(x, y0 + h - .1, z); mc.rotation.y = wl.rotation.y; g.add(mc); }
       } }) },
   shadow: { name: 'Shadow Realm: Dark Graveyard', sky: { zen: [.02, .01, .05], hor: [.16, .08, .22], gnd: [.03, .02, .05], sunC: [.7, .6, 1], cl: .5, cc0: [.05, .03, .08], cc1: [.3, .2, .4], night: 1 },
-    sunDir: [.3, .5, .8], sun: [0xb8a8ff, 1.2], hemi: [0x5a4a8a, 0x100818, .5], fog: [0x140c20, 40, 360], exp: 1.05, ruin: 0x4a4658, runeC: 0x2a2638, rune: 0x9a6aff,
+    sunDir: [.3, .5, .8], sun: [0xb8a8ff, 1.2], hemi: [0x5a4a8a, 0x100818, .62], fog: [0x140c20, 40, 360], exp: 1.05, ruin: 0x4a4658, runeC: 0x2a2638, rune: 0x9a6aff,
     amb: { col: [.6, .4, 1], rate: 30, y: [.2, 3], vy: [-.05, .1], size: [.3, .6], life: [2, 4], grav: 0 }, feature: 'Crypts and tombstones in the dark',
     build: genericRealm({ h: hillsH(12), c: (c, x, y, z) => { const n = noise(x * 2, z * 2) * .5 + .5; c.setRGB(.08 + n * .04, .07 + n * .03, .1 + n * .05); }, inlay: 0x9a6aff, curb: 0x2a2638, floor: 'shadow',
       deco: (g, hF) => { const st = pmat('crypt', { color: 0x4a4658, roughness: .9 }), wd = pmat('dead', { color: 0x2a2228, roughness: 1 }); scatter(g, new THREE.BoxGeometry(.8, 1.3, .25).translate(0, .65, 0), st, 70, (o) => { const [x, z] = ring(R(0, 6.3), ARENA + 5, 85); o.position.set(x, hF(x, z) - .1, z); o.rotation.set(R(-.15, .15), R(0, 6), R(-.15, .15)); o.scale.setScalar(R(.8, 1.4)); });
