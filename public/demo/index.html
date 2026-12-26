@@ -3465,7 +3465,7 @@ function climbPose(f, b) {
     arms(upL.clone().lerp(dnL, u).normalize(), upR.clone().lerp(dnR, u).normalize(), null, null, w);
     const kn = Math.sin(Math.min(1, k * 1.3) * Math.PI) * w; legs(.25 * w + .9 * kn, .1 * w, .4 * w + 1.5 * kn, .3 * w); return; }
   // wall slide: the wall-side hand braced flat on the wall, the other arm out, knees bent
-  const n = f.wallN, toWall = _cp5.set(-n.x, 0, -n.z), wallLeft = toWall.dot(side) > 0, brace = toWall.clone().add(_cp6.set(0, .35, 0)).normalize(), out = side.clone().multiplyScalar(wallLeft ? -1 : 1).add(_cp6.set(0, .15, 0)).normalize();
+  const n = f.wallSlide || !f._wsN ? f.wallN : f._wsN, toWall = _cp5.set(-n.x, 0, -n.z), /* after leaving the wall in the air the brace hand and bent knees ease off instead of snapping away */ wallLeft = toWall.dot(side) > 0, brace = toWall.clone().add(_cp6.set(0, .35, 0)).normalize(), out = side.clone().multiplyScalar(wallLeft ? -1 : 1).add(_cp6.set(0, .15, 0)).normalize();
   const ww = Math.min(1, f._wslW || 0); /* the hand reaches out to the wall and the knees bend in over a few frames as the slide begins */
   if (wallLeft) arms(brace, out, null, null, .85 * ww); else arms(out, brace, null, null, .85 * ww);
   legs(.35 * ww, .15 * ww, .7 * ww, .5 * ww);
@@ -4474,7 +4474,7 @@ class F {
       if (b.bones.rArm) wallRunPose(this, b, dt, this.wallRun > 0 && !this.grounded && this.alive && !posing);
       { const ln = this.alive && this.launched > 0 && !this.grounded && !(this.flipT > 0) ? 1 : 0; this._lnW = (this._lnW || 0) + (ln - (this._lnW || 0)) * (1 - Math.exp(-dt * (ln ? 12 : 9))); if (this._lnW > .01 && b.bones.rArm) launchPose(this, b); }
       if (this._mtD && !(this.climbT > 0) && !(this.mantleT > 0)) this._mtD = 0;
-      if (b.bones.rArm && !posing && this.alive && (this.hangT > 0 || this.mantleT > 0 || this.climbT > 0 || (this.wallSlide && !this.grounded))) climbPose(this, b);
+      if (b.bones.rArm && !posing && this.alive && (this.hangT > 0 || this.mantleT > 0 || this.climbT > 0 || (!this.grounded && (this.wallSlide || (this._wslW > .03 && this._wsN && !(this.flipT > 0) && !(this.dodgeT > 0)))))) climbPose(this, b);
       { const sw = this.alive && this.grounded && !posing && !guarding && this.sprint && !(this.slideT > 0) && !(this.dodgeT > 0) ? (this.trav ? 1 : .7) : 0; this._sprW = (this._sprW || 0) + (sw - (this._sprW || 0)) * (1 - Math.exp(-dt * 7)); if (this._sprW > .01) sprintPose(this, b); }
       if (this.landT > 0) { this.landT -= dt; if (!(this.rollT > 0) && !(this.flipT > 0) && !(this.heroT > 0) && b.bones.rArm) landPose(this, b); }
       if (posing || guarding) {
