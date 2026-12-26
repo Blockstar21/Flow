@@ -4178,7 +4178,7 @@ class F {
     if (!this.alive) return;
     if (this.burrow > 0) {
       this.burrow -= dt;
-      if (Math.random() < dt * 30) dust.emit(this.pos.clone().add(rv(.6, .3)).setY(.2), rv(2, 3), this.burrowA && this.burrowA.water ? COL.ice2 : COL.dirt, R(.3, .6), .6, 12);
+      for (let _pn = PN(dt * 30); _pn > 0; _pn--) dust.emit(this.pos.clone().add(rv(.6, .3)).setY(.2), rv(2, 3), this.burrowA && this.burrowA.water ? COL.ice2 : COL.dirt, R(.3, .6), .6, 12);
       if (this.burrow <= 0) this.emerge();
     }
     burrowTick(this, dt);
@@ -4351,7 +4351,7 @@ class F {
     }
     if (this.armor > 0 && this.armorA && this.armorA.aura) {
       const stm = this.armorA.vis === 'storm';
-      if (Math.random() < dt * 40) glow.emit(this.pos.clone().add(rv(1.4, 1)), stm ? rv(3) : new V3(0, 2.5, 0), stm ? COL.bolt : Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), stm ? .2 : .5);
+      for (let _pn = PN(dt * 40); _pn > 0; _pn--) glow.emit(this.pos.clone().add(rv(1.4, 1)), stm ? rv(3) : new V3(0, 2.5, 0), stm ? COL.bolt : Math.random() < .5 ? COL.fire : COL.fire2, R(.3, .6), stm ? .2 : .5);
       if (stm && Math.random() < dt * 6) boltLine(this.pos.clone().add(new V3(0, 1, 0)), this.pos.clone().add(rv(2, 1)), .12);
       for (const f of fighters) if (f.team !== this.team && f.alive && f.auth && state === 'play' && f.pos.distanceTo(this.pos) < this.armorA.rad) { f.hp -= this.armorA.aura * dt * typeMult(this.el, f.el); if (this.armorA.vis === 'storm') f.slow = Math.max(f.slow, .3); else f.burn = Math.max(f.burn, .5); if (f.hp <= 0) f.die(this); }
     }
@@ -4518,7 +4518,7 @@ class F {
           BONE_W = 1;
         }
         if (guarding && !posing) { const d = fwd.clone().add(new V3(0, .9, 0)).normalize(); pointBone(b.bones.lArm, b.bones.lFore, d); pointBone(b.bones.lFore, b.bones.lHand, UP); }
-        if (casting && b.bones.rHand) { b.bones.rHand.getWorldPosition(b.hand.position); b.hand.visible = true; if (Math.random() < dt * 45) handFx(this, b.hand.position); if (b.bones.lHand && Math.random() < dt * 25) handFx(this, b.bones.lHand.getWorldPosition(tmpH)); }
+        if (casting && b.bones.rHand) { b.bones.rHand.getWorldPosition(b.hand.position); b.hand.visible = true; for (let _pn = PN(dt * 45); _pn > 0; _pn--) handFx(this, b.hand.position); if (b.bones.lHand && Math.random() < dt * 25) handFx(this, b.bones.lHand.getWorldPosition(tmpH)); }
       }
     } else {
       const moving = speed > .5;
@@ -6071,7 +6071,7 @@ function updateZones(dt) {
     if (z.follow) { z.p.copy(z.follow.pos); z.m.position.set(z.p.x, .06, z.p.z); }
     z.m.material.opacity = .45 * Math.min(1, z.t / .5); z.m.rotation.y += dt * (z.kind === 'sand' ? 1.5 : .3);
     const n = z.kind === 'storm' ? 10 : 4;
-    if (z.kind === 'combo') { if (Math.random() < dt * 30) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, R(.1, z.swirl ? 3 : .6), z.p.z + Math.sin(a) * r); const cc = C(z.col); (z.burn ? glow : dust).emit(q, z.swirl ? new V3(-Math.sin(a) * 7, R(.5, 2), Math.cos(a) * 7) : new V3(0, R(.3, 1), 0), cc, R(.25, .55), R(.4, .8), z.burn ? -1 : 0, .75, 1); } }
+    if (z.kind === 'combo') { for (let _pn = PN(dt * 30); _pn > 0; _pn--) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, R(.1, z.swirl ? 3 : .6), z.p.z + Math.sin(a) * r); const cc = C(z.col); (z.burn ? glow : dust).emit(q, z.swirl ? new V3(-Math.sin(a) * 7, R(.5, 2), Math.cos(a) * 7) : new V3(0, R(.3, 1), 0), cc, R(.25, .55), R(.4, .8), z.burn ? -1 : 0, .75, 1); } }
     else
     if (Math.random() < dt * n * 3) { const a = R(0, 6.3), r = R(0, z.rad), q = new V3(z.p.x + Math.cos(a) * r, z.kind === 'storm' ? R(.2, 3) : .2, z.p.z + Math.sin(a) * r); z.kind === 'heal' ? glow.emit(q, new V3(0, R(.8, 1.6), 0), Math.random() < .5 ? COL.leaf : C(0xffb0d0), R(.12, .25), R(.5, .9), -.5, .9) : dust.emit(q, z.kind === 'storm' ? new V3(-Math.sin(a) * 6, R(-.5, .5), Math.cos(a) * 6) : rv(.6, .3), COL.sand, R(.3, .7), R(.4, .8), 0, .6, 1); }
     if (state === 'play') for (const f of fighters) {
@@ -6226,7 +6226,7 @@ function chargeTick(L, dt) {
   if (!f.alive || state !== 'play') { L.chgOn = false; f.charging = 0; return; }
   const was = L.chg; L.chg = Math.min(1.4, L.chg + dt); f.charging = L.chg;
   if ((was <= .45 && L.chg > .45) || (was <= 1.05 && L.chg > 1.05)) { popNum(f.pos.clone().add(new V3(0, 2.8, 0)), L.chg > 1.05 ? 'Max charge!' : 'Charged', '#ffd27a'); rumble(L, .3, .5, 90); shock(f.pos.clone().setY(.08), f.E.col, L.chg > 1.05 ? 3 : 2, .3); }
-  if (Math.random() < dt * 30) { const hp = f.pos.clone().add(new V3(R(-.6, .6), R(.6, 1.8), R(-.6, .6))); glow.emit(hp, f.pos.clone().add(new V3(0, 1.3, 0)).sub(hp).multiplyScalar(2.5), C2(f), R(.1, .2) * (1 + L.chg), .4, 0, .9); }
+  for (let _pn = PN(dt * 30); _pn > 0; _pn--) { const hp = f.pos.clone().add(new V3(R(-.6, .6), R(.6, 1.8), R(-.6, .6))); glow.emit(hp, f.pos.clone().add(new V3(0, 1.3, 0)).sub(hp).multiplyScalar(2.5), C2(f), R(.1, .2) * (1 + L.chg), .4, 0, .9); }
 }
 // ---------- Element traversal: keep sprinting to switch to your element's travel form ----------
 const TRAV = {
@@ -6534,11 +6534,11 @@ function weatherTick(dt) {
   if (!WX || !locals.length) return;
   const c = locals[0].f.pos;
   if (WX === 'storm') {
-    for (let i = 0; i < 6; i++) if (Math.random() < dt * 60) dust.emit(new V3(c.x + R(-22, 22), R(10, 16), c.z + R(-22, 22)), new V3(-2, -28, -1), C(0xa8c0e0), R(.05, .09), .55, 0, .55);
+    for (let i = 0; i < 6; i++) for (let _pn = PN(dt * 60); _pn > 0; _pn--) dust.emit(new V3(c.x + R(-22, 22), R(10, 16), c.z + R(-22, 22)), new V3(-2, -28, -1), C(0xa8c0e0), R(.05, .09), .55, 0, .55);
     if (Math.random() < dt * .2) { const a = R(0, 6.3), d = R(60, 140), top = new V3(c.x + Math.cos(a) * d, 70, c.z + Math.sin(a) * d); boltLine(top, top.clone().add(new V3(R(-8, 8), -R(45, 65), R(-8, 8))), .3, .5); flashAt(top.clone().setY(40), 0xdfe8ff, 3, .3, 200); sfxThunder(top, .35); stormFlash(); }
   } else if (WX === 'heat') { if (Math.random() < dt * 25) glow.emit(new V3(c.x + R(-20, 20), .3, c.z + R(-20, 20)), new V3(0, R(1, 2.5), 0), C(0xffb070), R(.08, .16), R(1.2, 2), -.3, .5); }
   else if (WX === 'fog') { if (Math.random() < dt * 8) dust.emit(new V3(c.x + R(-18, 18), R(.3, 2.5), c.z + R(-18, 18)), new V3(R(-.4, .4), 0, R(-.4, .4)), C(0xc8ccd0), R(2.5, 4.5), R(2, 3.5), 0, .18, 1.5); }
-  else if (WX === 'gale') { if (Math.random() < dt * 30) dust.emit(new V3(c.x - 20, R(.3, 5), c.z + R(-20, 20)), new V3(R(14, 22), R(-.5, .5), R(-2, 2)), Math.random() < .4 ? COL.leaf || COL.dirt2 : COL.dirt2, R(.08, .2), R(1.2, 2), 0, .7); }
+  else if (WX === 'gale') { for (let _pn = PN(dt * 30); _pn > 0; _pn--) dust.emit(new V3(c.x - 20, R(.3, 5), c.z + R(-20, 20)), new V3(R(14, 22), R(-.5, .5), R(-2, 2)), Math.random() < .4 ? COL.leaf || COL.dirt2 : COL.dirt2, R(.08, .2), R(1.2, 2), 0, .7); }
   else if (WX === 'sun') { if (Math.random() < dt * 10) glow.emit(new V3(c.x + R(-18, 18), R(1, 6), c.z + R(-18, 18)), new V3(0, R(.2, .6), 0), C(0xfff2a8), R(.06, .12), R(1.5, 2.5), 0, .6); }
 }
 
@@ -8058,7 +8058,7 @@ function controlLocal(L, dt) {
     if (f.jumpCut && !held && f.vy > 0) { f.vy *= .5; f.jumpCut = false; }
     { const mh = ((L.src === 'kbm' || L.src.kbm) && (keys.ShiftLeft || keys.ShiftRight || keys.Digit4 || keys.KeyF)) || padMove || (L === locals[0] && moveTouch !== null);
       if (f.slam && f.el === 'air' && mh && !f.grounded && f.vy <= 0 && f.alive) {
-        if (f.hover > 0) { f.hover -= dt; f.vy = 0; f.kb.multiplyScalar(Math.exp(-4 * dt)); if (Math.random() < dt * 30) dust.emit(f.pos.clone().add(rv(.7, .1)), new V3(R(-.5, .5), -R(2, 4), R(-.5, .5)), COL.air, R(.3, .6), .5, 0, .5, 2); }
+        if (f.hover > 0) { f.hover -= dt; f.vy = 0; f.kb.multiplyScalar(Math.exp(-4 * dt)); for (let _pn = PN(dt * 30); _pn > 0; _pn--) dust.emit(f.pos.clone().add(rv(.7, .1)), new V3(R(-.5, .5), -R(2, 4), R(-.5, .5)), COL.air, R(.3, .6), .5, 0, .5, 2); }
         else if (f.vy < -2.2) { f.vy = -2.2; if (Math.random() < dt * 25) dust.emit(f.pos.clone().add(rv(.6, .2)), new V3(0, -2, 0), COL.air, R(.3, .6), .4, 0, .5, 2); }
       } }
     if (f.glide && !f.grounded && held && f.vy < -2.2) { f.vy = -2.2; if (Math.random() < dt * 25) dust.emit(f.pos.clone().add(rv(.6, .2)), new V3(0, -2, 0), COL.air, R(.3, .6), .4, 0, .5, 2); } }
@@ -8598,6 +8598,8 @@ function cssV(el, k, v) { const c = _dcOf(el); if (c[k] !== v) { c[k] = v; el.st
 function cssPct(el, v) { css(el, 'width', Math.round(Math.max(0, v) * 2) / 2 + '%'); }
 function tog(el, k, on) { const c = _dcOf(el), key = 'c:' + k; on = !!on; if (c[key] !== on) { c[key] = on; el.classList.toggle(k, on); } }
 /* per-frame sparkle and dust chances scaled to the frame time, so wall slides, slides and flying rocks shed the same amount of dust at 30, 60 or 120 frames a second */
+/* PN: how many of a steady-rate effect to spawn this frame, so fast sparkles keep their rate on slow frames instead of capping at one per frame */
+function PN(x) { const k = Math.floor(x); return k + (Math.random() < x - k ? 1 : 0); }
 var FDT = 1 / 60; function PR(p) { return Math.random() < 1 - Math.pow(1 - Math.min(p, .999), FDT * 60); }
 function frame(now) {
   if (!XR.on) requestAnimationFrame(frame);
