@@ -3698,10 +3698,11 @@ function styleTick(f, dt, speed, busy) {
   if (S.arm !== 1) for (const a of [B.lArm, B.rArm]) if (a) { a.scale.x *= S.arm / S.sp[0]; a.scale.z *= S.arm / S.sp[2]; }
   if (S.leg !== 1) for (const l of [B.lUp, B.rUp]) if (l) { l.scale.x *= S.leg; l.scale.z *= S.leg; }
   // stance: fades out while casting, and the legs straighten as you speed up
+  { const still = Math.max(0, 1 - speed / 4); f._gwS = (f._gwS ?? 0) + ((f.grounded && f.alive ? still : 0) - (f._gwS ?? 0)) * (1 - Math.exp(-dt * 12)); f._awS = (f._awS ?? 0) + (Math.max(0, 1 - speed / 9) * (f.grounded ? 1 : .4) - (f._awS ?? 0)) * (1 - Math.exp(-dt * 12)); } /* the fighter's own stance (knee bend, foot spread, sway, guard) blends in and out over a few frames as they leave the ground, land or burst into a dodge, instead of switching off in a single frame */
   const w = 1 - (f.castBlend || 0); if (w <= 0.01 || !f.alive) return;
   const yaw = b.g.rotation.y, t = GT.value + (f._ph ??= Math.random() * 6);
   _sf.set(Math.sin(yaw), 0, Math.cos(yaw)); _ss.set(_sf.z, 0, -_sf.x);
-  const still = Math.max(0, 1 - speed / 4), gw = f.grounded ? still * w : 0;
+  const gw = f._gwS * w; /* the fighter's own stance (knee bend, foot spread, sway) blends in and out over a few frames as they leave the ground, land or burst into a dodge, instead of switching off in a single frame */
   if (S.lean) rotW(B.sp1, _ss, S.lean * w);
   if (S.sway && gw) { const sw = Math.sin(t * 1.3) * S.sway * gw; rotW(B.hips, UP, sw); rotW(B.sp1, UP, -sw * .7); }
   if (gw && (S.spread || S.knee)) {
@@ -3710,7 +3711,7 @@ function styleTick(f, dt, speed, busy) {
   }
   if (S.bob[0]) { const a = S.bob[0] * (S.float ? w : gw); const sb = Math.sin(t * S.bob[1]); b.g.position.y += S.float ? (sb * .5 + .5) * a : sb * sb * a; }
   // arm stance while standing or walking
-  const aw = w * Math.max(0, 1 - speed / 9) * (f.grounded ? 1 : .4);
+  const aw = f._awS * w;
   if (busy || aw < .05 || !b.bones.rArm) return;
   const bb = b.bones; BONE_W = aw * .7;
   let mi = 0;
