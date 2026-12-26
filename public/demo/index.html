@@ -2857,7 +2857,8 @@ function moveFx(f, dt, speed) {
   const spin = (th, cy, ty) => { g.rotation.x += th; g.position.y += ty - cy * Math.cos(th); g.position.x -= fx * cy * Math.sin(th); g.position.z -= fz * cy * Math.sin(th); };
   if (f.flipT > 0) { f.flipT -= dt; const u = 1 - Math.max(0, f.flipT) / (f.flipM || .55), e = u * u * (3 - 2 * u); spin(-e * Math.PI * 2, .95, .95); }
   else if (f.rollT > 0) { f.rollT -= dt; const u = 1 - Math.max(0, f.rollT) / .42; spin(u * Math.PI * 2, .9, .9 - Math.sin(u * Math.PI) * .45); if (!REPLAY && gr && Math.random() < (FXK < .6 ? .45 : .85)) dust.emit(f.pos.clone().setY((f.floor || 0) + .08).add(rv(.25, 0)), new V3(-vx * .12, R(.3, .9), -vz * .12).add(rv(.4, 0)), COL.dirt2, R(.22, .38), R(.35, .5), 0, .6, 1); } // a landing roll leaves a trail of dust where the shoulders and back hit the ground
-  if (f.stretchT > 0 && !(f.squashT > 0)) { f.stretchT -= dt; const q = Math.sin(Math.max(0, f.stretchT) / .2 * Math.PI) * .09; if (!M.base) M.base = g.scale.clone(); g.scale.set(M.base.x * (1 - q * .5), M.base.y * (1 + q), M.base.z * (1 - q * .5)); } else if (f.squashT > 0) { f.squashT -= dt; const q = Math.sin(Math.max(0, f.squashT) / .2 * Math.PI) * .16; if (!M.base) M.base = g.scale.clone(); g.scale.set(M.base.x * (1 + q * .6), M.base.y * (1 - q), M.base.z * (1 + q * .6)); } else if (M.base) { g.scale.copy(M.base); M.base = null; }
+  /* no cartoon squash and stretch of the whole body on jumps and hard landings: the knees, hips and spine already carry the weight, so the fighter keeps their real proportions */
+  f.stretchT = 0; f.squashT = 0; if (M.base) { g.scale.copy(M.base); M.base = null; }
   // afterimages on dashes, dodges, flips and fast traversal (desktop High graphics)
   if (GHOSTS_ON && f.alive && b.model && (f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0 || (f.trav && speed > 11) || (f.haste > 0 && speed > 6 && f.grounded))) { f.ghostT = (f.ghostT || 0) - dt; if (f.ghostT <= 0) { f.ghostT = f.haste > 0 && !(f.dashT > 0 || f.dodgeT > 0 || f.flipT > 0) ? .1 : .055; spawnGhost(f); } }
 }
@@ -2943,24 +2944,30 @@ function styleBones(b) {
   const f = n => findBone(b.root, n);
   return b.sb = { hips: f('Hips'), spine: f('Spine'), sp1: f('Spine1'), sp2: f('Spine2'), neck: f('Neck'), lUp: f('LeftUpLeg'), rUp: f('RightUpLeg'), lLeg: f('LeftLeg'), rLeg: f('RightLeg'), lArm: f('LeftArm'), rArm: f('RightArm'), lFoot: f('LeftFoot'), rFoot: f('RightFoot') };
 }
-// victory celebration: blends in from whatever the fighter was doing, a fist pump with a dip and spring, then both arms up in a swaying V with real hops
+// victory: a composed, grown-up finish instead of hops and waving. The fighter settles their weight, then each one closes the round in their own way:
+// the nimble elements bring a fist into the open palm and give a short bow, the heavy ones set a fist over the heart, and the gods fold their arms and lift the chin.
+// Then they ease into a loose, ready stance and simply breathe. No bouncing, no swaying.
+const WIN_STYLE = { earth: 'fist', metal: 'fist', sand: 'fist', zeus: 'fold', poseidon: 'fold', thor: 'fold' };
 function cheerPose(f, b, fwd, side) {
-  const B = b.bones, t = f.cheerT, k = f.cheerK, e = k * k * (3 - 2 * k), sb = styleBones(b), sm = x => x * x * (3 - 2 * x);
-  const back = x => { const c = 1.7, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
-  const tuck = _cp1.set(0, -1, 0).addScaledVector(side, .35).addScaledVector(fwd, .3).normalize(), tuckF = _cp2.copy(fwd).addScaledVector(side, -.7).add(_cp3.set(0, .45, 0)).normalize();
-  const pumpUp = _cp4.copy(UP).addScaledVector(side, -.14).addScaledVector(fwd, .16).normalize(), low = _cp5.copy(fwd).multiplyScalar(.3).add(_cp3.set(0, -1, 0)).addScaledVector(side, -.25).normalize();
-  const sw = Math.sin(t * 2.6) * .16, lV = _cp6.copy(UP).addScaledVector(side, .5 + sw).addScaledVector(fwd, .12).normalize(), rV = _cp7.copy(UP).addScaledVector(side, -(.5 - sw)).addScaledVector(fwd, .12).normalize();
-  const u = Math.min(1, t / .75), hb = sm(Math.min(1, Math.max(0, t - .75) / .35));
-  const rA = low.clone().lerp(pumpUp, back(Math.min(1, u * 1.6))).normalize().lerp(rV, hb).normalize(), lA = tuck.clone().lerp(lV, hb).normalize();
-  const rF = rA.clone().lerp(UP, .45).addScaledVector(side, .08 * hb).normalize(), lF = tuckF.clone().lerp(lA.clone().lerp(UP, .4).addScaledVector(side, -.08), hb).normalize();
-  if (sb.sp1) rotW(sb.sp1, UP, Math.sin(t * 1.3) * .12 * e * hb);
-  if (sb.neck) rotW(sb.neck, side, -.12 * e);
-  BONE_W = e; pointBone(B.rArm, B.rFore, rA); pointBone(B.rFore, B.rHand, rF); pointBone(B.lArm, B.lFore, lA); pointBone(B.lFore, B.lHand, lF); BONE_W = 1;
-  // dip before the pump, spring back up, then hop: a real arc in the air and a soft knee bend on each landing
-  let y = u < .25 ? -Math.sin(u / .25 * Math.PI * .5) * .14 : -.14 + sm((u - .25) / .75) * .14;
-  if (t > .75) { const c = ((t - .75) * 1.5) % 1, air = .55; y = c < air ? 4 * .26 * (c / air) * (1 - c / air) : -Math.sin((c - air) / (1 - air) * Math.PI) * .07; y *= hb; }
-  b.g.position.y += y * e;
+  const B = b.bones, t = f.cheerT, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), e = sm(f.cheerK), st = WIN_STYLE[f.el] || 'salute';
+  const D = (u, s2, fw) => _cpW.set(0, u, 0).addScaledVector(side, s2).addScaledVector(fwd, fw).normalize().clone();
+  /* timing: settle (0 to .5 s), gesture comes in (.4 to 1.2), held, then released into the ready stance (2.1 to 2.9) */
+  const gin = sm((t - .4) / .8), gout = st === 'fold' ? 0 : sm((t - 2.1) / .8), g = gin * (1 - gout), bow = st === 'salute' ? sm((t - .8) / .5) * (1 - sm((t - 1.7) / .6)) : 0;
+  let rU, rF, lU, lF;
+  if (st === 'salute') { rU = D(-.55, .28, .62); rF = D(.5, .8, .3); lU = D(-.55, -.28, .62); lF = D(.55, -.78, .3); }
+  else if (st === 'fist') { rU = D(-.6, -.38, .5); rF = D(.38, .9, -.05); lU = D(-1, .16, .06); lF = D(-.9, .06, .32); }
+  else { rU = D(-.85, -.22, .3); rF = D(.16, .95, .16); lU = D(-.85, .22, .3); lF = D(.04, -.95, .1); }
+  const rR = D(-.95, -.16, .12), rRF = D(-.68, -.04, .55), lR = D(-.95, .16, .12), lRF = D(-.68, .04, .55); /* loose ready stance: hands low and a little forward, elbows soft */
+  { const W = e * Math.max(sm(t / .5), g); if (W > .005) { BONE_W = W; pointBone(B.rArm, B.rFore, rR.clone().lerp(rU, g).normalize()); pointBone(B.rFore, B.rHand, rRF.clone().lerp(rF, g).normalize()); pointBone(B.lArm, B.lFore, lR.clone().lerp(lU, g).normalize()); pointBone(B.lFore, B.lHand, lRF.clone().lerp(lF, g).normalize()); BONE_W = 1; } }
+  /* weight: knees soften as they settle, the body sinks a touch; the bow folds from the hips and chest; chin lifts for the heavy and the gods */
+  const kn = .07 * sm(t / .5), br = Math.sin(t * 2.1) * .012;
+  rotW(sb.lUp, side, -kn * e); rotW(sb.rUp, side, -kn * e); rotW(sb.lLeg, side, kn * 1.9 * e); rotW(sb.rLeg, side, kn * 1.9 * e); rotW(sb.lFoot, side, -kn * .9 * e); rotW(sb.rFoot, side, -kn * .9 * e);
+  if (sb.spine) rotW(sb.spine, side, .16 * bow * e);
+  if (sb.sp1) rotW(sb.sp1, side, (.14 * bow - .05 * (st === 'salute' ? gout : g + gout) + br) * e);
+  if (sb.neck) rotW(sb.neck, side, (.16 * bow - (st === 'salute' ? .03 : .09) * Math.max(g, gout)) * e);
+  b.g.position.y += (-kn * .22 - .025 * bow + br * .4) * e;
 }
+const _cpW = new V3();
 // Aura special wind-up: gather the power with arms crossed and a low coil, then burst open (arms skyward for storms, both palms pushed at the target for waves and volleys, flung wide for blasts) and hold it
 function ultPose(f, b, fwd, d, k) {
   const B = b.bones, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), back = x => { const c = 1.6, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
@@ -4392,7 +4399,7 @@ class F {
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)), side = new V3(fwd.z, 0, -fwd.x), B = b.bones;
         const up1 = UP.clone().addScaledVector(side, .45).normalize(), up2 = UP.clone().addScaledVector(side, -.45).normalize();
         if (cheer) cheerPose(this, b, fwd, side);
-        else { const k = Math.sin(Math.min(1, (1.2 - this.tauntT) / .25) * Math.PI * .5); const fist = fwd.clone().multiplyScalar(.4).add(UP).normalize(); pointBone(B.rArm, B.rFore, fwd.clone().lerp(fist, k).normalize()); pointBone(B.rFore, B.rHand, UP.clone()); b.g.position.y += Math.abs(Math.sin(GT.value * 9)) * .12 * k; }
+        else { /* taunt: a calm 'come on': the lead hand reaches out at chest height, palm up, and curls back twice while the chin lifts, instead of bouncing on the spot */ const tt = 1.2 - this.tauntT, sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), k = sm(tt / .25) * (1 - sm((tt - .95) / .25)), bk = tt > .25 && tt < 1 ? .5 - .5 * Math.cos((tt - .25) / .75 * Math.PI * 4) : 0; BONE_W = k; pointBone(B.rArm, B.rFore, fwd.clone().multiplyScalar(.8).addScaledVector(side, -.28).add(_cp1.set(0, -.35, 0)).normalize()); pointBone(B.rFore, B.rHand, fwd.clone().lerp(UP, .25 + .55 * bk).addScaledVector(side, .1).normalize()); BONE_W = 1; const sbT = styleBones(b); if (sbT.neck) rotW(sbT.neck, side, -.08 * k); if (sbT.sp1) rotW(sbT.sp1, side, -.04 * k); }
       } else if (this.tauntT > 0) this.tauntT -= dt;
       if (b.bones.rArm && (Math.abs(this._stTw || 0) > .02 || (this._back || 0) > .02) && !posing) { const sb = styleBones(b), tw = this._stTw || 0; b.g.updateMatrixWorld(true); if (sb.hips) rotW(sb.hips, UP, tw); if (sb.spine) rotW(sb.spine, UP, -tw * .5); if (sb.sp1) rotW(sb.sp1, UP, -tw * .35); if (sb.neck) rotW(sb.neck, UP, -tw * .15); if (this._back > .02) { const side = _cp2.set(Math.cos(b.g.rotation.y), 0, -Math.sin(b.g.rotation.y)); if (sb.sp1) rotW(sb.sp1, side, -.12 * this._back); } }
       { // breathing: the chest rises and the shoulders lift on each breath; slow and calm at rest, quick and heavy after running, when hurt or after a knockdown
