@@ -4159,7 +4159,7 @@ class F {
     this.wallT -= dt;
     this.castT -= dt; this.flash -= dt; this.slow -= dt; this.armor -= dt; this.dashT -= dt;
     this.root -= dt; if (this.splatT > 0) this.splatT -= dt; this.chillT -= dt; if (this.dodgeT > 0 && this.dodgeT - dt <= 0 && (this.dodgeMax || 0) > .3 && this.grounded && this.alive) this._drT = .34; this.dodgeT -= dt; this.dodgeCd -= dt;
-    if (this.dodgeT > 0 && Math.random() < .6) { if (this._dgE !== this.el) { this._dgE = this.el; this._dgC = new THREE.Color(ELS[this.el] ? ELS[this.el].col : 0xffffff).lerp(new THREE.Color(1, 1, 1), .6); } dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5).addScaledVector(this.dodgeDir || _cp5.set(0, 0, 0), -1.2), this._dgC, R(.3, .55), .3, 0, .4, 1.3); } /* the dodge's wake is a pale wash of the fighter's own colour streaming back off the body, not a flat white puff */
+    if (this.dodgeT > 0 && PR(.6)) { if (this._dgE !== this.el) { this._dgE = this.el; this._dgC = new THREE.Color(ELS[this.el] ? ELS[this.el].col : 0xffffff).lerp(new THREE.Color(1, 1, 1), .6); } dust.emit(this.pos.clone().add(rv(.3, .6)), rv(.5).addScaledVector(this.dodgeDir || _cp5.set(0, 0, 0), -1.2), this._dgC, R(.3, .55), .3, 0, .4, 1.3); } /* the dodge's wake is a pale wash of the fighter's own colour streaming back off the body, not a flat white puff */
     if (this.streamT > 0) {
       this.streamT -= dt; const a = this.streamA;
       if (this.kind !== 'local') this.aim.set(Math.sin(this.yaw), this.aim.y, Math.cos(this.yaw)).normalize();
@@ -4641,7 +4641,7 @@ function ultFx(o, a) {
       const T = u.t, hold = u.life - .5;
       for (const q of roots) { const gk = Math.min(1, Math.max(0, (T - q.d) / .32)), e = 1 - Math.pow(1 - gk, 3), sink = T > hold ? Math.min(1, (T - hold) / .45) : 0;
         q.r.scale.set(q.len * e, q.len * q.th * .9 * e, q.len * q.th * e); q.r.position.y = -sink * 1.2;
-        if (gk < 1 && Math.random() < .8) { const tip = q.len * e; dust.emit(new V3(o.pos.x + Math.cos(q.ang) * tip, .2, o.pos.z + Math.sin(q.ang) * tip), new V3(Math.cos(q.ang) * 3, R(2, 4), Math.sin(q.ang) * 3), Math.random() < .5 ? COL.dirt : COL.dirt2, R(.4, .8), .6, 14); } }
+        if (gk < 1 && PR(.8)) { const tip = q.len * e; dust.emit(new V3(o.pos.x + Math.cos(q.ang) * tip, .2, o.pos.z + Math.sin(q.ang) * tip), new V3(Math.cos(q.ang) * 3, R(2, 4), Math.sin(q.ang) * 3), Math.random() < .5 ? COL.dirt : COL.dirt2, R(.4, .8), .6, 14); } }
     } });
   } else if (a.vis === 'shadow') { // eclipse: a dome of darkness swells over everyone, a black sun hangs over it, then it collapses
     const dm = energyMat(new THREE.Color(.35, .18, .8), { dark: 1, c2: 0x05020c, bands: 4, speed: 1.2, ns: 1.6, flow: .6, pow: 1.1, a: .95, core: .5 });
@@ -4652,7 +4652,7 @@ function ultFx(o, a) {
     ULTFX.push({ g, t: 0, life: 1.7, dispose() { dome.geometry.dispose(); dm.dispose(); sun.geometry.dispose(); sun.material.dispose(); cor.material.dispose(); }, up(u, k) {
       const T = u.t, grow = 1 - Math.pow(1 - Math.min(1, T / .35), 3), out = T > 1.25 ? Math.min(1, (T - 1.25) / .45) : 0, r = a.rad * grow * (1 - out * .3);
       dome.scale.set(r, r * .8, r); dm.uniforms.op.value = 1 - out; sun.scale.setScalar(grow * (1 - out)); cor.material.opacity = (1 - out) * (.7 + Math.sin(T * 20) * .2); cor.scale.setScalar(7 * grow);
-      if (Math.random() < .6) { const ang = R(0, 6.283), rr = R(0, r); glow.emit(new V3(o.pos.x + Math.cos(ang) * rr, .2, o.pos.z + Math.sin(ang) * rr), new V3(0, R(2, 5), 0), COL.shade, R(.4, .8), .6); }
+      if (PR(.6)) { const ang = R(0, 6.283), rr = R(0, r); glow.emit(new V3(o.pos.x + Math.cos(ang) * rr, .2, o.pos.z + Math.sin(ang) * rr), new V3(0, R(2, 5), 0), COL.shade, R(.4, .8), .6); }
     } });
   } else if (a.vis === 'light') { // solar flare: a pillar of sunlight slams down, then rays race out across the ground
     const pm = energyMat(new THREE.Color(2, 1.8, 1.1), { c2: 0xffc040, bands: 14, speed: 9, ns: 2, flow: 3, pow: .9, a: .9, core: .35 });
