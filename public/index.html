@@ -3465,8 +3465,9 @@ function climbPose(f, b) {
     const kn = Math.sin(Math.min(1, k * 1.3) * Math.PI) * w; legs(.25 * w + .9 * kn, .1 * w, .4 * w + 1.5 * kn, .3 * w); return; }
   // wall slide: the wall-side hand braced flat on the wall, the other arm out, knees bent
   const n = f.wallN, toWall = _cp5.set(-n.x, 0, -n.z), wallLeft = toWall.dot(side) > 0, brace = toWall.clone().add(_cp6.set(0, .35, 0)).normalize(), out = side.clone().multiplyScalar(wallLeft ? -1 : 1).add(_cp6.set(0, .15, 0)).normalize();
-  if (wallLeft) arms(brace, out, null, null, .85); else arms(out, brace, null, null, .85);
-  legs(.35, .15, .7, .5);
+  const ww = Math.min(1, f._wslW || 0); /* the hand reaches out to the wall and the knees bend in over a few frames as the slide begins */
+  if (wallLeft) arms(brace, out, null, null, .85 * ww); else arms(out, brace, null, null, .85 * ww);
+  legs(.35 * ww, .15 * ww, .7 * ww, .5 * ww);
 }
 // sliding: lead leg stretched out ahead, the other folded underneath, one hand skimming the ground behind and the other arm forward for balance, instead of the whole body tipping back like a plank
 function slidePose(f, b) {
