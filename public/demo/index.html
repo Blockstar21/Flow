@@ -5549,7 +5549,7 @@ const FIELD_FEAT = { // what lies scattered across each realm's open ground: [ki
   metal: ['scrap', 'oil', 'pipe'], plant: ['bush', 'root', 'shroom'], shadow: ['grave', 'deadtree'], light: ['crystal', 'drum'], sand: ['dune', 'pot', 'bone'], zeus: ['drum', 'bush', 'statue'], sea: ['coral', 'kelp', 'shell'], thor: ['drift', 'stump', 'shard']
 };
 function fieldTerrain() {
-  if (!ROOMS[MAPK]) return; const mk = MAPK === 'poseidon' ? 'water' : MAPK;
+  BUSHES.length = 0; if (!ROOMS[MAPK]) return; const mk = MAPK === 'poseidon' ? 'water' : MAPK;
   const rnd = rng32(hashStr('terrain' + MAPK)), mat = mk === 'thor' || mk === 'sand' ? ruinMat : (ROOM_MAT[mk] || ROOM_MAT.temple)(), g = new THREE.Group(), lite = FXK < .6 || MOBILE;
   const shiftHit = (x, z, r) => (CUR.shift || ARENA_SHIFT).some(([sx, sz, yaw]) => { const c = Math.cos(yaw), s = Math.sin(yaw), dx = x - sx, dz = z - sz; return Math.abs(dx * c - dz * s) < 3.5 + r && Math.abs(dx * s + dz * c) < .55 + r; });
   const clear = (x, z, r) => { const d = Math.hypot(x, z); if (d > ARENA - 4 || d < 8) return false; if (Math.abs(x) < 13 && Math.abs(Math.abs(z) - 22) < 5) return false; if (shiftHit(x, z, r)) return false; const p = _bsP.set(x, .2, z); for (const w of walls) if (w.h > 0 && w.mat !== 'air' && inWall(w, p, r)) return false; return true; };
@@ -5575,7 +5575,7 @@ function fieldTerrain() {
   const coral = [pmat('roomCoral1', { color: 0xff6a5a, roughness: .7 }), pmat('roomCoral2', { color: 0xffa04a, roughness: .7 }), pmat('roomCoral3', { color: 0xc060d0, roughness: .7 })], kelp = pmat('roomKelp', { color: 0x2e7a4a, roughness: .7 }), oil = pmat('roomOil', { color: 0x0e0c0a, roughness: .08, metalness: .3 });
   const F = {
     drum(x, z) { const d = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.5, .5, R(.8, 1.4), 16, 2), .03), mat); d.rotation.set(Math.PI / 2, 0, R(0, 6)); d.position.set(x, .48, z); g.add(d); for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1, 1), .1, z + R(-1, 1), R(.12, .28)); },
-    bush(x, z) { for (let j = 0; j < (lite ? 4 : 6); j++) { const b = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(.5, 1), lite ? 1 : 2), .3, 5), leaf); b.position.set(x + R(-1.1, 1.1), R(.2, .5), z + R(-1.1, 1.1)); b.scale.y = .7; g.add(b); } for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1.4, 1.4), .1, z + R(-1.4, 1.4), R(.15, .35)); },
+    bush(x, z) { const bg = new THREE.Group(); bg.position.set(x, 0, z); g.add(bg); BUSHES.push({ g: bg, x, z, ax: 0, az: 0, vx: 0, vz: 0, lf: 0 }); for (let j = 0; j < (lite ? 4 : 6); j++) { const b = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(.5, 1), lite ? 1 : 2), .3, 5), leaf); b.position.set(R(-1.1, 1.1), R(.2, .5), R(-1.1, 1.1)); b.scale.y = .7; bg.add(b); } for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1.4, 1.4), .1, z + R(-1.4, 1.4), R(.15, .35)); },
     pot(x, z) { RS.pot(g, clay, x, z, R(.9, 1.3)); const p2 = RS.pot(g, clay, x + .7, z + .3, .8); p2.rotation.set(1.3, R(0, 3), 0); p2.position.y = .3; },
     boulder(x, z) { for (let j = 0; j < 3; j++) RS.rock(g, mat, x + R(-1, 1), R(.3, .5), z + R(-1, 1), R(.5, 1)); },
     cart(x, z) { RS.beam(g, wood, new V3(x - 1.4, .15, z), new V3(x + 1.4, .2, z + .2), .09); RS.beam(g, wood, new V3(x - 1.4, .15, z + .6), new V3(x + 1.4, .2, z + .8), .09); for (let j = 0; j < 5; j++) RS.rock(g, mat, x + R(-1.3, 1.3), .2, z + R(-.4, 1.2), R(.2, .4)); },
@@ -5628,8 +5628,12 @@ function ivyTick(dt) {
 // tufts of grass, weeds and flowers on the field bend away from anyone walking or running through them and spring back, wobbling, once they've passed
 const TUFTS = [];
 function tuftPush(p, r, k) { for (const t of TUFTS) { const dx = t.x - p.x, dz = t.z - p.z, d2 = dx * dx + dz * dz; if (d2 > r * r || d2 < 1e-4) continue; const d = Math.sqrt(d2), a = k * (1 - d / r) * Math.min(1.4, t.st); t.vx += a * dz / d; t.vz -= a * dx / d; } } // a landing, a knock-down or an impact pushes the grass flat outward in a ring
+// bushes on the field shake when someone barges through them, and shed a few leaves
+const BUSHES = [];
+function bushesTick(dt) { const e = Math.min(dt, .05); for (const t of BUSHES) { let tx = 0, tz = 0; for (const f of fighters) { if (!f.alive || f.pos.y - (f.floor || 0) > 1.4) continue; const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d2 = dx * dx + dz * dz; if (d2 > 2.6 || d2 < 1e-4) continue; const d = Math.sqrt(d2), sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 0; if (sp < 1) continue; const k = Math.min(.4, sp * .04) * (1 - d / 1.62); tx += k * dz / d; tz -= k * dx / d; t.lf -= dt; if (t.lf <= 0 && !REPLAY && sp > 4) { t.lf = R(.12, .3); dust.emit(new V3(t.x + R(-.8, .8), R(.6, 1.1), t.z + R(-.8, .8)), new V3(f.hv.x * .15 + R(-.6, .6), R(.4, 1.2), f.hv.z * .15 + R(-.6, .6)), COL._bl || (COL._bl = C(0x5a8a3a)), R(.07, .12), R(.8, 1.3), 2, 1, 0); } }
+  if (!tx && !tz && Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) + Math.abs(t.vz) < .002) continue; t.vx += ((tx - t.ax) * 70 - t.vx * 6) * e; t.vz += ((tz - t.az) * 70 - t.vz * 6) * e; t.ax += t.vx * e; t.az += t.vz * e; t.g.rotation.x = t.ax; t.g.rotation.z = t.az; } }
 function tuftsTick(dt) {
-  if (!TUFTS.length) return; const e = Math.min(dt, .05);
+  if (BUSHES.length) bushesTick(dt); if (!TUFTS.length) return; const e = Math.min(dt, .05);
   for (const t of TUFTS) { let tx = 0, tz = 0; for (const f of fighters) { if (!f.alive || f.pos.y - (f.floor || 0) > 1.1 || f.burrow > 0) continue; const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d2 = dx * dx + dz * dz; if (d2 > .85 || d2 < 1e-4) continue; const d = Math.sqrt(d2), sp = f.hv ? Math.hypot(f.hv.x, f.hv.z) : 0, a = (1 - d / .92) * Math.min(1, .45 + sp * .09) * Math.min(1.4, t.st) * 1.3; tx += a * dz / d; tz -= a * dx / d; }
     if (!tx && !tz && Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) + Math.abs(t.vz) < .002) continue;
     t.vx += ((tx - t.ax) * 90 - t.vx * 9) * e; t.vz += ((tz - t.az) * 90 - t.vz * 9) * e; t.ax += t.vx * e; t.az += t.vz * e; t.g.rotation.x = t.ax; t.g.rotation.z = t.az; }
