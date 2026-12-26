@@ -3248,9 +3248,9 @@ function stepDownPose(f, b, dt, busy) { const sb = styleBones(b); b.g.updateMatr
 function pushSlide(f, b, dt, busy) { const ks = Math.hypot(f.kb.x, f.kb.z), on = !busy && f.alive && f.grounded && ks > 4.5; let tgt = on ? Math.min(1, (ks - 4.5) / 6 + .35) : 0;
   if (on) f._psD = (f._psD || new V3()).set(f.kb.x / ks, 0, f.kb.z / ks); f._psW = (f._psW || 0) + (tgt - (f._psW || 0)) * (1 - Math.exp(-dt * (tgt > (f._psW || 0) ? 16 : 5))); const w = f._psW; if (w < .02 || !f._psD) return;
   const sb = styleBones(b), B = b.bones; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), d = f._psD, lz = d.x * fw.x + d.z * fw.z, lx = d.x * sd.x + d.z * sd.z;
-  const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, -.22 * w); rotW(sb.neck, ax, -.1 * w); b.g.position.y -= .1 * w;
+  const pl = f._pullT > 0 ? 1 : 0; if (pl) f._pullT -= dt; const ax = _cp6.set(0, 1, 0).cross(_cp5.copy(d)).normalize(); rotW(sb.sp1, ax, (pl ? .3 : -.22) * w); rotW(sb.neck, ax, (pl ? -.2 : -.1) * w); b.g.position.y -= .1 * w; /* yanked in by a whip or lash, the chest is dragged ahead of the feet and the head snaps back, instead of leaning into a shove */
   rotW(sb.lUp, fw, .14 * w); rotW(sb.rUp, fw, -.14 * w); rotW(sb.lLeg, sd, .45 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, sd, (-.25 + lz * .2) * w); rotW(sb.rUp, sd, (-.25 - lz * .2) * w);
-  const ah = _cp3.copy(d).multiplyScalar(-.7).addScaledVector(up, -.25); BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp4.copy(ah).addScaledVector(sd, .45).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(ah).addScaledVector(sd, -.45).normalize()); BONE_W = 1; void lx; }
+  const ah = _cp3.copy(d).multiplyScalar(pl ? .2 : -.7).addScaledVector(up, pl ? .35 : -.25); BONE_W = .55 * w; pointBone(B.lArm, B.lFore, _cp4.copy(ah).addScaledVector(sd, .45).normalize()); pointBone(B.rArm, B.rFore, _cp4.copy(ah).addScaledVector(sd, -.45).normalize()); BONE_W = 1; void lx; }
 // steering in the air: pushing sideways mid-jump banks the body into the drift and the legs swing a little the other way, pushing ahead tips the chest forward, pulling back leans it back, so air control shows on the body
 function airSteer(f, b, dt, aw) { const m = f.mv || _cp5.set(0, 0, 0), on = aw > .3 && f.alive && !f.grounded; b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q);
   const ml = Math.min(1, Math.hypot(m.x, m.z)), lz = on && ml > .2 ? (m.x * fw.x + m.z * fw.z) : 0, lx = on && ml > .2 ? (m.x * sd.x + m.z * sd.z) : 0, e = 1 - Math.exp(-dt * 7);
@@ -3957,6 +3957,7 @@ class F {
     return true;
   }
   hurt(dmg, dir, kb, src, a) {
+    if (a && (a.pull || a.k === 'lash' || a.k === 'whip') && dmg > 0) this._pullT = .45;
     if (!this.alive || this.burrow > 0 || state !== 'play') return;
     if (this.dodgeT > 0) { if (this.auth && dmg >= 1) { if (GT.value - (this.dodgeAt || -9) < .17 && !this.pdUsed && src && src.team !== this.team) perfectDodge(this); else popNum(this.pos.clone().add(new V3(0, 2.2, 0)), 'Dodged', '#9ef0ff'); } return; }
     if (dmg >= 1) hitSparks(this, src, a, dmg);
