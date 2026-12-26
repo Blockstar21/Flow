@@ -3363,6 +3363,7 @@ function windedPose(f, b, dt, busy) {
 // a long fall: after a moment of plain falling the arms start to wheel and the legs pedal, so a drop from a wall top or a big knock reads as falling, not floating
 function fallFlail(f, b, dt, free) {
   f._faT = free && (f.vy || 0) < -6 ? (f._faT || 0) + dt : 0; const want = f._faT > .32 && !f.glide && !f.pound && !f.diving ? Math.min(1, (f._faT - .32) / .25) : 0;
+  { const fast = free && !REPLAY && FXK >= .6 && f.body ? Math.max(0, Math.min(1, (-(f.vy || 0) - 9) / 7)) : 0; for (let q = 0; q < 2; q++) if (fast > 0 && Math.random() < dt * 22 * fast) { const a = Math.random() * Math.PI * 2, r = R(.45, .85); glow.emit(new V3(f.pos.x + Math.cos(a) * r, f.pos.y + R(-.2, 1.8), f.pos.z + Math.sin(a) * r), new V3(0, R(.3, 1), 0), COL._fsW || (COL._fsW = C(0xe8eef4)), R(.025, .045), R(.18, .3), 0, .5); } } /* in a long fall faint motes of air whip up past the body, so the speed of the drop reads at a glance (desktop and higher graphics) */
   f._faK = (f._faK || 0) + (want - (f._faK || 0)) * (1 - Math.exp(-(want ? 8 : 14) * dt)); if (f._faK < .02) return;
   f._faP = (f._faP || 0) + dt * 9; const k = f._faK * Math.min(1, f._airW || 0), B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true);
   const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), p = f._faP;
