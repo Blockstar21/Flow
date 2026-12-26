@@ -5025,16 +5025,17 @@ function hedgeGeo(w, h, d) {
 }
 // Earth's wall: a packed row of six-sided basalt columns of different heights with slanted, broken tops, layered in earth tones
 const BASALT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: true });
+BASALT.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include emissivemap_fragment', '#include emissivemap_fragment\n totalEmissiveRadiance += diffuseColor.rgb * .2;'); }; /* a soft bounce-light lift so the shaded side of the stone wall shows rock colour instead of going black */
 function basaltGeo(w, h, d) {
   const parts = [], n = Math.max(4, Math.round(w / .72)), cw = w / n;
   for (let row = 0; row < 2; row++) for (let i = 0; i < n + row; i++) {
     const x = -w / 2 + (i + (row ? 0 : .5)) * cw + R(-.06, .06), z = (row ? .22 : -.22) * d, ch = h * (row ? R(.55, .9) : R(.8, 1.15)) * (1 - Math.abs(x) / w * .35), r = cw * R(.58, .7);
     if (Math.abs(x) > w / 2 + .1) continue;
-    const g = new THREE.CylinderGeometry(r * .92, r, ch, 6, 3).translate(0, ch / 2, 0);
-    { const q = g.attributes.position, tilt = R(-.35, .35); for (let k = 0; k < q.count; k++) { const X = q.getX(k), Y = q.getY(k), Z = q.getZ(k); if (Y > ch - .01) q.setY(k, Y + X * tilt + Z * R(-.2, .2)); else q.setXYZ(k, X * (1 + noise(Y * 3 + i, X * 5) * .08), Y, Z * (1 + noise(Z * 5, Y * 3 + i) * .08)); } }
+    const g = new THREE.CylinderGeometry(r * .92, r, ch, 7, 5).translate(0, ch / 2, 0);
+    { const q = g.attributes.position, tilt = R(-.35, .35); for (let k = 0; k < q.count; k++) { const X = q.getX(k), Y = q.getY(k), Z = q.getZ(k); if (Y > ch - .01) q.setY(k, Y + X * tilt + Z * R(-.2, .2)); else q.setXYZ(k, X * (1 + noise(Y * 3 + i, X * 5) * .15), Y, Z * (1 + noise(Z * 5, Y * 3 + i) * .15)); } }
     g.rotateY(R(0, 1)); g.rotateZ(R(-.05, .05)); g.rotateX(R(-.04, .04)); g.translate(x, 0, z);
     const base = R(.85, 1.1);
-    paint(g, (c, X, Y, Z) => { const band = Math.floor(Y * 2.2 + noise(X * .5, Z * .5) * 1.2), t = ((band % 3) + 3) % 3; c.setRGB([.3, .22, .36][t] * base, [.24, .17, .28][t] * base, [.2, .14, .22][t] * base); if (Y > ch - .3) c.setRGB(.5 * base, .4 * base, .3 * base); if (Y < .35) c.multiplyScalar(.6); c.convertSRGBToLinear(); });
+    paint(g, (c, X, Y, Z) => { const band = Math.floor(Y * 2.2 + noise(X * .5, Z * .5) * 1.2), t = ((band % 3) + 3) % 3; c.setRGB([.56, .47, .62][t] * base, [.46, .38, .51][t] * base, [.36, .3, .4][t] * base); if (Y > ch - .3) c.setRGB(.7 * base, .6 * base, .47 * base); if (Y < .35) c.multiplyScalar(.72); /* warm weathered rock tones instead of near-black, so the columns read as stone in any light */ c.convertSRGBToLinear(); });
     parts.push(g.index ? g.toNonIndexed() : g);
   }
   return mergeGeos(parts);
