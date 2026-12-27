@@ -2513,8 +2513,11 @@ function kitMat(el, k, sk) {
     else if (k === 'moss' || k === 'leaf' || k === 'feather' || k === 'petal') o.color = tc.clone().lerp(pc, .25);
     else if (k === 'ember' || k === 'pearl') { o.emissive = gc; o.color = (k === 'ember' ? sc : tc).clone(); }
   }
-  return KITM[key] = new THREE.MeshStandardMaterial(o);
+  const km = new THREE.MeshStandardMaterial(o); /* outfit pieces get the same soft bounce light as the body, so armour, cloth and stones on a fighter's back show their colour instead of going black when the sun is in front */
+  if (!o.emissiveIntensity || o.emissiveIntensity < 1) { km.onBeforeCompile = sh => { sh.uniforms.uKitFill = KITFILL; sh.fragmentShader = 'uniform vec3 uKitFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uKitFill * (.55 + .45 * (1. - max(dot(normal, vec3(0., 0., 1.)), 0.)));'); }; km.customProgramCacheKey = () => 'kitfill'; }
+  return KITM[key] = km;
 }
+const KITFILL = { value: new THREE.Color(.16, .16, .17) };
 const KG = {};
 const kg = (k, f) => KG[k] || (KG[k] = f());
 // a cloth hood: soft folds that deepen toward the hem, a gentle peak over the brow, a back that drapes lower, and a rolled hem, instead of a smooth half ball
@@ -2613,6 +2616,9 @@ const KGEO = {
   scale: () => kg('scale', () => new THREE.SphereGeometry(.05, 18, 12).scale(1, 1.5, .35)),
   slab: () => kg('slab', () => slabGeo(.28, .3, .1)),
   lump: () => kg('lump', () => rockGeo(.08, .34, 2.4, 2)),
+  fauldB: () => kg('fauldB', () => { /* the inside of the panel: the same cloth turned round with its normals flipped, so it keeps the fighter's own lighting from behind instead of going black */ const g = KGEO.fauld().clone(), ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); return g; }),
+  fauld: () => kg('fauld', () => { /* one tunic panel: curved, flaring and longer at the middle, with soft folds and a slightly ragged hem; built facing +z with its top edge at the origin */
+    const g = new THREE.PlaneGeometry(.165, .2, 8, 8); g.translate(0, -.1, 0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), t = -y / .2, u = x / .0825; q.setX(i, x * (1 + t * .32)); q.setY(i, y - (1 - u * u) * .018 * t + Math.sin(u * 7.1) * .004 * t); q.setZ(i, t * .07 - u * u * .02 + Math.sin(u * 6.2 + 1) * .006 * t); } g.computeVertexNormals(); return g; }),
   belt: () => kg('belt', () => { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(.19 + Math.sin(t * Math.PI) * .004 + (t > .1 && t < .9 ? .0015 : 0), (t - .5) * .062)); } const g = new THREE.LatheGeometry(pts, 72), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); q.setX(i, x * 1.24); q.setZ(i, z * (z > 0 ? 1.15 : 1.03)); } g.computeVertexNormals(); return g; }), // a leather belt riding above the sash, with stitched raised edges, so the model's boxy belt pouches are covered
   buckle: () => kg('buckle', () => new THREE.SphereGeometry(.03, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.25, .9, .35).rotateX(Math.PI / 2)),
   knot: () => kg('knot', () => new THREE.TorusKnotGeometry(.018, .0105, 72, 10, 2, 3).scale(1.25, 1, .62)), // a tied cloth knot with the fabric looping through itself, instead of a plain ball
@@ -2728,6 +2734,8 @@ function kitBuild(f, att) {
   }
   if (T === 'lightning' && el !== 'zeus' && el !== 'thor') att('Spine2', mesh(KGEO.bolt(), M('glow')), [0, .06, .15]);
   att('Hips', mesh(KGEO.belt(), M({ shadow: 'D', metal: 'steel', zeus: 'gold', light: 'gold', water: 'T', poseidon: 'T' }[el] || 'leather'), 0, 0, 0, 1.07, 1.1, 1.06), [0, el === 'thor' ? .085 : .062, .005]); if (el !== 'thor') att('Hips', mesh(KGEO.buckle(), M(el === 'zeus' || el === 'light' ? 'glow' : el === 'water' || el === 'poseidon' ? 'gold' : 'T'), 0, 0, 0, 1.2, 1.3, 1), [0, .062, .244]);
+  if (el !== 'thor') { /* a tunic skirt of eight cloth panels hanging from under the belt to the upper thigh, so the shirt no longer ends in a hard shelf over the trousers; the panels swing out of the way of the thighs */
+    const sk = new THREE.Group(); sk.userData.skirt = 1; sk.userData.live = 1; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, pv = new THREE.Group(); pv.position.set(Math.sin(a) * .195, .0, Math.cos(a) * .195); pv.rotation.y = a; pv.userData.a = a; pv.add(mesh(KGEO.fauld(), M('sash'))); pv.add(mesh(KGEO.fauldB(), M('sash'))); sk.add(pv); } att('Hips', sk, [0, .035, .005]); sk.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); } /* thin cloth casting shadows onto itself went black from behind */
   if (el !== 'thor') { att('Hips', mesh(KGEO.sash(), M('sash'), 0, 0, 0, 1, 1.7, 1), [0, .03, .005]); // a taller wrap that covers the whole waist up to the breastplate, so none of the model's boxy pouches peek out above the belt
     const k = new THREE.Group(); k.add(mesh(KGEO.knot ? KGEO.knot() : new THREE.SphereGeometry(.034, 12, 10), M('sash'), 0, 0, 0, 1.2, 1, .8)); att('Hips', k, [.11, .01, .17]); const kt = new THREE.Group(); kt.userData.live = 1; for (const sd of [-1, 1]) { const tl = mesh(KGEO.sashTail(), M('sash'), 0, 0, sd * .18); tl.position.set(sd * .02, -.01, .01); tl.userData.sd = sd; kt.add(tl); } if (att('Hips', kt, [.11, .01, .17])) f.body.sashTails = kt.children; } /* the two sash tails stay loose so they can swing */
 }
@@ -3359,6 +3367,19 @@ function curlHand(H, amt) { if (!H || amt <= .001) return;
     for (const fg of H.fs) { if (fg === m) continue; const p0 = fg[0].getWorldPosition(new V3()), d = fg[1].getWorldPosition(new V3()).sub(p0).normalize(), ax2 = new V3().crossVectors(d, mD), sn = ax2.length(); if (sn < 1e-4) continue; const ang = Math.asin(Math.min(1, sn)) * .75; rotW(fg[0], ax2.multiplyScalar(1 / sn), ang); } }
   const a = amt * H.sg; for (const [s1, s2, s3] of H.fs) { rotW(s1, ax, a * 1.15); if (s2) rotW(s2, ax, a * 1.35); if (s3) rotW(s3, ax, a * 1.0); }
   if (H.th[1]) { rotW(H.th[1], ax, a * .45); if (H.th[2]) rotW(H.th[2], ax, a * .55); } }
+/* tunic panels: each one swings outward when a thigh pushes toward it, so running, kicking and climbing never poke a knee through the cloth */
+const _skA = new V3(), _skB = new V3(), _skO = new V3(), _skT = new V3(), _skQ = new THREE.Quaternion();
+function skirtTick(f, b, dt) {
+  if (b._sk === undefined) { b._sk = null; const h = styleBones(b).hips; if (h) h.children.forEach(c => { if (c.userData.skirt) b._sk = c; }); } const S = b._sk; if (!S) return;
+  const sb = styleBones(b); if (!sb.lUp || !sb.lLeg || !sb.rUp || !sb.rLeg) return; b.g.updateMatrixWorld(true);
+  const th = [[sb.lUp, sb.lLeg], [sb.rUp, sb.rLeg]].map(([u, l]) => { const p0 = u.getWorldPosition(new V3()); return [p0, l.getWorldPosition(new V3()).sub(p0).normalize()]; });
+  S.getWorldQuaternion(_skQ);
+  for (const pv of S.children) { if (!pv.userData.q0) pv.userData.q0 = pv.quaternion.clone(); pv.quaternion.copy(pv.userData.q0); const a = pv.userData.a;
+    _skO.set(Math.sin(a), 0, Math.cos(a)).applyQuaternion(_skQ); _skO.y = 0; _skO.normalize(); let push = 0;
+    for (const [, d] of th) { const k = d.dot(_skO); if (k > push) push = k; }
+    const tgt = Math.min(1.1, Math.asin(Math.min(.99, push)) * 1.15); pv.userData.sw = (pv.userData.sw || 0) + (tgt - (pv.userData.sw || 0)) * Math.min(1, dt * 18);
+    if (pv.userData.sw > .002) { _skT.set(0, 1, 0).cross(_skO).normalize(); rotW(pv, _skT, -pv.userData.sw); } }
+}
 function handCurl(f, b, dt, posing, guarding, cheer) {
   const L = handBones(b, 'Left'), Rh = handBones(b, 'Right'); if (!L && !Rh) return;
   let tl = .42, tr = .42; /* relaxed */
@@ -4560,7 +4581,7 @@ class F {
         if (guarding && !posing) { const d = fwd.clone().add(new V3(0, .9, 0)).normalize(); pointBone(b.bones.lArm, b.bones.lFore, d); pointBone(b.bones.lFore, b.bones.lHand, UP); }
         if (casting && b.bones.rHand) { b.bones.rHand.getWorldPosition(b.hand.position); b.hand.visible = true; for (let _pn = PN(dt * 45); _pn > 0; _pn--) handFx(this, b.hand.position); if (b.bones.lHand && Math.random() < dt * 25) handFx(this, b.bones.lHand.getWorldPosition(tmpH)); }
       }
-      if (b.bones.rArm) handCurl(this, b, dt, posing, guarding, cheer);
+      if (b.bones.rArm) handCurl(this, b, dt, posing, guarding, cheer); if (b.bones.rArm) skirtTick(this, b, dt);
     } else {
       const moving = speed > .5;
       this.walk += dt * (moving ? 11 : 0);
