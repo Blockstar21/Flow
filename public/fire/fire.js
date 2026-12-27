@@ -12,7 +12,7 @@
     if (a.mBlink) { const f = x => new THREE.BufferAttribute(Float32Array.from(x, v => v / 1000), 3); g.morphAttributes.position = [f(a.mBlink[0]), f(a.mBrows[0])]; g.morphTargetsRelative = true; }
     for (const [n, s, c] of head.groups) g.userData[n] = [s, c];
     g.computeBoundingSphere(); return { g, head }; }
-  FIRE.load = function (base = '', lite = false) { if (FIRE._p) return FIRE._p; FIRE.lite = lite; return FIRE._p = Promise.all([fetch(base + (lite ? 'fire/fire-lite.bin?v=3' : 'fire/fire.bin?v=3')).then(r => r.arrayBuffer()), fetch(base + 'fire/moves.json?v=3').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([b, mv]) => { const { g, head } = parse(b); FIRE.geo = g; FIRE.rig = head.rig; FIRE.bones = head.bones; if (mv) FIRE.moves = mv; FIRE.ready = true; return FIRE; }); };
+  FIRE.load = function (base = '', lite = false) { if (FIRE._p) return FIRE._p; FIRE.lite = lite; return FIRE._p = Promise.all([fetch(base + (lite ? 'fire/fire-lite.bin?v=4' : 'fire/fire.bin?v=4')).then(r => r.arrayBuffer()), fetch(base + 'fire/moves.json?v=4').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([b, mv]) => { const { g, head } = parse(b); FIRE.geo = g; FIRE.rig = head.rig; FIRE.bones = head.bones; if (mv) FIRE.moves = mv; FIRE.ready = true; return FIRE; }); };
   // surfaces: one material, the kind of surface read from the colour's fourth channel
   FIRE.material = function (o = {}) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0 });
     const L = (h) => new THREE.Color(h).convertSRGBToLinear(); const U = { tint: { value: L(o.tint || 0x5c1410) }, trim: { value: L(o.trim || 0x7a5428) }, sashC: { value: L(o.sash || 0x2a0c0a) }, veinC: { value: L(o.vein || 0xff6a12).multiplyScalar(1.6) }, glowC: { value: L(o.glow || 0x000000).multiplyScalar(o.glowI || 0) }, metalK: { value: o.metal ?? .85 }, roughK: { value: o.rough ?? .34 }, skinC: { value: L(o.skin || 0x8c6656) }, rimC: { value: new THREE.Color(o.rim || 0xff6a20) }, rimK: o.rimK || { value: .45 }, glowK: o.glowK || { value: 0 }, t: o.t || { value: 0 } };
@@ -36,10 +36,10 @@
   else if (mid < 6.5) { rough = .06; }
   else if (mid < 7.5) { base *= vec3(.04, .026, .018) * (.75 + .4 * fn); rough = .45 - .12 * n3(q * 80.); hh = n3(q * 380.) * .4 + n3(q * vec3(40., 40., 90.)) * .9; bk = .8; }
   else if (mid < 8.5) { base *= sashC * (.7 + .4 * fold); rough = .85; hh = fold * 1.2; bk = .9; }
-  else if (mid < 9.5) { float st = n3(q * vec3(1400., 24., 1400.)) * .6 + n3(q * vec3(3200., 60., 3200.)) * .4, cl = n3(q * vec3(90., 14., 90.)); base = vec3(.028, .016, .012) * (.55 + .9 * st) * (.85 + .3 * cl) + vec3(.03, .006, 0.) * smoothstep(.6, .9, st); rough = .42 + .3 * (1. - st); hh = st * 1.2 + cl * .5; bk = .5; }
+  else if (mid < 9.5) { float st = n3(q * vec3(1400., 24., 1400.)) * .6 + n3(q * vec3(3200., 60., 3200.)) * .4, cl = n3(q * vec3(90., 14., 90.)); base = vec3(.028, .016, .012) * (.55 + .9 * st) * (.85 + .3 * cl) + vec3(.03, .006, 0.) * smoothstep(.6, .9, st); base = mix(skinC * vec3(.42, .36, .33), base, smoothstep(.05, .8, vVC.r + (st - .5) * .5)); rough = .42 + .3 * (1. - st); hh = st * 1.2 + cl * .5; bk = .5; }
   else { float sc = n3(q * vec3(240., 240., 26.)), wear = n3(q * 16.) * .6 + n3(q * 47.) * .4; base = mix(vec3(.045, .042, .046), vec3(.15, .135, .12), smoothstep(.4, .85, wear)) * (.85 + .3 * fn);
     float cr = crack(q * 11.), ln = (1. - smoothstep(.015, .06, cr)) * smoothstep(.3, .55, n3(q * 7. + vec3(0., 0., 1.7))); vein = ln * vVC.r;
-    base *= 1. - .75 * vein; rough = .42 + .3 * wear + .14 * sc; metal = .75; hh = n3(q * 95.) * .35 + sc * .25 - vein * .8; bk = .55; }
+    base *= 1. - .75 * vein; rough = .72 + .2 * wear + .08 * sc; metal = .35; base *= .8; hh = n3(q * 95.) * .35 + sc * .25 - vein * .8; bk = .55; }
   diffuseColor.rgb = base;`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
   if (bk > 0.) { vec2 dH = vec2(dFdx(hh), dFdy(hh)) * .004 * bk; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`)

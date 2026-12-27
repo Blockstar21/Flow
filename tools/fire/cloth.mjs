@@ -65,6 +65,8 @@ export function cloth(body, addPart, MAT) {
   // ---- the face: brows, lips, a shadow of stubble, deeper colour round the eyes and nostrils, painted into the skin colour
   const eyes = [V(-.0302, 1.6882, -.1307), V(.0302, 1.6882, -.1307)];
   const mouth = V(0, 1.615, -.161), noseB = V(0, 1.634, -.164), headC = B.Head.clone();
+  const hairY = p => { const hc = headC, eY = eyes[0].y, f = ss(hc.z + .03, hc.z - .07, p.z), bkk = ss(hc.z - .01, hc.z + .09, p.z), ear = ss(.055, .075, Math.abs(p.x)) * (1 - f) * (1 - bkk); return eY + .058 * f - .062 * bkk + .03 * ear - .018 * (1 - f) * (1 - bkk) * (1 - ear); };
+  const vn = (x, y, z) => { const h = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); }; const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, f = t => t * t * (3 - 2 * t), U = f(u), Vv = f(v), W = f(w); let r = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) r += h(i + a, j + b, k + c) * (a ? U : 1 - U) * (b ? Vv : 1 - Vv) * (c ? W : 1 - W); return r; };
   for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (p.y < 1.5) continue; let c = [1, 1, 1]; const mul = (k, w) => { c = c.map((v, j) => v * (1 + (k[j] - 1) * w)); };
     const front = ss(headC.z + .01, headC.z - .05, p.z);
     for (const e of eyes) { const dx = p.x - e.x, dy = p.y - (e.y + .021 + .006 * Math.cos(Math.min(1, Math.abs(dx) / .03) * 1.6) - .003 * Math.sign(dx * e.x)); const br = Math.exp(-(dx * dx) / (.018 ** 2) - (dy * dy) / (.0042 ** 2)) * front * ss(.034, .022, Math.abs(dx)); mul([.58, .47, .4], Math.min(1, br) * .9);
@@ -74,7 +76,7 @@ export function cloth(body, addPart, MAT) {
       const ms = front * ss(.03, .01, Math.abs(p.x)) * ss(noseB.y + .002, noseB.y - .004, p.y) * ss(mouth.y + .002, mouth.y + .008, p.y); mul([.74, .7, .7], ms * .7); }
     { const nr = Math.hypot(Math.abs(p.x) - .009, (p.y - noseB.y - .004) * 1.5, p.z - noseB.z); mul([.55, .4, .38], ss(.008, .002, nr)); }
     // short dark hair at the hairline, where the hood lets it show
-    { const hl = ss(.06, .075, p.y - eyes[0].y + .004 * Math.abs(p.x) / .05) * ss(headC.z + .06, headC.z - .02, p.z) ; mul([.12, .09, .08], Math.min(1, hl)); }
+    { const hy = hairY(p), hb = ss(hy - .016, hy + .002, p.y) * (SKIN[domB(body.w[i])] === 'Head' ? 1 : 0); mul([.3, .24, .21], hb * .85); } /* the scalp darkens toward the hairline with short regrowth, so the hair edge fades into the skin instead of a hard line */
     body.col[i] = c; }
   // ---- tunic body: chest, back and short sleeves, down over the hips
   const sleeve = (p, w) => { const s = sideOf(p); return wOf(w, s + 'Arm') + wOf(w, s + 'Shoulder') > .3 ? along(p, s + 'Arm', s + 'ForeArm') < .62 : true; };
@@ -126,8 +128,9 @@ export function cloth(body, addPart, MAT) {
     const cowl = { name: 'cowl', pos: Float32Array.from(pos), idx, w, col: w.map(() => [1, 1, 1]), mat: mt }; cowl.nrm = normals(cowl.pos, cowl.idx); addPart(cowl);
     for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i), d = SKIN[domB(body.w[i])]; if (/Arm|Hand|Head/.test(d) || p.y > 1.6) continue; const th = Math.atan2(p.x - C.x, -(p.z - C.z)); if (p.y > bot(th) + .01 && p.y < top(th) - .012 && Math.hypot(p.x - C.x, p.z - C.z) < .16) covered[i] = 1; } }
   // ---- hair: short and swept back, a shell over the scalp that thins to nothing at the hairline, with sideburns
-  { const eY = eyes[0].y, hc = headC, hairY = p => { const f = ss(hc.z + .03, hc.z - .07, p.z), bkk = ss(hc.z - .01, hc.z + .09, p.z), ear = ss(.055, .075, Math.abs(p.x)) * (1 - f) * (1 - bkk); return eY + .058 * f - .062 * bkk + .03 * ear - .018 * (1 - f) * (1 - bkk) * (1 - ear); };
-    const hair = lay(edgeSmooth(cut(body, (p, w) => SKIN[domB(w)] === 'Head' && p.y > hairY(p), 'hair', MAT.hair), 4), p => { const k = ss(0, .035, p.y - hairY(p)); return .0015 + k * (.006 + .012 * ss(hc.y + .03, hc.y + .11, p.y) * ss(hc.z + .06, hc.z - .03, p.z)); }, 3, .45); addPart(hair); }
+  { const hc = headC;
+    const hair = lay(edgeSmooth(cut(body, (p, w) => SKIN[domB(w)] === 'Head' && p.y > hairY(p) - .004, 'hair', MAT.hair), 4), p => { const k = ss(-.004, .035, p.y - hairY(p)), cl = vn(p.x * 70, p.y * 70, p.z * 45) - .5, rid = Math.sin(p.x * 560 + Math.sin(p.z * 38) * 3 + p.y * 90) * .5; return .0012 + k * (.006 + .013 * ss(hc.y + .03, hc.y + .11, p.y) * ss(hc.z + .06, hc.z - .03, p.z) + .0045 * cl + .0011 * rid); }, 2, .4);
+    hair.col = hair.col.map((c, i) => { const p = at(hair, i); return [ss(-.004, .03, p.y - hairY(p)), 1, 1]; }); addPart(hair); } /* short hair grows in uneven clumps with fine ridges along the strands, and thins out at the hairline */
   // ---- skirt: a tube from the belt to above the knee, split at the sides, lined inside
   { const rings = 8, segs = 64, y0 = 1.02, y1 = .64, pos = [], w = [], col = [], mat = [], idx = [], gap = .07;
     const R = (y, th) => { let r = 0; const dx = Math.sin(th), dz = -Math.cos(th); for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (Math.abs(p.y - y) > .03) continue; const dn = SKIN[domB(body.w[i])]; if (/Hand|Arm/.test(dn)) continue; const pr = p.x * dx + (p.z - .0) * dz, pp = Math.abs(-p.x * dz + p.z * dx); if (pp < .05 && pr > r) r = pr; } return r; };
