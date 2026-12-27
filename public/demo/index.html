@@ -2959,12 +2959,13 @@ function styleBones(b) {
 // Then they ease into a loose, ready stance and simply breathe. No bouncing, no swaying.
 const WIN_STYLE = { earth: 'fist', metal: 'fist', sand: 'fist', zeus: 'fold', poseidon: 'fold', thor: 'fold' };
 function cheerPose(f, b, fwd, side) {
-  const B = b.bones, t = f.cheerT, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), e = sm(f.cheerK), st = WIN_STYLE[f.el] || 'salute';
+  const B = b.bones, t = f.cheerT, sb = styleBones(b), sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), e = sm(f.cheerK), st = b.real ? 'power' : WIN_STYLE[f.el] || 'salute';
   const D = (u, s2, fw) => _cpW.set(0, u, 0).addScaledVector(side, s2).addScaledVector(fwd, fw).normalize().clone();
   /* timing: settle (0 to .5 s), gesture comes in (.4 to 1.2), held, then released into the ready stance (2.1 to 2.9) */
   const gin = sm((t - .4) / .8), gout = st === 'fold' ? 0 : sm((t - 2.1) / .8), g = gin * (1 - gout), bow = st === 'salute' ? sm((t - .8) / .5) * (1 - sm((t - 1.7) / .6)) : 0;
   let rU, rF, lU, lF;
-  if (st === 'salute') { rU = D(-.5, .24, .64); rF = D(.66, .56, .5); lU = D(-.6, -.24, .58); lF = D(.72, -.46, .42); } /* right fist pressed into the upright left palm in front of the chest */
+  if (st === 'power') { rU = D(-.72, -.3, .38); rF = D(.86, .12, .28); lU = D(-1, .1, .04); lF = D(-.92, .04, .3); } /* the realistic body: a slow, controlled fist raised to the shoulder, the other arm loose at his side, chin up */
+  else if (st === 'salute') { rU = D(-.5, .24, .64); rF = D(.66, .56, .5); lU = D(-.6, -.24, .58); lF = D(.72, -.46, .42); } /* right fist pressed into the upright left palm in front of the chest */
   else if (st === 'fist') { rU = D(-.6, -.38, .5); rF = D(.38, .9, -.05); lU = D(-1, .16, .06); lF = D(-.9, .06, .32); }
   else { rU = D(-.85, -.22, .3); rF = D(.16, .95, .16); lU = D(-.85, .22, .3); lF = D(.04, -.95, .1); }
   const rR = D(-.95, -.16, .12), rRF = D(-.68, -.04, .55), lR = D(-.95, .16, .12), lRF = D(-.68, .04, .55); /* loose ready stance: hands low and a little forward, elbows soft */
@@ -2980,7 +2981,7 @@ function cheerPose(f, b, fwd, side) {
   }
   if (sb.spine) rotW(sb.spine, side, .16 * bow * e);
   if (sb.sp1) rotW(sb.sp1, side, (.14 * bow - .05 * (st === 'salute' ? gout : g + gout) + br) * e);
-  if (sb.neck) rotW(sb.neck, side, (.16 * bow - (st === 'salute' ? .03 : .09) * Math.max(g, gout)) * e);
+  if (sb.neck) rotW(sb.neck, side, (.16 * bow - (st === 'salute' ? .03 : st === 'power' ? .16 : .09) * Math.max(g, gout)) * e);
   b.g.position.y += (-kn * .22 - .025 * bow + br * .4) * e;
 }
 const _cpW = new V3();
@@ -3321,6 +3322,7 @@ function blockPose(f, b, dt, busy) { const on = f.blocking && f.alive && !busy; 
   const B = b.bones, sb = styleBones(b); b.g.updateMatrixWorld(true); const q = b.g.getWorldQuaternion(_sq3), fw = _cp1.set(0, 0, 1).applyQuaternion(q), sd = _cp2.set(1, 0, 0).applyQuaternion(q), up = _cp7.set(0, 1, 0).applyQuaternion(q), j = Math.sin(Math.min(1, f._bkJ || 0) * Math.PI / 2) * w;
   { const hs = Math.hypot(f.hv.x, f.hv.z), mv = Math.min(1, Math.max(0, (hs - .3) / 1.2)) * w; if (mv > .02) { BONE_W = .55 * mv; pointBone(sb.lUp, sb.lLeg, _cp3.copy(up).multiplyScalar(-1).addScaledVector(sd, .16).addScaledVector(fw, .05).normalize()); pointBone(sb.rUp, sb.rLeg, _cp3.copy(up).multiplyScalar(-1).addScaledVector(sd, -.16).addScaledVector(fw, .05).normalize()); BONE_W = 1; b.g.position.y += Math.abs(Math.sin(GT.value * 11)) * .025 * mv; } } /* moving behind the shield: short low shuffling steps with the feet kept wide, instead of a full running stride */
   rotW(sb.sp1, sd, (.14 - .3 * j) * w); rotW(sb.neck, sd, .18 * w); b.g.position.y -= (.08 + .03 * j) * w; rotW(sb.lUp, sd, -.28 * w); rotW(sb.rUp, sd, -.28 * w); rotW(sb.lLeg, sd, .45 * w); rotW(sb.rLeg, sd, .45 * w); rotW(sb.lUp, fw, .08 * w); rotW(sb.rUp, fw, -.08 * w);
+  if (b.real) return; /* the realistic body's arms come from the captured boxing guard */
   const ia = .55 - .2 * j; BONE_W = .9 * w; pointBone(B.lArm, B.lFore, _cp3.copy(fw).multiplyScalar(ia).addScaledVector(sd, .45).addScaledVector(up, -.35).normalize()); pointBone(B.rArm, B.rFore, _cp3.copy(fw).multiplyScalar(ia).addScaledVector(sd, -.45).addScaledVector(up, -.35).normalize());
   pointBone(B.lFore, B.lHand, _cp4.copy(up).multiplyScalar(.75).addScaledVector(sd, -.6).addScaledVector(fw, .25).normalize()); pointBone(B.rFore, B.rHand, _cp4.copy(up).multiplyScalar(.75).addScaledVector(sd, .6).addScaledVector(fw, .25).normalize()); BONE_W = 1; }
 // holding a heavy to charge: the fighter coils, the chest turning away and the striking arm drawing back with the fist cocked by the hip, the other arm out in front to aim, the knees sinking deeper as it builds; at full charge the whole body trembles with it and grit lifts off the floor at the feet
@@ -3357,7 +3359,7 @@ function hopBound(f, b, dt, busy) {
 const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'];
 function handBones(b, s) { const k = '_hb' + s; if (b[k] !== undefined) return b[k]; if (!b.root) return null; const f = n => findBone(b.root, s + 'Hand' + n);
   const fs = FINGERS.map(n => [f(n + '1'), f(n + '2'), f(n + '3')]).filter(x => x[0] && x[1]), th = [f('Thumb1'), f('Thumb2'), f('Thumb3')], hand = findBone(b.root, s + 'Hand');
-  return b[k] = fs.length && hand ? { fs, th, hand, sg: 0 } : null; }
+  return b[k] = fs.length && hand ? { fs, th, hand, sg: 0, real: !!b.real } : null; }
 const _hcA = new V3(), _hcB = new V3(), _hcC = new V3();
 function curlHand(H, amt) { if (!H || amt <= .001) return;
   const i1 = H.fs[0][0].getWorldPosition(_hcA), p1 = H.fs[H.fs.length - 1][0].getWorldPosition(_hcB), ax = _hcC.subVectors(i1, p1).normalize(); /* the line across the knuckles is the curl axis */
@@ -3368,7 +3370,10 @@ function curlHand(H, amt) { if (!H || amt <= .001) return;
     const m = H.fs[1] || H.fs[0], mA = m[0].getWorldPosition(new V3()), mD = m[1].getWorldPosition(new V3()).sub(mA).normalize();
     for (const fg of H.fs) { if (fg === m) continue; const p0 = fg[0].getWorldPosition(new V3()), d = fg[1].getWorldPosition(new V3()).sub(p0).normalize(), ax2 = new V3().crossVectors(d, mD), sn = ax2.length(); if (sn < 1e-4) continue; const ang = Math.asin(Math.min(1, sn)) * .75; rotW(fg[0], ax2.multiplyScalar(1 / sn), ang); } }
   const a = amt * H.sg; for (const [s1, s2, s3] of H.fs) { rotW(s1, ax, a * 1.15); if (s2) rotW(s2, ax, a * 1.35); if (s3) rotW(s3, ax, a * 1.0); }
-  if (H.th[1]) { rotW(H.th[1], ax, a * .45); if (H.th[2]) rotW(H.th[2], ax, a * .55); } }
+  if (H.th[1]) { rotW(H.th[1], ax, a * .45); if (H.th[2]) rotW(H.th[2], ax, a * .55); }
+  if (H.real && H.th[0] && H.th[1]) { /* the realistic hand folds its thumb in across the curled fingers instead of leaving it sticking out */ const m = H.fs[1] || H.fs[0], hd = m[0].getWorldPosition(new V3()).sub(H.hand.getWorldPosition(new V3())).normalize(), tip = H.th[2] || H.th[1];
+    if (!H.tg) { const tg = m[1].getWorldPosition(new V3()), q0 = H.th[0].quaternion.clone(), d0 = tip.getWorldPosition(new V3()).distanceTo(tg); rotW(H.th[0], hd, .5); H.th[0].updateMatrixWorld(true); const d1 = tip.getWorldPosition(new V3()).distanceTo(tg); H.th[0].quaternion.copy(q0); H.th[0].updateMatrixWorld(true); H.tg = d1 < d0 ? 1 : -1; }
+    const k = Math.max(0, amt - .3) / .75; rotW(H.th[0], hd, .75 * k * H.tg); rotW(H.th[1], ax, .35 * k * H.sg); } }
 /* tunic panels: each one swings outward when a thigh pushes toward it, so running, kicking and climbing never poke a knee through the cloth */
 const _skA = new V3(), _skB = new V3(), _skO = new V3(), _skT = new V3(), _skQ = new THREE.Quaternion();
 function skirtTick(f, b, dt) {
@@ -3387,7 +3392,7 @@ function handCurl(f, b, dt, posing, guarding, cheer) {
   let tl = .42, tr = .42; /* relaxed */
   if (guarding || f.blocking) { tl = tr = 1.05; }
   else if (posing) { const an = f.castAnim; if (an === 'jab' || an === 'stomp' || an === 'overhead' || an === 'grab' || an === 'spin') { tl = tr = 1.05; } else { tl = tr = .18; } }
-  else if (cheer) { const st = WIN_STYLE[f.el] || 'salute', g = Math.min(1, Math.max(0, (f.cheerT - .35) / .6)); if (st === 'salute') { tr = .42 + .63 * g; tl = .42 - .3 * g; } else if (st === 'fist') { tr = .42 + .63 * g; } else { tl = tr = .42 + .2 * g; } }
+  else if (cheer) { const st = b.real ? 'fist' : WIN_STYLE[f.el] || 'salute', g = Math.min(1, Math.max(0, (f.cheerT - .35) / .6)); if (st === 'salute') { tr = .42 + .63 * g; tl = .42 - .3 * g; } else if (st === 'fist') { tr = .42 + .63 * g; } else { tl = tr = .42 + .2 * g; } }
   else if (f.flinch > 0 || f.knockT > 0) { tl = tr = .75; }
   else if (f.sprint || (f.hv && Math.hypot(f.hv.x, f.hv.z) > 7)) { tl = tr = .8; }
   const e = 1 - Math.exp(-dt * 14); f._hcL = (f._hcL ?? .42) + (tl - (f._hcL ?? .42)) * e; f._hcR = (f._hcR ?? .42) + (tr - (f._hcR ?? .42)) * e;
@@ -3919,7 +3924,7 @@ function makeBody(teamCol, elCol, skinId, el) {
     const root = THREE.SkeletonUtils.clone(MODEL.scene);
     const real = REALFIRE && el === 'fire' && window.FIRE && FIRE.ready;
     const rimK = { value: .55 }, glowK = { value: 0 };
-    if (real) { const pal = SK.pal && SK.el === el ? SK.pal : null; FIRE.build(root, { tint: pal ? pal.P : SK.col, trim: pal ? pal.T : undefined, sash: pal ? pal.S : SK.id === 'team' ? teamCol : undefined, glow: pal ? pal.G : SK.em, glowI: pal ? .35 : SK.emI ? SK.emI * .6 : 0, metal: SK.metal, rough: SK.rough, rimK, glowK, t: GT, sunW: sunDir, sunC: sun.color, fillC: hemi.color }); }
+    if (real) { const pal = SK.pal && SK.el === el ? SK.pal : null; FIRE.build(root, { tint: pal ? pal.P : SK.col, trim: pal ? pal.T : undefined, sash: pal ? pal.S : undefined, vein: pal ? pal.G : SK.em, glow: pal ? pal.G : SK.em, glowI: pal ? .35 : SK.emI ? SK.emI * .6 : 0, metal: SK.metal, rough: SK.rough, rimK, glowK, t: GT, sunW: sunDir, sunC: sun.color, fillC: hemi.color }); }
     root.rotation.y = Math.PI;
     g.add(root, ring);
     const mats = [];
@@ -3943,8 +3948,9 @@ function makeBody(teamCol, elCol, skinId, el) {
     const RC = real ? FIRE.clips(root) : null;
     for (const n of ['Idle', 'Walk', 'Run']) { const clip = real ? RC[n.toLowerCase()] : MODEL.animations.find(a => a.name === n); act[n] = mixer.clipAction(clip); act[n].play(); act[n].setEffectiveWeight(n === 'Idle' ? 1 : 0); }
     if (real) { act.Jump = mixer.clipAction(RC.jump); act.Jump.play(); act.Jump.timeScale = 0; act.Jump.setEffectiveWeight(0); act.Idle.time = Math.random() * RC.idle.duration; }
+    let over = null, face = null; if (real) { over = {}; for (const [n, k] of [['Guard', 'guard'], ['CastR', 'castR'], ['CastL', 'castL']]) if (RC[k]) { const a = mixer.clipAction(RC[k]); a.play(); a.setEffectiveWeight(0); if (k !== 'guard') { a.timeScale = 0; a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } else a.timeScale = .55; over[n] = a; } face = root.getObjectByName('fireBody'); if (face && !face.morphTargetInfluences) face = null; }
     const bones = { rArm: findBone(root, 'RightArm'), rFore: findBone(root, 'RightForeArm'), rHand: findBone(root, 'RightHand'), lArm: findBone(root, 'LeftArm'), lFore: findBone(root, 'LeftForeArm'), lHand: findBone(root, 'LeftHand') };
-    return { g, root, model: true, mixer, act, bones, mats, hand, ring, rimK, glowK, w: real ? { Idle: 1, Walk: 0, Run: 0, Jump: 0 } : { Idle: 1, Walk: 0, Run: 0 }, real, runV: real ? 7 : 8.5, walkV: real ? 1.05 : 3, jumpMark: real ? RC.jump.mark : null };
+    return { g, root, model: true, mixer, act, bones, mats, hand, ring, rimK, glowK, w: real ? { Idle: 1, Walk: 0, Run: 0, Jump: 0 } : { Idle: 1, Walk: 0, Run: 0 }, real, over, face, emC: real && (SK.pal && SK.el === el ? SK.pal.G : SK.em) != null ? new THREE.Color(SK.pal && SK.el === el ? SK.pal.G : SK.em) : null, runV: real ? 7 : 8.5, walkV: real ? 1.05 : 3, jumpMark: real ? RC.jump.mark : null };
   }
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 });
   const robe = mat(teamCol), skin = mat(0xd9a67e), dark = mat(0x2b2420);
@@ -3960,7 +3966,7 @@ function makeBody(teamCol, elCol, skinId, el) {
 const REALFIRE = !!window.FLOW_FIRE || /[?&]realfire\b/.test(location.search);
 if (REALFIRE) addEventListener('DOMContentLoaded', () => { const m = document.getElementById('menu'); if (!m) return; const d = document.createElement('div'); d.style.cssText = 'font-size:11px;opacity:.6;margin:10px auto 0;max-width:640px;text-align:center'; d.textContent = 'Fire trial: body from MakeHuman (CC0). Motion capture from the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217.'; m.appendChild(d); });
 const STYLE_REAL = { sp: [1, 1, 1], arm: 1, leg: 1, hd: 1, lean: .03, spread: 0, knee: 0, bob: [0, 0], sway: 0, guard: null, rs: 1 };
-function loadFire() { return new Promise(res => { const s = document.createElement('script'); s.src = 'fire/fire.js?v=1'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(res, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
+function loadFire() { return new Promise(res => { const s = document.createElement('script'); s.src = 'fire/fire.js?v=2'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(res, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v1 = new V3(), _v2 = new V3();
 function pointBone(bone, child, dir) {
   if (!bone || !child) return;
@@ -4444,6 +4450,12 @@ class F {
       if (ride || this._iceS) t.Idle = 1; else if (air && b.act.Jump) t.Jump = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
       if (b.act.Jump) { const M = b.jumpMark, f = 1 / 30; let tt; if (!air && this.landT > 0) { const u = 1 - this.landT / (this.landMax || .2); tt = (M.land + (M.end - M.land) * .55 * u) * f; t.Jump = Math.max(t.Jump, .75 * (1 - u)); } else { const vy = this.vy || 0; tt = (vy > 0 ? M.up + (M.top - M.up) * (1 - Math.min(1, vy / 9)) : M.top + (M.land - 1 - M.top) * Math.min(1, -vy / 12)) * f; } b.act.Jump.time = tt; }
       for (const n in t) { b.w[n] += (t[n] - b.w[n]) * Math.min(1, dt * 10); b.act[n].setEffectiveWeight(b.w[n]); }
+      // the realistic body lays captured boxing moves over its legs: the guard while blocking, a cross or a jab with each cast (the arm is still aimed by the cast pose)
+      if (b.over) { const O = b.over, sm = x => x * x * (3 - 2 * x), ult = this.castA && this.castA.ult && !this.castA.anim; let sc = posing && !ult ? sm(this.castBlend) * .95 : 0, sg = Math.min(.96, this._bkW || 0) * (1 - sc); const L = this.castAnim === 'jab' && this.jabSide;
+        const ck = Math.min(1, Math.max(0, 1 - Math.max(0, this.castT) / (this.castMax || .34)));
+        for (const [n, sh] of [['CastR', L ? 0 : sc], ['CastL', L ? sc : 0], ['Guard', sg]]) { const a = O[n]; if (!a) continue; a.setEffectiveWeight(sh > .005 ? sh / (1 - sh) : 0); if (n !== 'Guard') a.time = ck * a.getClip().duration * .98; } }
+      if (b.face) { const I = b.face.morphTargetInfluences; this._blT = (this._blT ?? 1 + Math.random() * 3) - dt; if (this._blT < -.15) this._blT = 2.2 + Math.random() * 3.6 * (Math.random() < .2 ? .15 : 1); const bu = this._blT < 0 ? -this._blT / .15 : -1; I[0] = bu >= 0 ? Math.sin(bu * Math.PI) : (this.alive ? 0 : .85); const fr = (posing || this.blocking || this.flinch > 0 || this.charging > .05) ? .85 : ((state === "between" || state === "over") && this.alive && this.team === lastWin) ? 0 : .2; I[1] += (fr - I[1]) * Math.min(1, dt * 8); } /* he blinks every few seconds (now and then twice) and his brows draw down while he attacks, blocks or takes a hit */
+      if (b.real && this.alive && !REPLAY && b.bones.lArm && b.g.visible) { this._emb = (this._emb || 0) + dt * (MOBILE ? 5 : 11) * (posing || this.blocking ? 2.2 : 1); while (this._emb > 1) { this._emb--; const bn = [b.bones.lArm, b.bones.rArm, b.bones.lHand, b.bones.rHand, b.bones.lFore, b.bones.rFore][(Math.random() * 6) | 0]; const p = bn.getWorldPosition(new V3()).add(rv(.07, .07)); glow.emit(p, new V3(R(-.25, .25), R(.6, 1.5), R(-.25, .25)), b.emC || (Math.random() < .6 ? COL.ember : COL.fire2), R(.022, .045), R(.5, 1), -.4); } } /* embers drift up off his shoulders, forearms and hands all the time, more while he fights, so he still reads as Fire at a distance */
       const STY = b.real ? STYLE_REAL : STYLE[this.el], rs = STY ? STY.rs : 1;
       // strafing and backpedalling (bots circling a target, channelled moves): the legs turn toward where the fighter is going while the chest keeps facing the target, and moving backwards runs the stride in reverse instead of moonwalking
       { let rel = 0; const mvOK = !air && this.alive && speed > 1.5 && this.v && !(this.travK > .3) && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0); if (mvOK) { rel = Math.atan2(this.v.x, this.v.z) - b.g.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); }
@@ -4578,6 +4590,7 @@ class F {
         const fwd = new V3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y));
         if (posing) {
           BONE_W = this.castBlend * this.castBlend * (3 - 2 * this.castBlend);
+          if (b.real && !this.castA.ult) { const k0 = 1 - Math.max(0, this.castT) / (this.castMax || .3), pk = k0 < .38 ? k0 / .38 : 1 - Math.min(1, (k0 - .38) / .62) * .55; BONE_W *= .25 + .75 * pk * pk * (3 - 2 * pk); } /* the realistic body throws the strike with the captured cross: the aim only takes over the arm as the blow lands, then lets it come back */
           const d = this.aim.clone(); d.y = Math.max(-.3, Math.min(.5, d.y)); d.normalize();
           const an = this.castAnim, k = 1 - Math.max(0, this.castT) / (this.castMax || .3);
           const arm = (side, dir) => { const B = b.bones; if (side) { pointBone(B.lArm, B.lFore, dir); pointBone(B.lFore, B.lHand, dir); } else { pointBone(B.rArm, B.rFore, dir); pointBone(B.rFore, B.rHand, dir); } };
