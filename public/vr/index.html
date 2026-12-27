@@ -307,7 +307,7 @@ body.touchplay #lockbtn{display:block;position:fixed;top:max(12px,env(safe-area-
 @media (max-height:500px){#sbeat .sbbox{padding:10px 12px;gap:10px}#sbeat .sbpic{width:44px;height:44px;font-size:20px}#sbeat .sbtext{font-size:14px;margin:4px 0 6px;min-height:2.6em}#sbeat button{padding:5px 12px;font-size:13px}#stagebar{top:calc(max(8px,env(safe-area-inset-top)) + 40px);font-size:11px}#stagebar .sbch{display:none}}
 @media (max-width:560px){#stagebar{left:auto;right:12px;transform:none;font-size:11px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}}
 #wx{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);background:#1d140c99;padding:5px 12px;border-radius:999px;font:600 13px Rubik;white-space:nowrap;backdrop-filter:blur(6px)}
-@media (max-width:560px){#wx{left:auto;right:12px;transform:none;font-size:11px}#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
+@media (max-width:560px){body.touchplay #top{top:max(60px,calc(env(safe-area-inset-top) + 56px))}body.touchplay #feed{top:max(104px,calc(env(safe-area-inset-top) + 100px))} /* on a narrow phone the score sits under the Lock on button instead of behind it */ #wx{left:auto;right:12px;transform:none;font-size:11px}#top{left:auto;right:12px;transform:none;gap:6px;padding:8px 10px;font-size:13px}#top>span:first-child,#top>span:last-child{display:none}.pips{gap:3px}.pips span{width:10px;height:10px}#match{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.card,.call{transition:none}}
 /* ---- Polish pass: richer menu and HUD ---- */
 #menu{background:radial-gradient(120% 90% at 50% 0%,#0000 0%,#120b06a0 55%,#0d0805ec 100%)}
@@ -5758,10 +5758,10 @@ let LEAFTEX = null; const BUSHG = {}; const OCC = { p: { value: new V3(0, -99, 0
 function leafTex() { if (LEAFTEX) return LEAFTEX; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.clearRect(0, 0, S, S);
   for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .3, r = 30, cx = S / 2 + Math.cos(a) * 22, cy = S / 2 + Math.sin(a) * 22; x.save(); x.translate(cx, cy); x.rotate(a + 1.57); const l = 38 + (i % 3) * 6; x.beginPath(); x.moveTo(0, -l / 2); x.quadraticCurveTo(r * .55, 0, 0, l / 2); x.quadraticCurveTo(-r * .55, 0, 0, -l / 2); const gr = x.createLinearGradient(0, -l / 2, 0, l / 2); gr.addColorStop(0, '#d8e8c0'); gr.addColorStop(1, '#9fb88a'); x.fillStyle = gr; x.fill(); x.strokeStyle = 'rgba(60,80,40,.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -l / 2); x.lineTo(0, l / 2); x.stroke(); x.restore(); }
   LEAFTEX = new THREE.CanvasTexture(c); LEAFTEX.anisotropy = 4; return LEAFTEX; }
-function occFade(m) { m.onBeforeCompile = sh => { sh.uniforms.uOccP = OCC.p; sh.uniforms.uOccC = OCC.c;
+function occFade(m) { const prev = m.onBeforeCompile, pk = m.customProgramCacheKey; m.onBeforeCompile = (sh, rr) => { if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, rr); sh.uniforms.uOccP = OCC.p; sh.uniforms.uOccC = OCC.c;
   sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vOccW = (modelMatrix * vec4(transformed, 1.)).xyz;');
   sh.fragmentShader = 'uniform vec3 uOccP; uniform vec3 uOccC; varying vec3 vOccW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n { vec3 ab = uOccP - uOccC; float t = clamp(dot(vOccW - uOccC, ab) / max(dot(ab, ab), 1e-3), 0., 1.); float d = length(vOccW - (uOccC + ab * t)); float k = (1. - smoothstep(.55, 1.2, d)) * step(.02, t) * (1. - step(.97, t)); if (k > .01) { float h = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453); if (h < k * .92) discard; } }'); };
-  m.customProgramCacheKey = () => 'occ' + (m.map ? 'm' : ''); return m; }
+  m.customProgramCacheKey = () => 'occ' + (m.map ? 'm' : '') + (pk ? pk.call(m) : ''); m.userData.occ = 1; return m; }
 function bushMat(col) { const k = 'bushCards' + col.getHexString(); return PM[k] || (PM[k] = occFade(new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(1.05), map: leafTex(), alphaTest: .45, side: THREE.DoubleSide, vertexColors: true, roughness: .78 }))); }
 function bushGeo(lite, seed) { const key = (lite ? 'l' : 'h') + (Math.floor(seed) % 5); if (BUSHG[key]) return BUSHG[key];
   const parts = [], blobs = []; const nb = lite ? 3 : 4; for (let j = 0; j < nb; j++) blobs.push([R(-.8, .8), R(.45, .8), R(-.8, .8), R(.5, .85)]);
@@ -5827,7 +5827,7 @@ function rockSculpt(r, lite, seed) { const g = new THREE.IcosahedronGeometry(r, 
 function coverSet(slot, x, z, yaw, W, H, D) {
   const mk = MAPK === 'poseidon' ? 'water' : MAPK, KL = COVER_KITS[MAPK] || COVER_KITS.temple, kind = KL[slot % KL.length] || 'corner';
   const M = ROOM_WALLMAT[mk] ? ROOM_WALLMAT[mk]() : ruinMat, gk = mk === 'thor' ? 'plank' : mk === 'metal' ? 'plate' : mk === 'water' ? 'ice' : undefined, sd = slot * 1.7 + MAPK.length * .9 + x * .13;
-  const rockM = COVER_ROCK[MAPK] ? tpWall('coverRockT_' + MAPK, COVER_ROCK[MAPK], rockTex(), .42, { roughness: .95 }) : M, c = Math.cos(yaw), sn = Math.sin(yaw), out = [], lite = FXK < .6 || MOBILE;
+  const rockM0 = COVER_ROCK[MAPK] ? tpWall('coverRockT_' + MAPK, COVER_ROCK[MAPK], rockTex(), .42, { roughness: .95 }) : null, rockM = rockM0 ? (rockM0.userData.occ ? rockM0 : occFade(rockM0)) : M, /* cover boulders thin out when they come between the camera and your fighter */ c = Math.cos(yaw), sn = Math.sin(yaw), out = [], lite = FXK < .6 || MOBILE;
   const piece = (lx, lz, ly, pw, ph, pd, build, low) => { const g = new THREE.Group(), wx = x + lx * c + lz * sn, wz = z - lx * sn + lz * c; g.position.set(wx, 0, wz); g.rotation.y = yaw + ly; build(g); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); scene.add(g);
     out.push({ m: g, p: new V3(wx, 0, wz), yaw: yaw + ly, w: pw, h: ph, H: ph, d: pd, team: -1, o: null, life: Infinity, t: 0, mat: 'stone', reflect: false, arena: true, room: 1, hp: 110, hp0: 110, low: !!low, cover: kind, kitHead: !out.length && kind === 'corner' }); };
   const rocksAt = (g, n, sp, r0, r1) => { for (let k = 0; k < (lite ? Math.ceil(n / 2) : n); k++) RS.rock(g, rockM, R(-sp, sp), R(.05, .14), R(-sp, sp) * .6 + (Math.random() < .5 ? .9 : -.9), R(r0, r1)); };
@@ -8736,10 +8736,13 @@ function frame(now) {
         cssPct(L.flowfill, f.flow); cssPct(L.aurafill, f.aura); tog(L.aurabar, 'full', f.aura >= 100); dangerHud(L, dt); ultReadyTick(L);
         f.lowFlow = (f.lowFlow || 0) - dt; tog(L.flowbar, 'warn', f.lowFlow > 0);
         if (L.callT > 0) { L.callT -= dt; if (L.callT <= 0) L.call.style.opacity = 0; }
+        const _tg = []; for (const o of fighters) { const t = o.tags[li]; if (!t) continue; const s = toView(L, o.pos.clone().add(new V3(0, 2.3, 0))); const vis = s.on && o.burrow <= 0 && !o.hiddenNow; if (vis) _tg.push({ o, x: s.x, y: s.y, d: o.pos.distanceToSquared(L.cam.position) }); }
+        _tg.sort((a, b) => a.d - b.d); for (let i = 0; i < _tg.length; i++) for (let j = 0; j < i; j++) { const A = _tg[j], B = _tg[i]; if (Math.abs(A.x - B.x) < 70 && Math.abs(A.y - B.y) < 34) B.y = A.y - 34; } /* name tags of fighters standing close together stack instead of printing over each other, the nearer one keeping its place */
+        const _ty = new Map(_tg.map(q => [q.o, q]));
         for (const o of fighters) {
           const t = o.tags[li]; if (!t) continue;
-          const s = toView(L, o.pos.clone().add(new V3(0, 2.3, 0)));
-          const vis = s.on && o.burrow <= 0 && !o.hiddenNow; css(t, 'display', vis ? '' : 'none'); if (!vis) continue;
+          const s = _ty.get(o);
+          const vis = !!s; css(t, 'display', vis ? '' : 'none'); if (!vis) continue;
           css(t, 'left', Math.round(s.x) + 'px'); css(t, 'top', Math.round(s.y) + 'px');
           const cn = (o.alive ? '' : 'dead') + (L.lock === o ? ' lockon' : ''); if (t.className !== cn) t.className = cn;
           cssPct(t.lastChild.firstChild, o.hp);
