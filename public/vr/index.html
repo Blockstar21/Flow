@@ -2195,7 +2195,7 @@ function trailsTick(cam) { if (!cam || REPLAY) return; const cp = cam.getWorldPo
         P.setXYZ(i * 2, q.x + _trC.x * w, q.y + _trC.y * w, q.z + _trC.z * w); P.setXYZ(i * 2 + 1, q.x - _trC.x * w, q.y - _trC.y * w, q.z - _trC.z * w); const al = i < n ? f._trS * Math.pow(k, 1.2) * .72 : 0; Cl.setXYZW(i * 2, c.r, c.g, c.b, al); Cl.setXYZW(i * 2 + 1, c.r, c.g, c.b, al); }
       P.needsUpdate = true; Cl.needsUpdate = true; T.m.visible = true; } } }
 function drawViews(views) {
-  ringsFlat(); trailsTick(XR.on && XR.cam ? XR.cam : views && views[0] && views[0].cam); /* in VR the trails turn to face the headset, not the flat-screen camera */
+  ringsFlat(); trailsTick(XR.on && XR.cam ? XR.cam : views && views[0] && views[0].cam); { const vc = XR.on ? null : views && views[0] && views[0].cam, L0 = locals && locals[0]; if (vc && L0 && L0.f && views.length === 1 && state !== 'menu') { vc.getWorldPosition(OCC.c.value); OCC.p.value.copy(L0.f.pos).y += 1.1; } else OCC.p.value.set(0, -99, 0); } /* shrubs thin out between the camera and your fighter */ /* in VR the trails turn to face the headset, not the flat-screen camera */
   if (XR.on) { renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.render(scene, XR.cam); return; }
   { const n = performance.now(); MBDT = MBT ? (n - MBT) / 1000 : .016; MBT = n; }
   // when the frame rate is struggling, refresh the sun's shadows every other frame instead of every frame
@@ -5302,10 +5302,10 @@ function roomKit(r, g, mat) {
 function mergeGroup(g) { // fold all the little static pieces of a set dressing into one mesh per material, so a detailed room costs a handful of draw calls
   g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), rel = new THREE.Matrix4(), by = new Map();
   g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } });
-  for (const [mat, ms] of by) { if (ms.length < 2) continue; const P = [], N = [], U = [];
+  for (const [mat, ms] of by) { if (ms.length < 2) continue; const P = [], N = [], U = [], C = [], hc = ms.every(m => m.geometry.attributes.color); /* vertex colours survive the merge when every piece has them */
     for (const m of ms) { rel.multiplyMatrices(inv, m.matrixWorld); const ge = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()); ge.applyMatrix4(rel); if (!ge.attributes.normal) ge.computeVertexNormals(); const pa = ge.attributes.position.array, na = ge.attributes.normal.array, ua = ge.attributes.uv ? ge.attributes.uv.array : null;
-      for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) { U.push(ua ? ua[i * 2] : 0, ua ? ua[i * 2 + 1] : 0); } m.parent.remove(m); }
-    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.add(new THREE.Mesh(mg, mat)); }
+      for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); } if (hc) { const ca = ge.attributes.color.array; for (let i = 0; i < pa.length; i++) C.push(ca[i]); } for (let i = 0; i < pa.length / 3; i++) { U.push(ua ? ua[i * 2] : 0, ua ? ua[i * 2 + 1] : 0); } m.parent.remove(m); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (hc) mg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.add(new THREE.Mesh(mg, mat)); }
   return g; }
 function decoWall(g) { mergeGroup(g); scene.add(g); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return { m: g, p: g.position.clone(), yaw: 0, w: 0, h: -10, H: 0, d: 0, team: -1, o: null, life: Infinity, t: 0, mat: 'air', reflect: false, arena: true, deco: true }; }
 const ROOM_STYLE = {};
@@ -5666,7 +5666,7 @@ function fieldTerrain() {
   const coral = [pmat('roomCoral1', { color: 0xff6a5a, roughness: .7 }), pmat('roomCoral2', { color: 0xffa04a, roughness: .7 }), pmat('roomCoral3', { color: 0xc060d0, roughness: .7 })], kelp = pmat('roomKelp', { color: 0x2e7a4a, roughness: .7 }), oil = pmat('roomOil', { color: 0x0e0c0a, roughness: .08, metalness: .3 });
   const F = {
     drum(x, z) { const d = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.5, .5, R(.8, 1.4), 16, 2), .03), mat); d.rotation.set(Math.PI / 2, 0, R(0, 6)); d.position.set(x, .48, z); g.add(d); for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1, 1), .1, z + R(-1, 1), R(.12, .28)); },
-    bush(x, z) { const bg = new THREE.Group(); bg.position.set(x, 0, z); g.add(bg); BUSHES.push({ g: bg, x, z, ax: 0, az: 0, vx: 0, vz: 0, lf: 0 }); for (let j = 0; j < (lite ? 4 : 6); j++) { const b = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(R(.5, 1), lite ? 1 : 2), .3, 5), leaf); b.position.set(R(-1.1, 1.1), R(.2, .5), R(-1.1, 1.1)); b.scale.y = .7; bg.add(b); } for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1.4, 1.4), .1, z + R(-1.4, 1.4), R(.15, .35)); },
+    bush(x, z) { const bg = new THREE.Group(); bg.position.set(x, 0, z); g.add(bg); BUSHES.push({ g: bg, x, z, ax: 0, az: 0, vx: 0, vz: 0, lf: 0 }); bg.add(new THREE.Mesh(bushGeo(lite, R(0, 99)), bushMat(leaf.color))); for (let j = 0; j < 4; j++) RS.rock(g, mat, x + R(-1.4, 1.4), .1, z + R(-1.4, 1.4), R(.15, .35)); }, /* a shrub of real leaf clusters around a dark core, instead of smooth green balloons */
     pot(x, z) { RS.pot(g, clay, x, z, R(.9, 1.3)); const p2 = RS.pot(g, clay, x + .7, z + .3, .8); p2.rotation.set(1.3, R(0, 3), 0); p2.position.y = .3; },
     boulder(x, z) { for (let j = 0; j < 3; j++) RS.rock(g, mat, x + R(-1, 1), R(.3, .5), z + R(-1, 1), R(.5, 1)); },
     cart(x, z) { RS.beam(g, wood, new V3(x - 1.4, .15, z), new V3(x + 1.4, .2, z + .2), .09); RS.beam(g, wood, new V3(x - 1.4, .15, z + .6), new V3(x + 1.4, .2, z + .8), .09); for (let j = 0; j < 5; j++) RS.rock(g, mat, x + R(-1.3, 1.3), .2, z + R(-.4, 1.2), R(.2, .4)); },
@@ -5729,6 +5729,29 @@ function tuftsTick(dt) {
     if (!tx && !tz && Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) + Math.abs(t.vz) < .002) continue;
     t.vx += ((tx - t.ax) * 90 - t.vx * 9) * e; t.vz += ((tz - t.az) * 90 - t.vz * 9) * e; t.ax += t.vx * e; t.az += t.vz * e; t.g.rotation.x = t.ax; t.g.rotation.z = t.az; }
 }
+/* shrubs: a dark leafy core wrapped in a few hundred small leaf cards, each card lit as if it faced out from the middle of the shrub so the whole thing shades like foliage;
+   leaves near the line from the camera to your own fighter dissolve away so a shrub never hides who you are playing */
+let LEAFTEX = null; const BUSHG = {}; const OCC = { p: { value: new V3(0, -99, 0) }, c: { value: new V3() } };
+function leafTex() { if (LEAFTEX) return LEAFTEX; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.clearRect(0, 0, S, S);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + .3, r = 30, cx = S / 2 + Math.cos(a) * 22, cy = S / 2 + Math.sin(a) * 22; x.save(); x.translate(cx, cy); x.rotate(a + 1.57); const l = 38 + (i % 3) * 6; x.beginPath(); x.moveTo(0, -l / 2); x.quadraticCurveTo(r * .55, 0, 0, l / 2); x.quadraticCurveTo(-r * .55, 0, 0, -l / 2); const gr = x.createLinearGradient(0, -l / 2, 0, l / 2); gr.addColorStop(0, '#d8e8c0'); gr.addColorStop(1, '#9fb88a'); x.fillStyle = gr; x.fill(); x.strokeStyle = 'rgba(60,80,40,.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -l / 2); x.lineTo(0, l / 2); x.stroke(); x.restore(); }
+  LEAFTEX = new THREE.CanvasTexture(c); LEAFTEX.anisotropy = 4; return LEAFTEX; }
+function occFade(m) { m.onBeforeCompile = sh => { sh.uniforms.uOccP = OCC.p; sh.uniforms.uOccC = OCC.c;
+  sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vOccW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+  sh.fragmentShader = 'uniform vec3 uOccP; uniform vec3 uOccC; varying vec3 vOccW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n { vec3 ab = uOccP - uOccC; float t = clamp(dot(vOccW - uOccC, ab) / max(dot(ab, ab), 1e-3), 0., 1.); float d = length(vOccW - (uOccC + ab * t)); float k = (1. - smoothstep(.55, 1.2, d)) * step(.02, t) * (1. - step(.97, t)); if (k > .01) { float h = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453); if (h < k * .92) discard; } }'); };
+  m.customProgramCacheKey = () => 'occ' + (m.map ? 'm' : ''); return m; }
+function bushMat(col) { const k = 'bushCards' + col.getHexString(); return PM[k] || (PM[k] = occFade(new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(1.05), map: leafTex(), alphaTest: .45, side: THREE.DoubleSide, vertexColors: true, roughness: .78 }))); }
+function bushGeo(lite, seed) { const key = (lite ? 'l' : 'h') + (Math.floor(seed) % 5); if (BUSHG[key]) return BUSHG[key];
+  const parts = [], blobs = []; const nb = lite ? 3 : 4; for (let j = 0; j < nb; j++) blobs.push([R(-.8, .8), R(.45, .8), R(-.8, .8), R(.5, .85)]);
+  for (const [bx, by, bz, br] of blobs) { const core = new THREE.IcosahedronGeometry(br * .62, 1); lumpy(core, .3, 4); core.translate(bx, by * .8, bz); const cc = new Float32Array(core.attributes.position.count * 3); for (let i = 0; i < cc.length; i += 3) { cc[i] = .15; cc[i + 1] = .19; cc[i + 2] = .13; } core.setAttribute('color', new THREE.BufferAttribute(cc, 3)); core.deleteAttribute('uv'); { const uv = new Float32Array(core.attributes.position.count * 2); for (let i = 0; i < uv.length; i += 2) { uv[i] = .664; uv[i + 1] = .45; } core.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } /* the core samples the middle of one leaf so it stays solid */ parts.push(core.index ? core.toNonIndexed() : core); }
+  const n = lite ? 110 : 240, cen = new V3(0, .55, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), up = new V3();
+  for (let i = 0; i < n; i++) { const b = blobs[i % nb], dir = new V3(R(-1, 1), R(-.35, 1), R(-1, 1)).normalize(), p = new V3(b[0], b[1] * .8, b[2]).addScaledVector(dir, b[3] * R(.55, 1)); if (p.y < .08) p.y = .08 + R(0, .1);
+    const card = new THREE.PlaneGeometry(.5, .5); e.set(R(0, 6.28), R(0, 6.28), R(0, 6.28)); q.setFromEuler(e); card.applyQuaternion(q); card.translate(p.x, p.y, p.z);
+    const nrm = card.attributes.normal, out = p.clone().sub(cen).normalize(); for (let v = 0; v < nrm.count; v++) nrm.setXYZ(v, out.x, out.y, out.z); /* lit like a soft volume */
+    const sh = .55 + .45 * Math.min(1, Math.max(0, (p.y - .05) / 1.1)) * (.75 + .25 * Math.random()), tint = R(.88, 1.12), col = new Float32Array(12); for (let v = 0; v < 4; v++) { col[v * 3] = sh * tint * .95; col[v * 3 + 1] = sh * tint; col[v * 3 + 2] = sh * tint * .85; }
+    card.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(card.index ? card.toNonIndexed() : card); }
+  { let n = 0; for (const p of parts) n += p.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3); let o = 0;
+    for (const p of parts) { P.set(p.attributes.position.array, o * 3); N.set(p.attributes.normal.array, o * 3); U.set(p.attributes.uv.array, o * 2); C.set(p.attributes.color.array, o * 3); o += p.attributes.position.count; }
+    const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('uv', new THREE.BufferAttribute(U, 2)); m.setAttribute('color', new THREE.BufferAttribute(C, 3)); return BUSHG[key] = m; } }
 function dressField() {
   TUFTS.length = 0; IVY.length = 0;
   const D0 = DRESS[MAPK]; if (!D0 || REPLAY) return; const [rk, gk, gc] = D0, lite = FXK < .6 || MOBILE;
