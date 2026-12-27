@@ -49,7 +49,7 @@
   { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * pow(rf, 3.) * rimK * .5;
     vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), sk = mid < .5 ? 1. : 0.;
     totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), sk) * (wrap * .22 + back * .55) * (.4 + .6 * sk);
-    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .7 + vec3(.34)) * into * facing * shade * 1.7;
+    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .7 + vec3(.34)) * into * facing * shade * 1.7; totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .48, .42) * pow(facing, 1.5) * shade * (.35 + .65 * into);
     if (mid > 5.5 && mid < 6.5) totalEmissiveRadiance += vVC * vec3(.9, .5, .15) * step(.3, vVC.r) * step(vVC.r, .6) * .25;
     totalEmissiveRadiance += diffuseColor.rgb * (.05 + (uFillC * .3 + vec3(.1)) * (.4 + .6 * into)); if (mid > .5 && mid < 2.5) totalEmissiveRadiance += glowC * (.25 + .75 * smoothstep(.55, .9, n3(vBP * 22. + vec3(0., 0., t * .3))));
     totalEmissiveRadiance += veinC * vein * (.75 + .35 * sin(t * 2.3 + vBP.z * 18. + vBP.x * 9.)) ;

@@ -3983,7 +3983,7 @@ function makeBody(teamCol, elCol, skinId, el) {
 const REALFIRE = !!window.FLOW_FIRE || /[?&]realfire\b/.test(location.search);
 if (REALFIRE) addEventListener('DOMContentLoaded', () => { const m = document.getElementById('menu'); if (!m) return; const d = document.createElement('div'); d.style.cssText = 'font-size:11px;opacity:.6;margin:10px auto 0;max-width:640px;text-align:center'; d.textContent = 'Fire trial: body from MakeHuman (CC0). Motion capture from the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217.'; m.appendChild(d); });
 const STYLE_REAL = { sp: [1, 1, 1], arm: 1, leg: 1, hd: 1, lean: .03, spread: 0, knee: 0, bob: [0, 0], sway: 0, guard: null, rs: 1 };
-function loadFire() { return new Promise(res => { const s = document.createElement('script'); s.src = 'fire/fire.js?v=6'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(res, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
+function loadFire() { return new Promise(res => { const s = document.createElement('script'); s.src = 'fire/fire.js?v=7'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(res, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v1 = new V3(), _v2 = new V3();
 function pointBone(bone, child, dir) {
   if (!bone || !child) return;
