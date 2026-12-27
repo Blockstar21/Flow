@@ -1429,7 +1429,7 @@ function realmPlaza(g, tint, inlay, opt = {}) {
   const FL = opt.floor ? FLOORS[opt.floor]() : null;
   const tex = FL ? FL.map : realmStone().clone(); if (!FL) { tex.needsUpdate = true; tex.repeat.set(17, 17); }
   const PG = new THREE.RingGeometry(0, ARENA + 1.2, 128, 24); PG.rotateX(-Math.PI / 2);
-  const tK = { light: .76, air: .84 }[opt.floor] || 1; /* the palest floors (Light, Air) are held back a little so they read as stone in full sun instead of glaring white */
+  const tK = { light: .76, air: .74 }[opt.floor] || 1; /* the palest floors (Light, Air) are held back a little so they read as stone in full sun instead of glaring white */
   paint(PG, (col, x, y, z) => { const d = Math.hypot(x, z), n = noise(x * 1.7 + 9, z * 1.7) * .5 + .5; col.set(tint).multiplyScalar(tK * (.85 + n * .22 - ss(ARENA - 10, ARENA + 1, d) * .12)); });
   if (FL && FL.bump) { const nm = nrmFrom(FL.bump, 1.6 + FL.bs * 3), rm = nrmFrom(FL.bump, 1, [1.15, .8]); if (nm) { FL.nrm = nm; FL.bump = null; } if (rm) FL.rm = rm; } if (FL) { if (FL.rough < .36) FL.rough = .36; if ((FL.env ?? .5) > .55) FL.env = .55; } // floors get a real normal map and a roughness map from their height detail; polished floors stay a touch rougher so the sun doesn't blow out to white on them
   const plaza = new THREE.Mesh(PG, FL ? new THREE.MeshStandardMaterial({ map: FL.map, normalMap: FL.nrm || null, normalScale: new THREE.Vector2(1, 1), roughnessMap: FL.rm || null, bumpMap: FL.bump, bumpScale: FL.bs, vertexColors: true, roughness: FL.rough, metalness: FL.metal || 0, envMapIntensity: FL.env ?? .5, emissiveMap: FL.emi || null, emissive: FL.emi ? 0xffffff : 0x000000, emissiveIntensity: FL.emiI || 0 })
@@ -1472,7 +1472,7 @@ const MAPS = {
     amb: { col: [1, .45, .12], rate: 45, y: [.2, 4], vy: [.4, 1.4], size: [.05, .12], life: [2, 4], grav: -.3 },
     feature: 'Lava vents erupt in turn. Watch for the glow', build: buildFireRealm },
   air: { name: 'Air Realm: Sky Sanctum', sky: { zen: [.12, .38, .85], hor: [.82, .9, 1], gnd: [.86, .9, .97], sunC: [1, 1, 1], cl: .52, cc0: [.75, .8, .9], cc1: [1, 1, 1], night: 0 },
-    sunDir: [-.3, .5, .8], sun: [0xfff4e0, 2.1], hemi: [0xcfe4ff, 0x8a98b0, .3], fog: [0xd6e4f4, 120, 850], exp: .68, ruin: 0xe8e2d6, runeC: 0xc8c0b0, rune: 0x7ae8ff,
+    sunDir: [-.3, .5, .8], sun: [0xfff4e0, 2.1], hemi: [0xcfe4ff, 0x8a98b0, .3], fog: [0xd6e4f4, 120, 850], exp: .6, ruin: 0xe8e2d6, runeC: 0xc8c0b0, rune: 0x7ae8ff,
     amb: { col: [1, 1, 1], rate: 25, y: [.5, 8], vy: [-.1, .2], size: [.08, .16], life: [2, 4], grav: 0, wind: 3 },
     feature: 'Updraft pads launch anyone into a glide. Hold Jump to float', build: buildAirRealm },
   water: { name: 'Water Realm: Frozen Lagoon', sky: { zen: [.01, .03, .1], hor: [.08, .2, .34], gnd: [.02, .05, .09], sunC: [.6, .75, 1], cl: .62, cc0: [.05, .08, .14], cc1: [.35, .45, .6], night: 1 },
@@ -5245,7 +5245,7 @@ function plankTex() { // weathered vertical boards: each plank its own shade, wa
 const tpWall = (k, col, tex, sc, o = {}) => PM[k] || (PM[k] = (() => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .8 }, o)); if (tex) { triplanar(m, tex, sc); m.bumpMap = tex; m.bumpScale = o.bump ?? .15; } return m; })());
 const ROOM_WALLMAT = { // the walls themselves take each realm's own material; realms not listed use the realm-tinted ruin stone
   water: () => tpWall('roomIce', 0x6aaed6, STONE_T, .16, { roughness: .2, metalness: .15, emissive: 0x0a2a44, emissiveIntensity: .4, bump: .06 }), // clear blue ice with faint frozen-in blocks
-  air: () => tpWall('roomMarbleA', 0xfcfaf6, STONE_T, .2, { roughness: .45, bump: .06 }),
+  air: () => tpWall('roomMarbleA5', 0xd8ccb4, STONE_T, .32, { roughness: .5, bump: .1 }),
   zeus: () => tpWall('roomMarbleZ2', 0xfcfaff, STONE_T, .22, { roughness: .4, bump: .06 }),
   sea: () => tpWall('roomSeaStone', 0x9ab2ae, STONE_T, .26, { roughness: .7 }),
   metal: () => tpWall('roomRust', 0xb88a66, ruinTexFor('metal'), .13, { roughness: .5, metalness: .55, bump: .1 }),
@@ -5361,7 +5361,7 @@ const RS = {
 };
 const ROOM_MAT = {
   temple: () => ruinMat, earth: () => tpWall('roomField', 0x9a8670, STONE_T, .3, { roughness: .92 }), fire: () => tpWall('roomBrick', 0x5a463e, STONE_T, .22, { roughness: .95 }),
-  water: () => ROOM_WALLMAT.water(), air: () => tpWall('roomMarbleA3', new THREE.Color(1.45, 1.43, 1.4), STONE_T, .2, { roughness: .45, bump: .06 }), metal: () => ROOM_WALLMAT.metal(), plant: () => tpWall('roomMossStone', 0x7e8a6a, STONE_T, .26, { roughness: .95 }),
+  water: () => ROOM_WALLMAT.water(), air: () => tpWall('roomMarbleA4', new THREE.Color(1.02, .95, .84), STONE_T, .32, { roughness: .5, bump: .1 }) /* warm veined marble, so the Air realm's walls stand apart from its white clouds and pale floor */, metal: () => ROOM_WALLMAT.metal(), plant: () => tpWall('roomMossStone', 0x7e8a6a, STONE_T, .26, { roughness: .95 }),
   shadow: () => tpWall('roomCrypt', 0x5e5a66, STONE_T, .24, { roughness: .85 }), light: () => tpWall('roomPaleL', new THREE.Color(1.5, 1.42, 1.25), STONE_T, .22, { roughness: .5, emissive: 0x30281a, emissiveIntensity: .2 }), sand: () => tpWall('roomMud', 0xc89a6a, STONE_T, .14, { roughness: .97, bump: .08 }),
   zeus: () => tpWall('roomMarbleZ3', new THREE.Color(1.5, 1.5, 1.52), STONE_T, .22, { roughness: .4, bump: .06 }), sea: () => ROOM_WALLMAT.sea(), thor: () => ROOM_WALLMAT.thor()
 };
@@ -5435,7 +5435,7 @@ const ROOM_BUILD = {
     RS.drum(g, icl, 2.2, -.4); RS.drum(g, icl, 1.4, 1.2, true);
   },
   air(k, g) { // an open sky pavilion on a raised marble platform: a ring of slender gold-banded columns, a lattice screen across the back, the roof gone but for its gilded beams, one column snapped and one fallen across the floor
-    const wh = pmat('roomMarble', { color: 0xf0ece4, roughness: .45 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }), silk = pmat('roomSilk', { color: 0x8ac8ff, roughness: .7, side: THREE.DoubleSide }), P = .42;
+    const wh = pmat('roomMarbleW', { color: 0xa89878, roughness: .45 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }), silk = pmat('roomSilk', { color: 0x8ac8ff, roughness: .7, side: THREE.DoubleSide }), P = .42;
     k.block(0, 0, 11.8, 9, P, { mat: wh }); k.block(0, -2.3, 4.6, 2.8, P * 2, { mat: wh }); k.floorRect(11.2, 8.4, 0xdcd8d0, null).position.y = P + .02;
     const cols = [[-5.3, -4, 6.4], [-1.8, -4, 6.4], [1.8, -4, 6.4], [5.3, -4, 6.4], [-5.3, 0, 6.4], [-5.3, 4, 6.4], [-1.8, 4, 2.6], [1.8, 4, 6.4], [5.3, 4, 6.4]];
     for (const [x, z, h] of cols) { k.col(x, z, .34, h, { y: P, cap: h > 5, seg: 18, lump: .02, mat: wh }); for (const y of [P + .5, P + h - .3]) if (y < P + h) { const b = new THREE.Mesh(new THREE.TorusGeometry(.36, .05, 6, 16), gold); b.rotation.x = Math.PI / 2; b.position.set(x, y, z); g.add(b); } }
@@ -5607,7 +5607,7 @@ Object.assign(FIELD_EXTRA, {
   water() { const ice = pmat('roomIcicle', { color: 0xdff4ff, roughness: .08, metalness: .1, emissive: 0x3a7aa0, emissiveIntensity: .4 }), snow = pmat('roomSnow', { color: 0xf2f8ff, roughness: .9 }); fieldSet(g => { // a frozen fountain: a spray of ice caught mid-air rising out of a snow-filled basin
       const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(2.4 + Math.sin(t * Math.PI) * .25, t * .7)); } pts.push(new THREE.Vector2(2.1, .7), new THREE.Vector2(2.1, .1)); g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 32), ROOM_WALLMAT.water())); const sn = new THREE.Mesh(new THREE.CircleGeometry(2.15, 32).rotateX(-Math.PI / 2), snow); sn.position.y = .5; g.add(sn);
       for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(R(.15, .35), R(1.5, 3.4), 6), ice); c.position.set(R(-.5, .5), c.geometry.parameters.height / 2 + .4, R(-.5, .5)); c.rotation.set(R(-.25, .25), 0, R(-.25, .25)); g.add(c); } }, 1.6, 3.2, logFlank(snow, .55), 5.6, 1.1, 1.1); },
-  air() { const wh = pmat('roomMarble', { color: 0xf0ece4, roughness: .45 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }); fieldSet(g => { // a great bronze sky-bell hung from a gilded frame on a round marble dais
+  air() { const wh = pmat('roomMarbleW', { color: 0xa89878, roughness: .45 }), gold = pmat('roomGold', { color: 0xd8b050, roughness: .3, metalness: .85 }); fieldSet(g => { // a great bronze sky-bell hung from a gilded frame on a round marble dais
       const d = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, .4, 24), wh); d.position.y = .2; g.add(d); for (const sx of [-1.3, 1.3]) RS.post(g, wh, sx, 0, 3.6, .16); RS.beam(g, gold, new V3(-1.5, 3.6, 0), new V3(1.5, 3.6, 0), .1);
       const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(.25 + Math.pow(t, 1.6) * .85, (1 - t) * 1.6)); } const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 22), pmat('roomBronze', { color: 0x9a6a38, roughness: .35, metalness: .8, side: THREE.DoubleSide })); bell.position.y = 1.9; g.add(bell); }, 2.6, 3.6, logFlank(wh, .45), 5.6, .9, .9); },
   metal() { const st = pmat('roomSteel', { color: 0x6a6e74, roughness: .45, metalness: .8 }); fieldSet(g => { // a boiler tank toppled on its side, riveted bands and a burst pipe
@@ -5635,11 +5635,13 @@ Object.assign(FIELD_EXTRA, {
       const rs = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(.55, .9, 4, 6, 6), .07), ruinMat); rs.scale.set(1.3, 1, .6); rs.position.y = 2; g.add(rs); const ru = RS.glowMat('roomRune', 0x7ac8ff, 2);
       for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.12, .025, 4, 8, Math.PI * R(1, 1.8)), ru); r.position.set(R(-.3, .3), 1 + k * .6, .5); g.add(r); } const sn = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1.4, 12, 8), .1), snow); sn.scale.y = .25; g.add(sn); }, 1.8, 4, logFlank(wood, .55), 5.6, 1.1, 1.1); }
 });
+var ROOMLIGHTS = null;
 function spawnRooms() {
+  if (ROOMLIGHTS) { for (const l of ROOMLIGHTS) scene.remove(l); ROOMLIGHTS = null; }
   if (FIELD_EXTRA[MAPK]) FIELD_EXTRA[MAPK]();
   const list = ROOMS[MAPK]; if (!list) return;
   for (const r of list) { const g = new THREE.Group(); g.position.set(r.x, 0, r.z); g.rotation.y = r.yaw;
-    const k = roomKit(r, g, (ROOM_MAT[r.style] || ROOM_MAT.temple)()); (ROOM_BUILD[r.style] || ROOM_BUILD.temple)(k, g); roomSpills(k, g); walls.push(decoWall(g)); }
+    const k = roomKit(r, g, (ROOM_MAT[r.style] || ROOM_MAT.temple)()); (ROOM_BUILD[r.style] || ROOM_BUILD.temple)(k, g); roomSpills(k, g); walls.push(decoWall(g)); if (r.style === 'shadow') { const pl = new THREE.PointLight(0x9a86d8, 1.1, 11, 1.6); pl.position.set(r.x + Math.sin(r.yaw) * -1.5, 2.6, r.z + Math.cos(r.yaw) * -1.5); scene.add(pl); (ROOMLIGHTS || (ROOMLIGHTS = [])).push(pl); } } /* a cold moonlit glow inside the Shadow realm's ruins, so their rooms read as stone instead of black holes */
   fieldTerrain(); dressField();
 }
 // the playing field itself: broken terraces of paving to step up onto and fight from, worn flagstone patches laid across the open ground, rubble heaped at the cover walls and each realm's own debris and growth at a size you notice from the fight camera
