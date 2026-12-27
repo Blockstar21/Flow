@@ -2744,6 +2744,7 @@ function kitBuild(f, att) {
 function gearUp(f) {
   const b = f.body; if (!b.model) return;
   const O = OUTFIT[f.el] || OUTFIT.air, SG = SKIN_GEAR[f.sk] || {}, elCol = ELS[f.el] ? ELS[f.el].col : 0xffffff;
+  if (b.real) { b.auraKind = O.aura; return; } // the realistic body wears its own outfit
   const S = 100; // bones are in centimetres
   const att = (bn, mesh, p, sc = 1) => { const bo = findBone(b.root, bn); if (!bo) return null; mesh.position.set(p[0] * S, p[1] * S, p[2] * S); mesh.scale.multiplyScalar(S * sc); mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); bo.add(mesh); return mesh; };
   b.root.scale.set(...O.build);
@@ -3772,7 +3773,7 @@ function entryPose(f, b) {
 }
 const _cp1 = new V3(), _cp2 = new V3(), _cp3 = new V3(), _cp4 = new V3(), _cp5 = new V3(), _cp6 = new V3(), _cp7 = new V3();
 function styleTick(f, dt, speed, busy) {
-  const b = f.body, S = STYLE[f.el]; if (!b.model || !S) return;
+  const b = f.body, S = b.real ? STYLE_REAL : STYLE[f.el]; if (!b.model || !S) return;
   const B = styleBones(b);
   // body build: the mixer rewrites scale each frame, so scale on top of it
   if (B.sp2) { B.sp2.scale.x *= S.sp[0]; B.sp2.scale.y *= S.sp[1]; B.sp2.scale.z *= S.sp[2]; }
@@ -3917,11 +3918,15 @@ function makeBody(teamCol, elCol, skinId, el) {
   scene.add(hand);
   if (MODEL) {
     const root = THREE.SkeletonUtils.clone(MODEL.scene);
+    const real = REALFIRE && el === 'fire' && window.FIRE && FIRE.ready;
+    const rimK = { value: .55 }, glowK = { value: 0 };
+    if (real) { const pal = SK.pal && SK.el === el ? SK.pal : null; FIRE.build(root, { tint: pal ? pal.P : SK.col, trim: pal ? pal.T : undefined, sash: pal ? pal.S : SK.id === 'team' ? teamCol : undefined, glow: pal ? pal.G : SK.em, glowI: pal ? .35 : SK.emI ? SK.emI * .6 : 0, metal: SK.metal, rough: SK.rough, rimK, glowK, t: GT, sunW: sunDir, sunC: sun.color, fillC: hemi.color }); }
     root.rotation.y = Math.PI;
     g.add(root, ring);
-    const mats = [], rimK = { value: .55 }, glowK = { value: 0 };
+    const mats = [];
     const tint = new THREE.Color(teamCol);
     root.traverse(o => {
+      if (o.isMesh && o.name === 'fireBody') { mats.push(o.material); return; }
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
@@ -3936,9 +3941,11 @@ function makeBody(teamCol, elCol, skinId, el) {
     });
     const mixer = new THREE.AnimationMixer(root);
     const act = {};
-    for (const n of ['Idle', 'Walk', 'Run']) { const clip = MODEL.animations.find(a => a.name === n); act[n] = mixer.clipAction(clip); act[n].play(); act[n].setEffectiveWeight(n === 'Idle' ? 1 : 0); }
+    const RC = real ? FIRE.clips(root) : null;
+    for (const n of ['Idle', 'Walk', 'Run']) { const clip = real ? RC[n.toLowerCase()] : MODEL.animations.find(a => a.name === n); act[n] = mixer.clipAction(clip); act[n].play(); act[n].setEffectiveWeight(n === 'Idle' ? 1 : 0); }
+    if (real) { act.Jump = mixer.clipAction(RC.jump); act.Jump.play(); act.Jump.timeScale = 0; act.Jump.setEffectiveWeight(0); act.Idle.time = Math.random() * RC.idle.duration; }
     const bones = { rArm: findBone(root, 'RightArm'), rFore: findBone(root, 'RightForeArm'), rHand: findBone(root, 'RightHand'), lArm: findBone(root, 'LeftArm'), lFore: findBone(root, 'LeftForeArm'), lHand: findBone(root, 'LeftHand') };
-    return { g, root, model: true, mixer, act, bones, mats, hand, ring, rimK, glowK, w: { Idle: 1, Walk: 0, Run: 0 } };
+    return { g, root, model: true, mixer, act, bones, mats, hand, ring, rimK, glowK, w: real ? { Idle: 1, Walk: 0, Run: 0, Jump: 0 } : { Idle: 1, Walk: 0, Run: 0 }, real, runV: real ? 7 : 8.5, walkV: real ? 1.05 : 3, jumpMark: real ? RC.jump.mark : null };
   }
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 });
   const robe = mat(teamCol), skin = mat(0xd9a67e), dark = mat(0x2b2420);
@@ -3950,6 +3957,11 @@ function makeBody(teamCol, elCol, skinId, el) {
   g.add(ring);
   return { g, model: false, lL, lR, aL, aR, mats: [robe], hand, ring };
 }
+// Fire rebuilt on a realistic body with motion capture: a trial, only on the /fire/ preview page or with ?realfire in the address (public/fire/fire.js)
+const REALFIRE = !!window.FLOW_FIRE || /[?&]realfire\b/.test(location.search);
+if (REALFIRE) addEventListener('DOMContentLoaded', () => { const m = document.getElementById('menu'); if (!m) return; const d = document.createElement('div'); d.style.cssText = 'font-size:11px;opacity:.6;margin:10px auto 0;max-width:640px;text-align:center'; d.textContent = 'Fire trial: body from MakeHuman (CC0). Motion capture from the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217.'; m.appendChild(d); });
+const STYLE_REAL = { sp: [1, 1, 1], arm: 1, leg: 1, hd: 1, lean: .03, spread: 0, knee: 0, bob: [0, 0], sway: 0, guard: null, rs: 1 };
+function loadFire() { return new Promise(res => { const s = document.createElement('script'); s.src = 'fire/fire.js?v=1'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(res, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v1 = new V3(), _v2 = new V3();
 function pointBone(bone, child, dir) {
   if (!bone || !child) return;
@@ -4429,16 +4441,18 @@ class F {
       const t = { Idle: 0, Walk: 0, Run: 0 };
       const T0 = TRAV[this.el], ride = T0 && (T0.board || T0.hover) && (this.travK || 0) > .35 && this.grounded && this.alive;
       const iceG = this.grounded && this.alive && onIce(this) && !(this.slideT > 0) && !(this.dodgeT > 0); this._iceS = iceG && this.auth && speed > 2.2 && !(this.mv && this.mv.lengthSq() > .05);
-      if (ride || this._iceS) t.Idle = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
+      if (b.act.Jump) t.Jump = 0;
+      if (ride || this._iceS) t.Idle = 1; else if (air && b.act.Jump) t.Jump = 1; else if (air || speed > 5) t.Run = 1; else if (speed > .5) t.Walk = 1; else t.Idle = 1;
+      if (b.act.Jump) { const M = b.jumpMark, f = 1 / 30; let tt; if (!air && this.landT > 0) { const u = 1 - this.landT / (this.landMax || .2); tt = (M.land + (M.end - M.land) * .55 * u) * f; t.Jump = Math.max(t.Jump, .75 * (1 - u)); } else { const vy = this.vy || 0; tt = (vy > 0 ? M.up + (M.top - M.up) * (1 - Math.min(1, vy / 9)) : M.top + (M.land - 1 - M.top) * Math.min(1, -vy / 12)) * f; } b.act.Jump.time = tt; }
       for (const n in t) { b.w[n] += (t[n] - b.w[n]) * Math.min(1, dt * 10); b.act[n].setEffectiveWeight(b.w[n]); }
-      const STY = STYLE[this.el], rs = STY ? STY.rs : 1;
+      const STY = b.real ? STYLE_REAL : STYLE[this.el], rs = STY ? STY.rs : 1;
       // strafing and backpedalling (bots circling a target, channelled moves): the legs turn toward where the fighter is going while the chest keeps facing the target, and moving backwards runs the stride in reverse instead of moonwalking
       { let rel = 0; const mvOK = !air && this.alive && speed > 1.5 && this.v && !(this.travK > .3) && !(this.slideT > 0) && !(this.dodgeT > 0) && !(this.dashT > 0); if (mvOK) { rel = Math.atan2(this.v.x, this.v.z) - b.g.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); }
         const back = mvOK && Math.abs(rel) > 1.95, tw = mvOK ? Math.max(-1.05, Math.min(1.05, back ? Math.atan2(Math.sin(rel - Math.PI), Math.cos(rel - Math.PI)) : rel)) : 0;
         this._stTw = (this._stTw || 0) + (tw - (this._stTw || 0)) * (1 - Math.exp(-dt * 10)); this._back = (this._back || 0) + ((back ? 1 : 0) - (this._back || 0)) * (1 - Math.exp(-dt * 10)); }
       const dirS = this._back > .5 ? -1 : 1;
-      b.act.Run.timeScale = air ? .25 : Math.max(.6, speed / 8.5) * rs * dirS * (this._back > .5 ? .85 : 1);
-      b.act.Walk.timeScale = Math.max(.6, speed / 3) * rs * dirS;
+      b.act.Run.timeScale = air ? .25 : Math.max(.6, speed / b.runV) * rs * dirS * (this._back > .5 ? .85 : 1);
+      b.act.Walk.timeScale = Math.min(b.real ? 2.6 : 9, Math.max(.6, speed / b.walkV)) * rs * dirS;
       // the mixer only rewrites a bone when its animated value changes, so the game's own pose tweaks piled up frame after frame and then snapped back; restore the clean animated pose first so every tweak starts fresh
       if (!b.allBones) { b.allBones = []; b.root.traverse(o => { if (o.isBone) b.allBones.push(o); }); b.pose = b.allBones.map(o => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }
       else for (let i = 0; i < b.allBones.length; i++) { const o = b.allBones[i], P = b.pose[i]; o.position.copy(P[0]); o.quaternion.copy(P[1]); o.scale.copy(P[2]); }
@@ -8993,7 +9007,7 @@ function boot(d) {
   requestAnimationFrame(frame);
   const ready = () => { window.__flowReady = true; $('play').disabled = false; $('play').textContent = mode === 'tutorial' ? 'Start tutorial' : 'Fight'; };
   try {
-    new THREE.GLTFLoader().load('soldier.glb?v=c7e8bcc6', g => { MODEL = g; try { heroRegions(g); } catch (e) { console.warn('hero regions', e); } $('load').textContent = ''; ready(); },
+    new THREE.GLTFLoader().load('soldier.glb?v=c7e8bcc6', g => { MODEL = g; try { heroRegions(g); } catch (e) { console.warn('hero regions', e); } (REALFIRE ? loadFire() : Promise.resolve()).then(() => { $('load').textContent = ''; ready(); }); },
       x => { $('load').textContent = `Loading characters… ${(x.loaded / 1e6).toFixed(1)} MB`; },
       () => { $('load').textContent = 'Characters could not load, using simple ones.'; ready(); });
   } catch (e) { ready(); }

@@ -30,6 +30,10 @@ s = rep(src, '<head>', '<head>\n<base href="/">')
 s = rep(s, '<title>Aura Flow</title>', '<title>Aura Flow Demo · Gods</title>')
 s = rep(s, '<h1>Aura Flow</h1>', '<h1>Aura Flow <span style="font-size:.32em;vertical-align:middle;background:#e8c66a;color:#1a1408;padding:4px 10px;border-radius:10px">DEMO · GODS</span></h1>')
 write('demo', rep(s, "room.join('tf-' + code)", "room.join('demo-' + code)"))
+# Fire trial: Fire on the realistic body with motion capture (public/fire/fire.js); own room prefix, the live game is unchanged
+s = rep(src, '<head>', '<head>\n<base href="/">\n<meta name="robots" content="noindex">\n<script>window.FLOW_FIRE = 1;</script>')
+s = rep(s, '<title>Aura Flow</title>', '<title>Aura Flow · Fire trial</title>')
+write('fire', rep(s, "room.join('tf-' + code)", "room.join('fire-' + code)"))
 # Preview
 if '--no-next' not in sys.argv:
     s = rep(src, '<head>', '<head>\n<base href="/">\n<meta name="robots" content="noindex">')

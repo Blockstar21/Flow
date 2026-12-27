@@ -1,0 +1,19 @@
+People base body: license and source
+====================================
+
+body.bin and body.json hold a reduced copy of assets from the MakeHuman project:
+
+  Source:   https://github.com/makehumancommunity/makehuman  (master branch)
+  License:  CC0 1.0 Universal (public domain dedication)
+            See LICENSE.md section C, "The license for the bundled assets", and
+            LICENSE.ASSETS.md in that repository. Section C covers the base mesh
+            and proxies, targets and modifiers, textures, clothes, poses and
+            expressions.
+
+What was used: the base mesh, the macro targets for gender, age, weight, muscle,
+height and ethnicity, and the default skeleton with its vertex weights, blended
+offline into this folder's own format. No MakeHuman program code is included.
+
+tools/human.mjs shapes the game's heads, hands and bodies from it. CC0 needs no
+attribution. This note is kept so anyone can check where the body came from and
+under what terms.

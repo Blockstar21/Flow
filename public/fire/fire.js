@@ -1,0 +1,71 @@
+// Fire, rebuilt on a realistic body (trial). The body and outfit come from tools/fire/bake.mjs (MakeHuman CC0 base body);
+// the moves are motion capture from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), retargeted by tools/fire/mocap.mjs.
+(function () {
+  const FIRE = window.FIRE = { ready: false, geo: null, lite: null, rig: null, bones: null, clips: {} };
+  const TY = { f32: Float32Array, i8: Int8Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array };
+  const str = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return s; };
+  function parse(buf) { const dv = new DataView(buf), hl = dv.getUint32(0, true), head = JSON.parse(str(new Uint8Array(buf, 4, hl))), base = 4 + hl, g = new THREE.BufferGeometry(), a = {};
+    for (const k in head.attrs) { const [off, len, t, s] = head.attrs[k]; a[k] = [new TY[t](buf, base + off, len), s]; }
+    g.setAttribute('position', new THREE.BufferAttribute(a.position[0], 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.normal[0], 3, true));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(a.skinIndex[0], 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(a.skinWeight[0], 4, true));
+    g.setAttribute('color', new THREE.BufferAttribute(a.color[0], 4, true)); g.setIndex(new THREE.BufferAttribute(a.index[0], 1));
+    for (const [n, s, c] of head.groups) g.userData[n] = [s, c];
+    g.computeBoundingSphere(); return { g, head }; }
+  FIRE.load = function (base = '', lite = false) { if (FIRE._p) return FIRE._p; FIRE.lite = lite; return FIRE._p = Promise.all([fetch(base + (lite ? 'fire/fire-lite.bin' : 'fire/fire.bin')).then(r => r.arrayBuffer()), fetch(base + 'fire/moves.json').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([b, mv]) => { const { g, head } = parse(b); FIRE.geo = g; FIRE.rig = head.rig; FIRE.bones = head.bones; if (mv) FIRE.moves = mv; FIRE.ready = true; return FIRE; }); };
+  // surfaces: one material, the kind of surface read from the colour's fourth channel
+  FIRE.material = function (o = {}) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0 });
+    const L = (h) => new THREE.Color(h).convertSRGBToLinear(); const U = { tint: { value: L(o.tint || 0x5c1410) }, trim: { value: L(o.trim || 0x7a5428) }, sashC: { value: L(o.sash || 0x2a0c0a) }, glowC: { value: L(o.glow || 0x000000).multiplyScalar(o.glowI || 0) }, metalK: { value: o.metal ?? .85 }, roughK: { value: o.rough ?? .34 }, skinC: { value: L(o.skin || 0x9c6c52) }, rimC: { value: new THREE.Color(o.rim || 0xff6a20) }, rimK: o.rimK || { value: .45 }, glowK: o.glowK || { value: 0 }, t: o.t || { value: 0 } };
+    U.uSunW = { value: o.sunW || new THREE.Vector3(0, 1, 0) }; U.uSunC = { value: o.sunC || new THREE.Color(1, 1, 1) }; U.uFillC = { value: o.fillC || new THREE.Color(.5, .5, .5) };
+    m.userData.U = U;
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'attribute vec4 color4;\nvarying vec3 vBP; varying float vMat; varying vec3 vVC;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vBP = position * .01; vMat = floor(color.a * 255. / 16. + .5); vVC = color.rgb;');
+      sh.fragmentShader = 'uniform vec3 uSunW, uSunC, uFillC; uniform vec3 tint, trim, sashC, glowC, skinC, rimC; uniform float rimK, glowK, t, metalK, roughK; varying vec3 vBP; varying float vMat; varying vec3 vVC;\n' +
+        'float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}\nfloat n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n' +
+        sh.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+  float mid = vMat; vec3 base = vVC; float rough = .6, metal = 0., hh = 0., bk = 0.;
+  vec3 q = vBP; float fn = n3(q * 60.) * .5 + n3(q * 160.) * .3 + n3(q * 9.) * .2;
+  float fold = n3(q * vec3(26., 26., 5.)) * .6 + n3(q * vec3(55., 55., 14.)) * .4;
+  if (mid < .5) { base *= skinC * (.92 + .1 * fn); rough = .5 - .1 * n3(q * 200.); hh = n3(q * 520.) * .5 + n3(q * 160.) * .5; bk = .045; }
+  else if (mid < 1.5) { base *= tint * (.62 + .5 * fold) * (.92 + .1 * n3(q * 300.)); rough = .9; hh = fold * 1.6 + (sin(q.x * 1100.) * sin(q.z * 1100.) + sin(q.y * 1100.)) * .025 + n3(q * 120.) * .25; bk = .8; }
+  else if (mid < 2.5) { base *= tint * .32 * (.8 + .4 * fold); rough = .92; hh = fold; bk = .6; }
+  else if (mid < 3.5) { base *= vec3(.06, .036, .024) * (.75 + .45 * fn); rough = .5 - .16 * n3(q * 90.); hh = n3(q * 420.) * .5 + n3(q * vec3(70., 70., 24.)) * .8; bk = .8; }
+  else if (mid < 4.5) { float kf = n3(q * vec3(22., 22., 75.)); base *= vec3(.034, .027, .022) * (.7 + .5 * kf) * (.9 + .15 * n3(q * 400.)); rough = .94; hh = kf * 1.4 + n3(q * 500.) * .2; bk = .9; }
+  else if (mid < 5.5) { float pat = n3(q * 34.); base *= trim * (.6 + .5 * fn) * mix(vec3(1.), vec3(.55, .7, .55), smoothstep(.62, .8, pat) * .6); rough = roughK + .2 * n3(q * 70.) + .25 * smoothstep(.62, .8, pat); metal = metalK; hh = n3(q * 130.) * .7 + n3(q * 30.) * .3; bk = .5; }
+  else if (mid < 6.5) { rough = .06; }
+  else if (mid < 7.5) { base *= vec3(.04, .026, .018) * (.75 + .4 * fn); rough = .45 - .12 * n3(q * 80.); hh = n3(q * 380.) * .4 + n3(q * vec3(40., 40., 90.)) * .9; bk = .8; }
+  else if (mid < 8.5) { base *= sashC * (.7 + .4 * fold); rough = .85; hh = fold * 1.2; bk = .9; }
+  else { base *= vec3(.05, .035, .025); rough = .75; }
+  diffuseColor.rgb = base;`)
+          .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+  if (bk > 0.) { vec2 dH = vec2(dFdx(hh), dFdy(hh)) * .004 * bk; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`)
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
+          .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * pow(rf, 3.) * rimK * .5;
+    vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), sk = mid < .5 ? 1. : 0.;
+    totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), sk) * (wrap * .22 + back * .55) * (.4 + .6 * sk);
+    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .5 + vec3(.22)) * into * facing * shade * .85;
+    if (mid > 5.5 && mid < 6.5) totalEmissiveRadiance += vVC * vec3(.9, .5, .15) * step(.3, vVC.r) * step(vVC.r, .6) * .25;
+    totalEmissiveRadiance += diffuseColor.rgb * .05; if (mid > .5 && mid < 2.5) totalEmissiveRadiance += glowC * (.25 + .75 * smoothstep(.55, .9, n3(vBP * 22. + vec3(0., 0., t * .3)))); }`);
+    };
+    m.customProgramCacheKey = () => 'firebody'; return m; };
+  // Fire's clone of the game skeleton gets its own bone lengths and is bound to the new body
+  FIRE.build = function (root, o = {}) { const mesh0 = []; root.traverse(o => { if (o.isSkinnedMesh) mesh0.push(o); }); const sk0 = mesh0[0].skeleton, byName = {}; sk0.bones.forEach(b => byName[b.name.replace('mixamorig', '').replace(':', '')] = b);
+    root.traverse(o => { if (o.isBone) byName[o.name.replace('mixamorig', '').replace(':', '')] = o; });
+    const bones = FIRE.bones.map(n => byName[n]), rest = bones.map(b => b.quaternion.clone());
+    FIRE.bones.forEach((n, i) => { const r = FIRE.rig[n]; bones[i].position.fromArray(r.p); bones[i].quaternion.fromArray(r.qb); });
+    const mat = FIRE.material(o), m = new THREE.SkinnedMesh(FIRE.geo, mat); m.name = 'fireBody'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    mesh0[0].parent.add(m); m.position.copy(mesh0[0].position); m.quaternion.copy(mesh0[0].quaternion); m.scale.copy(mesh0[0].scale);
+    root.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones), m.matrixWorld);
+    bones.forEach((b, i) => b.quaternion.copy(rest[i]));
+    for (const o of mesh0) { o.visible = false; o.parent.remove(o); }
+    return { mesh: m, mat }; };
+  // the captured moves as clips the game's mixer can play: each bone's turn, and the hips (W metres to the Character node's centimetres, Z up)
+  FIRE.clips = function (root) { const by = {}; root.traverse(o => { if (o.isBone) by[o.name.replace('mixamorig', '').replace(':', '')] = o; }); const M = FIRE.moves, out = {};
+    for (const [k, c] of Object.entries(M.clips)) { const F = c.loop ? [...c.frames, c.frames[0]] : c.frames, n = F.length, times = new Float32Array(n).map((_, i) => i / M.fps), tracks = [];
+      M.order.forEach((bn, j) => { const v = new Float32Array(n * 4); F.forEach((f, i) => { for (let a = 0; a < 4; a++) v[i * 4 + a] = f[3 + j * 4 + a]; }); tracks.push(new THREE.QuaternionKeyframeTrack(by[bn].name + '.quaternion', times, v)); });
+      const hp = new Float32Array(n * 3); F.forEach((f, i) => { hp[i * 3] = f[0] * 100; hp[i * 3 + 1] = -f[2] * 100; hp[i * 3 + 2] = f[1] * 100; }); tracks.push(new THREE.VectorKeyframeTrack(by.Hips.name + '.position', times, hp));
+      out[k] = new THREE.AnimationClip('fire_' + k, (n - 1) / M.fps, tracks); out[k].mark = c.mark; out[k].loop = c.loop; }
+    return out; };
+})();
