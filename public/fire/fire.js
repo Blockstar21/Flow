@@ -39,7 +39,7 @@
   else if (mid < 9.5) { float st = n3(q * vec3(1400., 24., 1400.)) * .6 + n3(q * vec3(3200., 60., 3200.)) * .4, cl = n3(q * vec3(90., 14., 90.)); base = vec3(.028, .016, .012) * (.55 + .9 * st) * (.85 + .3 * cl) + vec3(.03, .006, 0.) * smoothstep(.6, .9, st); base = mix(skinC * vec3(.42, .36, .33), base, smoothstep(.05, .8, vVC.r + (st - .5) * .5)); rough = .42 + .3 * (1. - st); hh = st * 1.2 + cl * .5; bk = .5; }
   else { float sc = n3(q * vec3(240., 240., 26.)), wear = n3(q * 16.) * .6 + n3(q * 47.) * .4; base = mix(vec3(.045, .042, .046), vec3(.15, .135, .12), smoothstep(.4, .85, wear)) * (.85 + .3 * fn);
     float cr = crack(q * 11.), ln = (1. - smoothstep(.015, .06, cr)) * smoothstep(.3, .55, n3(q * 7. + vec3(0., 0., 1.7))); vein = ln * vVC.r;
-    base *= 1. - .75 * vein; rough = .72 + .2 * wear + .08 * sc; metal = .35; base *= .8; hh = n3(q * 95.) * .35 + sc * .25 - vein * .8; bk = .55; }
+    base *= 1. - .75 * vein; rough = .86 + .1 * wear + .04 * sc; metal = .1; base *= .7; hh = n3(q * 95.) * .35 + sc * .25 - vein * .8; bk = .55; }
   diffuseColor.rgb = base;`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
   if (bk > 0.) { vec2 dH = vec2(dFdx(hh), dFdy(hh)) * .004 * bk; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`)
@@ -49,9 +49,9 @@
   { float rf = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += rimC * pow(rf, 3.) * rimK * .5;
     vec3 Ls = normalize((viewMatrix * vec4(uSunW, 0.)).xyz), Vv = normalize(vViewPosition); float nl = dot(normal, Ls), wrap = clamp((nl + .55) / 1.55, 0., 1.) - clamp(nl, 0., 1.), back = pow(clamp(-dot(Vv, Ls), 0., 1.), 3.) * pow(rf, 1.4), sk = mid < .5 ? 1. : 0.;
     totalEmissiveRadiance += uSunC * diffuseColor.rgb * mix(vec3(.9, .85, .8), vec3(1., .42, .28), sk) * (wrap * .22 + back * .55) * (.4 + .6 * sk);
-    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .7 + vec3(.34)) * into * facing * shade * 1.7; totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .48, .42) * pow(facing, 1.5) * shade * (.35 + .65 * into);
+    float into = smoothstep(-.1, .75, -Ls.z), facing = clamp(normal.z * .7 + .3, 0., 1.), shade = 1. - clamp(nl, 0., 1.); float fK = mid > 9.5 ? .3 : 1.; totalEmissiveRadiance += diffuseColor.rgb * (uFillC * .7 + vec3(.34)) * into * facing * shade * 1.7 * fK; totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .48, .42) * pow(facing, 1.5) * shade * (.35 + .65 * into) * fK;
     if (mid > 5.5 && mid < 6.5) totalEmissiveRadiance += vVC * vec3(.9, .5, .15) * step(.3, vVC.r) * step(vVC.r, .6) * .25;
-    totalEmissiveRadiance += diffuseColor.rgb * (.05 + (uFillC * .3 + vec3(.1)) * (.4 + .6 * into)); if (mid > .5 && mid < 2.5) totalEmissiveRadiance += glowC * (.25 + .75 * smoothstep(.55, .9, n3(vBP * 22. + vec3(0., 0., t * .3))));
+    totalEmissiveRadiance += diffuseColor.rgb * (.05 + (uFillC * .3 + vec3(.1)) * (.4 + .6 * into)) * fK; if (mid > .5 && mid < 2.5) totalEmissiveRadiance += glowC * (.25 + .75 * smoothstep(.55, .9, n3(vBP * 22. + vec3(0., 0., t * .3))));
     totalEmissiveRadiance += veinC * vein * (.75 + .35 * sin(t * 2.3 + vBP.z * 18. + vBP.x * 9.)) ;
     if (mid > 1.5 && mid < 2.5) totalEmissiveRadiance += vec3(.5, .14, .03) * .05; }`);
     };
