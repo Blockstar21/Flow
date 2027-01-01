@@ -3982,9 +3982,9 @@ function makeBody(teamCol, elCol, skinId, el) {
 // Fire rebuilt on a realistic body with motion capture: a trial, only on the /fire/ preview page or with ?realfire in the address (public/fire/fire.js)
 const REALFIRE = !!window.FLOW_FIRE || /[?&]realfire\b/.test(location.search);
 if (REALFIRE) addEventListener('DOMContentLoaded', () => { const m = document.getElementById('menu'); if (!m) return; const d = document.createElement('div'); d.style.cssText = 'font-size:11px;opacity:.6;margin:10px auto 0;max-width:640px;text-align:center'; d.textContent = 'Fire trial: body from MakeHuman (CC0). Motion capture from the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217.'; m.appendChild(d); });
-const REAL_ELS = ['water', 'earth', 'air', 'zeus', 'poseidon', 'metal']; // the fighters rebuilt so far besides Fire; each loads in the background and plays as the classic one until it arrives
+const REAL_ELS = ['water', 'earth', 'air', 'zeus', 'poseidon', 'metal', 'plant', 'shadow', 'light'], REAL_WOMEN = ['plant', 'light', 'water', 'air']; // the fighters rebuilt so far besides Fire; each loads in the background and plays as the classic one until it arrives
 const STYLE_REAL = { sp: [1, 1, 1], arm: 1, leg: 1, hd: 1, lean: .03, spread: 0, knee: 0, bob: [0, 0], sway: 0, guard: null, rs: 1 };
-function loadFire() { return new Promise(res => { try { if (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('OES_standard_derivatives')) { console.warn('fire body: no derivatives, using the classic Fire'); return res(); } } catch (e) {} /* an older browser without the shader features the realistic body needs keeps the classic Fire instead of a black figure */ const s = document.createElement('script'); s.src = 'fire/fire.js?v=17'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(F => Promise.all(REAL_ELS.map(el => F.loadBody(el, ''))).then(() => res(F)), e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
+function loadFire() { return new Promise(res => { try { if (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('OES_standard_derivatives')) { console.warn('fire body: no derivatives, using the classic Fire'); return res(); } } catch (e) {} /* an older browser without the shader features the realistic body needs keeps the classic Fire instead of a black figure */ const s = document.createElement('script'); s.src = 'fire/fire.js?v=21'; s.onload = () => window.FIRE.load('', MOBILE || !!window.FLOW_VR || !HI).then(F => { const want = (typeof sel !== 'undefined' ? sel : []).filter(e => REAL_ELS.includes(e)); window.__realT = performance.now(); return Promise.all(want.map(el => F.loadBody(el, ''))).then(() => res(F)); }, e => { console.warn('fire body', e); res(); }); s.onerror = () => res(); document.head.appendChild(s); }); }
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v1 = new V3(), _v2 = new V3();
 function pointBone(bone, child, dir) {
   if (!bone || !child) return;
@@ -7123,7 +7123,7 @@ let voiceT = 0;
 function say(f, text, force) {
   if (!SET.voice || !text || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
   const now = performance.now(); if (!force && now - voiceT < 1800) return; voiceT = now;
-  try { const v = VOICE[f && f.el] || { p: 1, r: 1 }, u = new SpeechSynthesisUtterance(text); u.pitch = v.p; u.rate = v.r; u.volume = Math.min(1, SET.vol / 100); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+  try { const v = VOICE[f && f.el] || { p: 1, r: 1 }, u = new SpeechSynthesisUtterance(text); u.pitch = v.p; u.rate = v.r; if (REALFIRE && f && REAL_WOMEN.includes(f.el)) { const vs = speechSynthesis.getVoices(), fv = vs.find(x => /female|woman|samantha|zira|victoria|karen|moira|tessa|fiona|susan|hazel|serena|allison|ava/i.test(x.name) && /^en/i.test(x.lang)); if (fv) u.voice = fv; u.pitch = Math.max(v.p, 1.15); } /* on the trial page the fighters rebuilt as women speak with a woman's voice where the device has one */ u.volume = Math.min(1, SET.vol / 100); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 function sfx(a, f) {
   if (!AU) return;
@@ -7413,6 +7413,9 @@ function spawnFor(f) {
   const mates = fighters.filter(x => x.team === f.team), k = mates.indexOf(f), n = mates.length;
   return new V3((k - (n - 1) / 2) * 8, 0, f.team ? 22 : -22);
 }
+function rebody(f) { if (!f.body || f.body.real || !fighters.includes(f)) return; const old = f.body, nb = makeBody(TEAMCOL[f.team], f.E.col, f.sk, f.el); if (!nb.real) return;
+  nb.g.position.copy(old.g.position); nb.g.rotation.copy(old.g.rotation); nb.g.scale.copy(old.g.scale); scene.remove(old.g, old.hand); if (old.blob) scene.remove(old.blob); if (f.shield) { old.g.remove(f.shield); nb.g.add(f.shield); } if (f.halo) { old.g.remove(f.halo); nb.g.add(f.halo); } f.body = nb; scene.add(nb.g); gearUp(f); }
+function realFetch() { if (!REALFIRE || !window.FIRE || !FIRE.ready) return; for (const f of fighters) if (REAL_ELS.includes(f.el) && !FIRE.bodies[f.el]) { window.__realPend = (window.__realPend || 0) + 1; window.__realWait = 0; FIRE.loadBody(f.el, '').then(g => { window.__realPend--; if (g && (state !== 'play' || mode === 'practice' || mode === 'tutorial')) rebody(f); }); } } /* a rebuilt fighter whose body hasn't been fetched yet starts in the classic body and changes before the fight begins; if the body arrives mid-fight it waits for the next match */
 function buildFromRoster(ro) {
   matchRecorded = false;
   fighters.forEach(f => f.destroy()); fighters.length = 0;
@@ -7430,6 +7433,7 @@ function buildFromRoster(ro) {
   $('menu').classList.add('hide'); $('hud').classList.remove('hide');
   let seen = false; try { seen = localStorage.getItem('flow-help-seen') === '1'; localStorage.setItem('flow-help-seen', '1'); } catch (e) {}
   if (!seen && locals.length === 1) showHelp(true);
+  realFetch();
 }
 function offlineRoster() {
   const nm = botNamer(), size = Math.max(1, Math.min(3, +$('size').value || 2)), sk = mySkin();
@@ -8761,7 +8765,7 @@ function frame(now) {
     if (state === 'ready') readyTick();
     if (state === 'count' && VSARM) { VSARM = false; vsSplash(); }
     if (state === 'count' && VST > 0 && !NET.on) { VST -= dt; banner(''); if (VST <= 0) vsHide(); }
-    else if (state === 'count') { if (VST > 0) { VST -= dt; if (VST <= 0) vsHide(); } timer -= dt; { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); if (n === 0) for (const f of fighters) if (f.alive) { shock(f.pos.clone().setY(.08), f.E.col, 2.4, .4); for (let k = 0; k < 14; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(0, .3), R(-.5, .5))), new V3(R(-1, 1), R(2, 5), R(-1, 1)), new THREE.Color(f.E.col).multiplyScalar(1.4), R(.07, .14), R(.35, .6)); } } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!', timer > .5 && !STG ? 'Round ' + (score[0] + score[1] + 1) : ''); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
+    else if (state === 'count') { if (VST > 0) { VST -= dt; if (VST <= 0) vsHide(); } if (!(window.__realPend > 0 && mode !== 'online' && timer > 2.9 && (window.__realWait = (window.__realWait || 0) + dt) < 8)) timer -= dt; /* the countdown waits (at most 8 s) for a rebuilt fighter's body that is still on its way */ { const n = timer > .5 ? Math.ceil(timer - .5) : 0; if (n !== tickN) { tickN = n; sfxGong(n === 0); if (n === 0) for (const f of fighters) if (f.alive) { shock(f.pos.clone().setY(.08), f.E.col, 2.4, .4); for (let k = 0; k < 14; k++) glow.emit(f.pos.clone().add(new V3(R(-.5, .5), R(0, .3), R(-.5, .5))), new V3(R(-1, 1), R(2, 5), R(-1, 1)), new THREE.Color(f.E.col).multiplyScalar(1.4), R(.07, .14), R(.35, .6)); } } } banner(timer > .5 ? String(Math.ceil(timer - .5)) : 'Fight!', timer > .5 && !STG ? 'Round ' + (score[0] + score[1] + 1) : ''); if (timer <= 0) { state = 'play'; banner(''); if (NET.host && G) G.ph = 'play'; } }
     else if ((state === 'between' || state === 'over') && (!NET.on || NET.host)) { timer -= dt; if (timer <= 0) { if (NET.on) hostAdvance(); else if (state === 'over') { if (!storyAdvance()) toMenu(); } else startRound(); } }
     if (state !== 'menu') {
       helpPad(); tutTick(dt); practiceTick(dt); storyTick(dt);
