@@ -2,7 +2,8 @@
 // W = the game's rest space under the Character node: Y up, metres, facing -Z, the fighter's left at -X.
 import * as T from 'three'; import { readGlb, acc } from './glb.mjs'; import { M, A, group, blend } from './mh.mjs';
 export const V = (x, y, z) => new T.Vector3(x, y, z);
-export const SHAPE = { male: 1, muscle: .7, thin: .12, raceA: .25, raceC: .3 }, HEIGHT = 1.8;
+const FSPEC = process.env.FIGHTER ? ((await import('./specs.mjs')).SPECS[process.env.FIGHTER] || {}) : {}; // each fighter can have their own build, face and height
+export const SHAPE = FSPEC.shape || { male: 1, muscle: .7, thin: .12, raceA: .25, raceC: .3 }, HEIGHT = FSPEC.height || 1.8;
 const g = readGlb(new URL('../../public/soldier.glb', import.meta.url).pathname), J = g.json;
 export const SKIN = J.skins[0].joints.map(j => J.nodes[j].name.replace('mixamorig:', ''));
 const par = {}; J.nodes.forEach((n, i) => (n.children || []).forEach(c => par[c] = i));

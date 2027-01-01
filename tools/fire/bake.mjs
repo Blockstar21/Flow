@@ -30,11 +30,11 @@ export function addPart(pt) { parts.push(pt); }
   globalThis.BODY = body; }
 // eyes
 for (const g of ['helper-l-eye', 'helper-r-eye']) { const { src, idx } = weld([...group(g)]); const pos = new Float32Array(src.length * 3); src.forEach((v, i) => { for (let a = 0; a < 3; a++) pos[i * 3 + a] = P[v * 3 + a]; });
-  let c = V(); for (let i = 0; i < src.length; i++) c.add(V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); c.divideScalar(src.length);
+  let c = V(); for (let i = 0; i < src.length; i++) c.add(V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); c.divideScalar(src.length); (globalThis.EYES = globalThis.EYES || []).push(c.clone());
   const col = []; for (let i = 0; i < src.length; i++) { const d = V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).sub(c).normalize(), a = Math.acos(Math.max(-1, Math.min(1, -d.z))); // the eyes look down -Z
     col.push(a < .17 ? [.015, .012, .01] : a < .5 ? (t => [.26 - .12 * t, .15 - .07 * t, .07 - .03 * t])((a - .17) / .33) : a < .56 ? [.07, .045, .03] : [.74, .68, .62]); }
   parts.push({ name: g, pos, nrm: normals(pos, idx), idx, w: src.map(() => [[BI.Head, 1]]), col, mat: src.map(() => MAT.eye) }); }
-cloth(globalThis.BODY, addPart, MAT, weights);
+const FIGHTER = process.env.FIGHTER || 'fire'; const { SPECS } = await import('./specs.mjs'); cloth(globalThis.BODY, addPart, MAT, weights, SPECS[FIGHTER]);
 parts.unshift(globalThis.BODY);
 // ---- pack
 import { MeshoptSimplifier as MS } from 'meshoptimizer'; await MS.ready;
@@ -57,5 +57,5 @@ let hj = Buffer.from(JSON.stringify(head)); const hp = (4 - (hj.length + 4) % 4)
 fs.mkdirSync(new URL('../../public/fire/', import.meta.url).pathname, { recursive: true }); const out = new URL('../../public/fire/' + file, import.meta.url).pathname; fs.writeFileSync(out, Buffer.concat([len, hj, ...chunks]));
 console.log('points', n, 'triangles', idx.length / 3, 'bytes', fs.statSync(out).size, groups.map(g => g[0] + ':' + g[2] / 3).join(' '));
 }
-pack(parts, 'fire.bin');
-pack(parts.map(p => slim(p, p.name === 'body' ? .42 : /hood|tunic|boots|trousers/.test(p.name) ? .4 : .6)), 'fire-lite.bin');
+const OUT = FIGHTER === 'fire' ? 'fire' : 'body-' + FIGHTER; pack(parts, OUT + '.bin');
+pack(parts.map(p => slim(p, p.name === 'body' ? .42 : /hood|tunic|boots|trousers|cape/.test(p.name) ? .4 : .6)), OUT + '-lite.bin');

@@ -58,13 +58,19 @@ function hem(pt, depth, matIn) { const { edges } = rimSet(pt), n0 = pt.pos.lengt
 const wOf = (w, n) => { const e = w.find(e => e[0] === BI[n]); return e ? e[1] : 0; };
 const along = (p, a, b) => { const ab = B[b].clone().sub(B[a]); return p.clone().sub(B[a]).dot(ab) / ab.lengthSq(); };
 const sideOf = p => p.x > 0 ? 'Right' : 'Left';
-export function cloth(body, addPart, MAT) {
+export function cloth(body, addPart, MAT, _w, spec = {}) {
+  // each fighter's outfit is a spec; the defaults are Fire's
+  const S = Object.assign({ sleeve: 1.12, hemY: .84, bracer: true, belt: true, sash: true, cowl: true, head: 'helm', skirt: .64, chest: true, faulds: true, pauldron: 1, crest: true, horns: true, beard: false, cape: null, ponytail: false, hood: 0 }, spec);
+  const nearW = (() => { const n = body.pos.length / 3; return p => { let bi = 0, bd = 9; for (let i = 0; i < n; i++) { const dx = body.pos[i * 3] - p.x, dy = body.pos[i * 3 + 1] - p.y, dz = body.pos[i * 3 + 2] - p.z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = i; } } return body.w[bi].map(e => [...e]); }; })();
   // skin under a garment is never seen: it is dropped (fewer triangles, and nothing pokes through when a joint bends)
   const covered = new Uint8Array(body.pos.length / 3), bnb = neighbours(body);
   const cover = (pt, rings = 2) => { if (!pt.src) return; const { r } = rimSet(pt); let edge = new Set([...r].map(i => pt.src[i])); for (let k = 0; k < rings; k++) { const nx = new Set(edge); for (const v of edge) for (const u of bnb[v]) nx.add(u); edge = nx; } for (const v of pt.src.slice(0, pt.src.length)) if (!edge.has(v)) covered[v] = 1; };
   // ---- the face: brows, lips, a shadow of stubble, deeper colour round the eyes and nostrils, painted into the skin colour
-  const eyes = [V(-.0302, 1.6882, -.1307), V(.0302, 1.6882, -.1307)];
-  const mouth = V(0, 1.615, -.161), noseB = V(0, 1.634, -.164), headC = B.Head.clone();
+  // the face's landmarks, placed from the eyes (measured on this body), at Fire's proportions
+  const E0 = globalThis.EYES && globalThis.EYES.length === 2 ? globalThis.EYES.slice().sort((a, b) => a.x - b.x) : null, eOff = E0 ? E0[0].clone().add(E0[1]).multiplyScalar(.5).sub(V(0, 1.6882, -.1307)).add(V(0, 0, 0)) : V(0, 0, 0), eHalf = E0 ? Math.abs(E0[1].x - E0[0].x) / 2 : .0302;
+  if (process.env.DBGE) console.log('eyes', E0 && E0.map(e => e.toArray().map(v => v.toFixed(4)).join(',')), 'offset', eOff.toArray().map(v => v.toFixed(4)).join(','));
+  const eyes = [V(-eHalf, 1.6882, -.1307).add(eOff), V(eHalf, 1.6882, -.1307).add(eOff)];
+  const mouth = V(0, 1.615, -.161).add(eOff), noseB = V(0, 1.634, -.164).add(eOff), headC = B.Head.clone();
   const hairY = p => { const hc = headC, eY = eyes[0].y, f = ss(hc.z + .03, hc.z - .07, p.z), bkk = ss(hc.z - .01, hc.z + .09, p.z), ear = ss(.055, .075, Math.abs(p.x)) * (1 - f) * (1 - bkk); return eY + .058 * f - .062 * bkk + .03 * ear - .018 * (1 - f) * (1 - bkk) * (1 - ear); };
   const vn = (x, y, z) => { const h = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); }; const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, f = t => t * t * (3 - 2 * t), U = f(u), Vv = f(v), W = f(w); let r = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) r += h(i + a, j + b, k + c) * (a ? U : 1 - U) * (b ? Vv : 1 - Vv) * (c ? W : 1 - W); return r; };
   for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (p.y < 1.5) continue; let c = [1, 1, 1]; const mul = (k, w) => { c = c.map((v, j) => v * (1 + (k[j] - 1) * w)); };
@@ -79,8 +85,8 @@ export function cloth(body, addPart, MAT) {
     { const hy = hairY(p), hb = ss(hy - .016, hy + .002, p.y) * (SKIN[domB(body.w[i])] === 'Head' ? 1 : 0); mul([.3, .24, .21], hb * .85); } /* the scalp darkens toward the hairline with short regrowth, so the hair edge fades into the skin instead of a hard line */
     body.col[i] = c; }
   // ---- tunic body: chest, back and short sleeves, down over the hips
-  const sleeve = (p, w) => { const s = sideOf(p); return wOf(w, s + 'Arm') + wOf(w, s + 'Shoulder') + wOf(w, s + 'ForeArm') > .3 ? along(p, s + 'Arm', s + 'ForeArm') < 1.12 : true; };
-  const torsoKeep = (p, w) => { const d = SKIN[domB(w)]; if (/ForeArm/.test(d) && along(p, d.replace('ForeArm', 'Arm'), d) < 1.1) return true; if (/Hand|ForeArm|Leg|Foot|Toe|Head/.test(d) && !/UpLeg/.test(d)) return false; if (/UpLeg/.test(d) && p.y < .9) return false; if (p.y < .84) return false; if ((d === 'Neck' || d === 'Spine2') && p.y > 1.495 && Math.abs(p.x) < .14) return false; return sleeve(p, w); };
+  const sleeve = (p, w) => { const s = sideOf(p); return wOf(w, s + 'Arm') + wOf(w, s + 'Shoulder') + wOf(w, s + 'ForeArm') > .3 ? along(p, s + 'Arm', s + 'ForeArm') < S.sleeve : true; };
+  const torsoKeep = (p, w) => { const d = SKIN[domB(w)]; if (/ForeArm/.test(d) && along(p, d.replace('ForeArm', 'Arm'), d) < S.sleeve - .02) return true; if (/Hand|ForeArm|Leg|Foot|Toe|Head/.test(d) && !/UpLeg/.test(d)) return false; if (/UpLeg/.test(d) && p.y < .9) return false; if (p.y < S.hemY) return false; if ((d === 'Neck' || d === 'Spine2') && p.y > 1.495 && Math.abs(p.x) < .14) return false; return sleeve(p, w); };
   if (0 && process.env.DBGS) { const st = {}; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (Math.abs(p.x) < .28 || p.y < 1.2 || p.y > 1.42) continue; const d = SKIN[domB(body.w[i])], k = d + ':' + torsoKeep(p, body.w[i]) + ':' + sideOf(p) + ':' + along(p, sideOf(p) + 'Arm', sideOf(p) + 'ForeArm').toFixed(1); st[k] = (st[k] || 0) + 1; } console.log(JSON.stringify(st)); }
   const tunic = lay(edgeSmooth(cut(body, torsoKeep, 'tunic', MAT.cloth)), p => .0075 + .003 * ss(1.15, 1.32, p.y) * ss(.02, -.08, p.z) + .004 * ss(1.0, .9, p.y), 4, .45); cover(tunic); hem(tunic, .006, MAT.lining); addPart(tunic);
   // ---- trousers
@@ -107,13 +113,13 @@ export function cloth(body, addPart, MAT) {
     const st = cuff(body, sd, 'Leg', 'Foot', .8, .84, 2, 28, (t, th) => .0175, 'bootstrap' + sd, MAT.leather, d => /Leg$/.test(d)); hem(st, .005); addPart(st); }
   for (let i = 0; i < boots.pos.length / 3; i++) if (boots.pos[i * 3 + 1] < .004) boots.pos[i * 3 + 1] = .004 - (.004 - boots.pos[i * 3 + 1]) * .2;
   // ---- leather bracers from wrist to below the elbow
-  for (const sd of ['Left', 'Right']) { const br = cuff(body, sd, 'ForeArm', 'Hand', .08, .98, 10, 28, (t, th) => .006 + .004 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - .2) / .78))) + .0015 * ss(.9, .98, t), 'bracer' + sd, MAT.leather, (d, w) => /ForeArm|Hand$/.test(d)); br.col = br.col.map(() => [0, 1, 0]); hem(br, .005); addPart(br); }
+  if (S.bracer) for (const sd of ['Left', 'Right']) { const br = cuff(body, sd, 'ForeArm', 'Hand', .08, .98, 10, 28, (t, th) => .006 + .004 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - .2) / .78))) + .0015 * ss(.9, .98, t), 'bracer' + sd, MAT.leather, (d, w) => /ForeArm|Hand$/.test(d)); br.col = br.col.map(() => [0, 1, 0]); hem(br, .005); addPart(br); }
   // ---- belt and a sash knot hanging at the left hip
   const hipW = p => [[BI.Hips, 1]];
-  const belt = band(body, 1.062, .99, 3, 72, (y, th) => .034 + .002 * Math.cos(th), hipW, 'belt', MAT.leather); hem(belt, .012); addPart(belt);
-  const sash = band(body, 1.095, 1.058, 3, 72, (y, th) => .027, hipW, 'sash', MAT.sash); hem(sash, .01); addPart(sash);
+  if (S.belt) { const belt = band(body, 1.062, .99, 3, 72, (y, th) => .034 + .002 * Math.cos(th), hipW, 'belt', MAT.leather); hem(belt, .012); addPart(belt); }
+  if (S.sash) { const sash = band(body, 1.095, 1.058, 3, 72, (y, th) => .027, hipW, 'sash', MAT.sash); hem(sash, .01); addPart(sash); }
   // ---- the hood pushed back: a thick roll of cloth round the neck, gathered at the nape and lying folded down over the upper back, so the head and hair show
-  { const C = V(0, 0, B.Neck.z + .004), S = 72, R = 14, D2 = Math.PI / 180, bk = th => ss(70 * D2, 160 * D2, Math.abs(th)), sd = th => Math.abs(Math.sin(th));
+  if (S.cowl) { const C = V(0, 0, B.Neck.z + .004), S = 72, R = 14, D2 = Math.PI / 180, bk = th => ss(70 * D2, 160 * D2, Math.abs(th)), sd = th => Math.abs(Math.sin(th));
     const top = th => 1.552 + .02 * sd(th) * (1 - bk(th)) + .05 * bk(th), bot = th => 1.492 + .012 * sd(th) - .09 * bk(th);
     const cand = []; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i), d = SKIN[domB(body.w[i])]; if (p.y < 1.28 || p.y > 1.7 || /Arm|Hand|Head/.test(d)) continue; cand.push([p.y, Math.atan2(p.x - C.x, -(p.z - C.z)), Math.hypot(p.x - C.x, p.z - C.z)]); }
     const grid = []; for (let r = 0; r <= R; r++) { const row = []; for (let k = 0; k < S; k++) { const th = -Math.PI + k / S * Math.PI * 2, h = bot(th) + (top(th) - bot(th)) * r / R; let rad = 0; for (const [y, a, l] of cand) { if (Math.abs(y - h) > .016) continue; let da = Math.abs(a - th); if (da > Math.PI) da = 2 * Math.PI - da; if (da < 7 * D2 && l > rad) rad = l; } row.push(Math.min(rad || .07, .13 + .03 * bk(th))); } grid.push(row); }
@@ -130,11 +136,51 @@ export function cloth(body, addPart, MAT) {
     for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i), d = SKIN[domB(body.w[i])]; if (/Arm|Hand|Head/.test(d) || p.y > 1.6) continue; const th = Math.atan2(p.x - C.x, -(p.z - C.z)); if (p.y > bot(th) + .01 && p.y < top(th) - .012 && Math.hypot(p.x - C.x, p.z - C.z) < .16) covered[i] = 1; } }
   // ---- hair: short and swept back, a shell over the scalp that thins to nothing at the hairline, with sideburns
   // ---- a steel helm: a close skull over the scalp with a raised ridge crest from brow to nape, a brow band and cheek guards, leaving the face open
-  { const hc = headC, eY = eyes[0].y, helmY = p => { const f = ss(hc.z + .03, hc.z - .07, p.z), bk = ss(hc.z - .02, hc.z + .09, p.z), side = ss(.05, .07, Math.abs(p.x)) * (1 - f); return eY + .03 * f - .115 * bk + .01 * side * (1 - bk); };
+  if (S.head === 'helm') { const hc = headC, eY = eyes[0].y, helmY = p => { const f = ss(hc.z + .03, hc.z - .07, p.z), bk = ss(hc.z - .02, hc.z + .09, p.z), side = ss(.05, .07, Math.abs(p.x)) * (1 - f); return eY + .03 * f - .115 * bk + .01 * side * (1 - bk); };
     const cheek = p => false;
     const helm = lay(edgeSmooth(cut(body, (p, w) => SKIN[domB(w)] === 'Head' && (p.y > helmY(p) || cheek(p)), 'helm', MAT.plate, [.45, 0, 0]), 6), p => { const top = ss(hc.y + .02, hc.y + .12, p.y), cr = Math.exp(-(p.x * p.x) / .00012) * top; return (cheek(p) && p.y < helmY(p) ? .006 : .013 + .006 * top + .03 * cr + .008 * ss(.03, .0, Math.abs(p.y - helmY(p)))); }, 4, .45); cover(helm); hem(helm, .008); addPart(helm); }
+  // ---- hair (for fighters without a helm): short and swept back, a shell over the scalp that thins to nothing at the hairline, with sideburns
+  if (S.head === 'hair') { const hc = headC, lift = S.hairLift || 0;
+    const hair = lay(edgeSmooth(cut(body, (p, w) => SKIN[domB(w)] === 'Head' && p.y > hairY(p) - .004 - (S.hairLow || 0) * ss(hc.z - .02, hc.z + .09, p.z), 'hair', MAT.hair), 4), p => { const k = ss(-.004, .035, p.y - hairY(p)), cl = vn(p.x * 70, p.y * 70, p.z * 45) - .5, rid = Math.sin(p.x * 560 + Math.sin(p.z * 38) * 3 + p.y * 90) * .5; return .0012 + k * (.006 + lift + .013 * ss(hc.y + .03, hc.y + .11, p.y) * ss(hc.z + .06, hc.z - .03, p.z) + .008 * cl + .0015 * rid); }, 2, .4);
+    hair.col = hair.col.map((c, i) => { const p = at(hair, i); return [ss(-.004, .03, p.y - hairY(p)), 1, 1]; }); addPart(hair); }
+  // ---- a hood drawn up over the head: a smooth shell measured round the skull from its centre (so ears and hair never poke through),
+  // loose at the crown, with a soft peak at the back, open at the face, and falling onto the shoulders as a short cowl
+  if (S.head === 'hood') { const hc = headC, eY = eyes[0].y, O = V(0, eY + .005, hc.z + .012), NT = 72, NP = 44, D = Math.PI / 180;
+    const pts = []; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i), d = SKIN[domB(body.w[i])]; if (!(d === 'Head' || d === 'Neck' || (/Spine2|Shoulder/.test(d) && p.y > 1.4 && Math.abs(p.x) < .11))) continue; if (/Arm|Hand/.test(d)) continue; const q = p.clone().sub(O); pts.push([q.clone().normalize(), q.length()]); }
+    const dir = (ph, th) => V(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); // th 0 = back (+z), pi = front
+    const R = []; for (let a = 0; a <= NP; a++) { const ph = a / NP * 154 * D, row = []; for (let b = 0; b < NT; b++) { const d = dir(ph, b / NT * Math.PI * 2), cn = Math.cos((ph > 100 * D ? 9 : 14) * D); let r = 0; for (const [n, l] of pts) if (n.dot(d) > cn) r = Math.max(r, l * n.dot(d)); row.push(r || .09); } R.push(row); }
+    for (let pass = 0; pass < 3; pass++) for (let a = 0; a <= NP; a++) { const up = R[Math.max(0, a - 1)], dn = R[Math.min(NP, a + 1)]; R[a] = R[a].map((v, b) => Math.max(v, (R[a][(b + 1) % NT] + R[a][(b + NT - 1) % NT] + up[b] + dn[b]) / 4)); } // rounded out over the ears and hollows
+    const isOpen = (ph, th) => { const f = Math.abs(((th - Math.PI) + Math.PI * 3) % (Math.PI * 2) - Math.PI); return f < 46 * D * (1 - .25 * ss(120 * D, 75 * D, ph)) * (1 + .5 * ss(125 * D, 145 * D, ph)) && ph > 62 * D; };
+    const pos = [], idx = [], w = [], cl = [], mt = [];
+    for (let a = 0; a <= NP; a++) for (let b = 0; b <= NT; b++) { const ph = a / NP * 154 * D, th = b / NT * Math.PI * 2, back = Math.max(0, Math.cos(th)), top = Math.cos(ph) > 0 ? Math.cos(ph) : 0;
+      const r = R[a][b % NT] + .03 + .032 * back * ss(40 * D, 95 * D, ph) * ss(140 * D, 100 * D, ph) + .014 * top + .035 * ss(105 * D, 140 * D, ph) + .004 * Math.sin(th * 5 + ph * 7);
+      const q = O.clone().addScaledVector(dir(ph, th), r); pos.push(q.x, q.y, q.z); w.push(nearW(q)); cl.push([1, 1, 1]); mt.push(MAT.sash); }
+    for (let a = 0; a < NP; a++) for (let b = 0; b < NT; b++) { const ph = (a + .5) / NP * 154 * D, th = (b + .5) / NT * Math.PI * 2; if (isOpen(ph, th) || ph > (139 + 14 * Math.pow(Math.max(0, Math.cos(th)), 2)) * D) continue; const i0 = a * (NT + 1) + b, i1 = i0 + 1, i2 = i0 + NT + 1, i3 = i2 + 1; idx.push(i0, i2, i1, i1, i2, i3); }
+    let hood = { name: 'hood', pos: Float32Array.from(pos), idx, w, col: cl, mat: mt }; { const used = [...new Set(idx)].sort((x, y) => x - y), m = new Map(used.map((v, k) => [v, k])); hood = { name: 'hood', pos: Float32Array.from(used.flatMap(v => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]])), idx: idx.map(v => m.get(v)), w: used.map(v => w[v]), col: used.map(v => cl[v]), mat: used.map(v => mt[v]) }; } hood.nrm = normals(hood.pos, hood.idx); hood = edgeSmooth(hood, 10); hood.nrm = normals(hood.pos, hood.idx); hem(hood, .014, MAT.lining); addPart(hood); }
+  // ---- a knot of hair at the back of the crown
+  if (S.bun) { let topY = 0, topZ = 0; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (SKIN[domB(body.w[i])] === 'Head' && p.y > topY) { topY = p.y; topZ = p.z; } }
+    const g = new T.SphereGeometry(.036, 18, 14).scale(1, .85, 1.05), q = g.attributes.position, pos = [], cl = []; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), tw = .004 * Math.sin(Math.atan2(y, x) * 7 + z * 60); pos.push(x * (1 + tw * 20), y + topY - .018, z + topZ + .072); cl.push([1, 1, 1]); }
+    const n = q.count, bn = { name: 'bun', pos: Float32Array.from(pos), idx: Array.from(g.index.array), w: Array.from({ length: n }, () => [[BI.Head, 1]]), col: cl, mat: Array.from({ length: n }, () => MAT.hair) }; bn.nrm = normals(bn.pos, bn.idx); addPart(bn); }
+  // ---- a full beard: thick on the jaw and chin, shorter on the cheeks, the lips left clear
+  if (S.beard) { const hc = headC, eY = eyes[0].y;
+    const bY = p => noseB.y - .006 - .03 * ss(.02, .07, Math.abs(p.x)); // the top edge: under the nose, rising along the cheek to the sideburn
+    const keep = (p, w) => { const d = SKIN[domB(w)]; if (d !== 'Head' && !(d === 'Neck' && p.z < hc.z - .03 && p.y > 1.52)) return false; if (p.z > hc.z + .005) return false; const lips = Math.abs(p.x) < .026 && Math.abs(p.y - mouth.y) < (p.y > mouth.y ? .006 : .009); if (lips) return false; return p.y < bY(p) || (Math.abs(p.x) > .062 && p.y < eY - .005 && p.z > hc.z - .07); };
+    const bd = lay(edgeSmooth(cut(body, keep, 'beard', MAT.hair), 4), p => { const chin = ss(mouth.y - .01, mouth.y - .05, p.y), cl = vn(p.x * 80, p.y * 80, p.z * 80) - .5; return .002 + .006 * ss(bY(p) - .002, bY(p) - .02, p.y) + .009 * chin + .003 * cl; }, 2, .4);
+    bd.col = bd.col.map((c, i) => { const p = at(bd, i); return [ss(0, -.018, p.y - bY(p)), 1, 1]; }); addPart(bd); }
+  // ---- a cape from the shoulders down the back, lined, flaring as it hangs
+  if (S.cape) { const C = S.cape, yT = 1.46, yB = C.y, NX = 14, NY = 18, pos = [], w = [], idx = [], col = [], mt = [];
+    const back = (x, y) => { let z = -9; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (Math.abs(p.y - y) > .03 || Math.abs(p.x - x) > .035) continue; const d = SKIN[domB(body.w[i])]; if (/Arm|Hand|Head|Leg$|Foot/.test(d) && !/UpLeg/.test(d)) continue; if (p.z > z) z = p.z; } return z; };
+    const zs = []; for (let j = 0; j <= NY; j++) { const y = yT + (yB - yT) * j / NY, row = []; for (let i = 0; i <= NX; i++) { const u = i / NX * 2 - 1, x = u * (C.w * (.55 + .45 * (j / NY))); row.push(y > .95 ? back(x * .9, y) : -9); } zs.push(row); }
+    for (let j = 1; j <= NY; j++) for (let i = 0; i <= NX; i++) { const y = yT + (yB - yT) * j / NY; zs[j][i] = Math.max(zs[j][i], zs[j - 1][i] + (y < 1.05 ? .012 : -.004)); } // below the hips it hangs clear of the body, out and back
+    for (let pass = 0; pass < 3; pass++) for (let j = 0; j <= NY; j++) { const r = zs[j]; zs[j] = r.map((v, i) => Math.max(v, (r[Math.max(0, i - 1)] + v * 2 + r[Math.min(NX, i + 1)]) / 4)); }
+    for (const inn of [0, 1]) for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const t = j / NY, y = yT + (yB - yT) * t, u = i / NX * 2 - 1, x = u * C.w * (.55 + .45 * t), fold = .012 * Math.sin(u * 9 + t * 2) * t, z = zs[j][i] + .022 + .045 * ss(1.06, .9, y) + fold - inn * .006 + .02 * (1 - Math.abs(u)) * ss(.2, 1, t) * 0;
+      pos.push(x, y + .02 * (1 - t) * Math.abs(u) * 0, z); const W = y > 1.28 ? [[BI.Spine2, 1]] : y > 1.05 ? [[BI.Spine2, (y - 1.05) / .23], [BI.Spine1, 1 - (y - 1.05) / .23]] : [[BI.Spine1, ss(.8, 1.05, y)], [BI.Hips, 1 - ss(.8, 1.05, y)]]; w.push(W.filter(e => e[1] > .01)); col.push([1, 1, 1]); mt.push(inn ? MAT.lining : MAT.sash); }
+    const NL = (NX + 1) * (NY + 1); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); idx.push(a + NL, b + NL, c + NL, b + NL, d + NL, c + NL); }
+    for (let j = 0; j < NY; j++) for (const i of [0, NX]) { const a = j * (NX + 1) + i, c = a + NX + 1; if (i) idx.push(a, a + NL, c, c, a + NL, c + NL); else idx.push(a, c, a + NL, c, c + NL, a + NL); }
+    for (let i = 0; i < NX; i++) { const a = NY * (NX + 1) + i, b = a + 1; idx.push(a, b, a + NL, b, b + NL, a + NL); }
+    const cp = { name: 'cape', pos: Float32Array.from(pos), idx, w, col, mat: mt }; cp.nrm = normals(cp.pos, cp.idx); addPart(cp); }
   // ---- skirt: a tube from the belt to above the knee, split at the sides, lined inside
-  { const rings = 8, segs = 64, y0 = 1.02, y1 = .64, pos = [], w = [], col = [], mat = [], idx = [], gap = .07;
+  if (S.skirt) { const rings = 8, segs = 64, y0 = 1.02, y1 = S.skirt, pos = [], w = [], col = [], mat = [], idx = [], gap = .07;
     const R = (y, th) => { let r = 0; const dx = Math.sin(th), dz = -Math.cos(th); for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (Math.abs(p.y - y) > .03) continue; const dn = SKIN[domB(body.w[i])]; if (/Hand|Arm/.test(dn)) continue; const pr = p.x * dx + (p.z - .0) * dz, pp = Math.abs(-p.x * dz + p.z * dx); if (pp < .05 && pr > r) r = pr; } return r; };
     const ring = []; for (let j = 0; j <= rings; j++) { const y = y0 + (y1 - y0) * j / rings, row = []; for (let k = 0; k <= segs; k++) row.push(R(y, k / segs * Math.PI * 2)); ring.push(row); }
     for (let j = 1; j <= rings; j++) for (let k = 0; k <= segs; k++) ring[j][k] = Math.max(ring[j][k], ring[j - 1][k] * .985); // it hangs, never pulls in round the thighs
@@ -149,15 +195,27 @@ export function cloth(body, addPart, MAT) {
   const plateCol = () => [1, 0, 0];
   const torsoOnly = (p, w) => { const d = SKIN[domB(w)]; if (/Arm|Hand|Head|Leg|Foot|Toe/.test(d) && !/UpLeg/.test(d)) return false; return Math.abs(p.x) < .165; };
   const ridge = p => .006 * Math.exp(-(p.x * p.x) / .0006) * ss(-.02, -.08, p.z);
-  const brU = lay(edgeSmooth(cut(body, (p, w) => torsoOnly(p, w) && p.y > 1.235 && p.y < 1.465, 'breastplate', MAT.plate, [1, 0, 0])), p => .031 + ridge(p) + .004 * ss(1.3, 1.4, p.y) * ss(-.03, -.1, p.z), 10, .5); hem(brU, .012); addPart(brU);
-  const brL = lay(edgeSmooth(cut(body, (p, w) => torsoOnly(p, w) && p.y > 1.09 && p.y < 1.275, 'plackart', MAT.plate, [.8, 0, 0])), p => .025 + ridge(p) * .8, 10, .5); hem(brL, .01); addPart(brL);
-  for (const sd of ['Left', 'Right']) { const sg = sd === 'Right' ? 1 : -1, S0 = B[sd + 'Arm'].clone().add(V(sg * -.03, -.06, 0)), ax = V(sg * .55, 1, 0).normalize();
-    const bands = [[0, .66, .072], [.6, .96, .062], [.9, 1.24, .052], [1.18, 1.52, .043]];
-    bands.forEach(([a0, a1, off], k) => { const pl = lay(edgeSmooth(cut(body, (p, w) => { if (Math.abs(p.x) < .1 || Math.sign(p.x) !== sg || /Neck|Head/.test(SKIN[domB(w)])) return false; const d = p.clone().sub(S0); if (d.length() > .27) return false; const th = Math.acos(Math.max(-1, Math.min(1, d.normalize().dot(ax)))); return th >= a0 && th < a1; }, 'pauldron' + sd + k, MAT.plate, [k === 0 ? .9 : .5, 0, 0]), 14), p => { const d = p.clone().sub(S0), th = Math.acos(Math.max(-1, Math.min(1, d.clone().normalize().dot(ax)))); return off + .004 * Math.cos(Math.min(1.5, d.length() * 9)) + .012 * ss(.12, .24, d.length()) * (k === 0 ? 1 : .6) + .018 * ss(.3, 0, th) * (k === 0 ? 1 : 0); }, 8, .5); hem(pl, .012); addPart(pl); }); } /* big layered shoulder guards that flare out at the edges and rise into a raised top plate, so his outline reads from across the arena */
-  { const arc = (y0, y1, m, name, a0, a1) => { const pt = band(body, y0, y1, 2, 72, (y, th) => m + .004 * Math.cos(th * 2), p => [[BI.Hips, 1]], name, MAT.plate); const keep = []; for (let t = 0; t < pt.idx.length; t += 3) { const c = [0, 1, 2].map(k => at(pt, pt.idx[t + k])); const th = Math.atan2(c[0].x, -c[0].z); const ok = a => th > a[0] && th < a[1]; if ([a0, a1].some(ok)) keep.push(pt.idx[t], pt.idx[t + 1], pt.idx[t + 2]); } pt.idx = keep; pt.col = pt.col.map(() => [.6, 0, 0]); pt.nrm = normals(pt.pos, pt.idx); hem(pt, .008); addPart(pt); };
+  if (S.chest) { const brU = lay(edgeSmooth(cut(body, (p, w) => torsoOnly(p, w) && p.y > 1.235 && p.y < 1.465, 'breastplate', MAT.plate, [1, 0, 0])), p => .031 + ridge(p) + .004 * ss(1.3, 1.4, p.y) * ss(-.03, -.1, p.z), 10, .5); hem(brU, .012); addPart(brU); }
+  if (S.chest) { const brL = lay(edgeSmooth(cut(body, (p, w) => torsoOnly(p, w) && p.y > 1.09 && p.y < 1.275, 'plackart', MAT.plate, [.8, 0, 0])), p => .025 + ridge(p) * .8, 10, .5); hem(brL, .01); addPart(brL); }
+  // shoulder guards built as clean shells, not cut from the skin: a domed cap and overlapping lames stepping down the arm like shingles,
+  // each a thick curved plate with a rolled edge, weighted like the skin beneath it so it rides the shoulder without breaking up
+  const shellPart = (name, C, ax, u, R, p0, p1, a0, a1, th, rim, col, mat, bulge = 0) => { const v = ax.clone().cross(u).normalize(), NP = 9, NA = 26, pos = [], idx = [], w = [], cl = [], mt = [];
+    const pt = (pl, az, r) => { const sp = Math.sin(pl); return C.clone().addScaledVector(ax, Math.cos(pl) * r).addScaledVector(u, sp * Math.cos(az) * r).addScaledVector(v, sp * Math.sin(az) * r); };
+    const grid = (r0, flip) => { const base = pos.length / 3; for (let i = 0; i <= NP; i++) for (let j = 0; j <= NA; j++) { const pl = p0 + (p1 - p0) * i / NP, az = a0 + (a1 - a0) * j / NA, edge = Math.min(i / NP, 1 - i / NP, j / NA, 1 - j / NA), r = r0 + bulge * Math.sin(Math.PI * i / NP) + rim * (1 - ss(0, .12, edge)) * (flip ? 0 : 1); const q = pt(pl, az, r); pos.push(q.x, q.y, q.z); w.push(nearW(q)); cl.push(col(i / NP, j / NA)); mt.push(mat); }
+      for (let i = 0; i < NP; i++) for (let j = 0; j < NA; j++) { const a = base + i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; if (flip) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); } return base; };
+    const o = grid(R, false), n = grid(R - th, true), ring = [];
+    for (let i = 0; i <= NP; i++) ring.push([i, 0]); for (let j = 1; j <= NA; j++) ring.push([NP, j]); for (let i = NP - 1; i >= 0; i--) ring.push([i, NA]); for (let j = NA - 1; j > 0; j--) ring.push([0, j]);
+    for (let k = 0; k < ring.length; k++) { const [i1, j1] = ring[k], [i2, j2] = ring[(k + 1) % ring.length], a = o + i1 * (NA + 1) + j1, b = o + i2 * (NA + 1) + j2, c = n + i1 * (NA + 1) + j1, d = n + i2 * (NA + 1) + j2; idx.push(a, b, c, b, d, c); }
+    const P = { name, pos: Float32Array.from(pos), idx, w, col: cl, mat: mt }; P.nrm = normals(P.pos, P.idx); addPart(P); return P; };
+  const PSZ = spec.pauldron ?? 1;
+  if (PSZ) for (const sd of ['Left', 'Right']) { const sg = sd === 'Right' ? 1 : -1, C = B[sd + 'Arm'].clone().add(V(-sg * .025, -.035, .0)), ax = V(sg * .62, 1, 0).normalize(), u = V(0, 0, 1), R = .118 * PSZ, lo = -Math.PI * .72, hi = Math.PI * .72, veinC = (a, b) => (i, j) => [a + (b - a) * i, 0, 0];
+    shellPart('pauldron' + sd + '0', C, ax, u, R, 0.001, 1.12, -Math.PI, Math.PI, .013, .007, veinC(.9, .6), MAT.plate, .012); // the dome
+    const a0 = sg > 0 ? -Math.PI / 6 : Math.PI * 5 / 6; // the lames wrap the outside of the arm and stop short of the neck and armpit
+    [[1.02, 1.36, .012], [1.28, 1.6, .022]].forEach(([p0, p1, dr], k) => shellPart('pauldron' + sd + (k + 1), C, ax, u, R + dr * PSZ, p0, p1, a0, a0 + Math.PI * 4 / 3, .012, .006, veinC(.55, .35), MAT.plate, .006)); }
+  if (S.faulds) { const arc = (y0, y1, m, name, a0, a1) => { const pt = band(body, y0, y1, 2, 72, (y, th) => m + .004 * Math.cos(th * 2), p => [[BI.Hips, 1]], name, MAT.plate); const keep = []; for (let t = 0; t < pt.idx.length; t += 3) { const c = [0, 1, 2].map(k => at(pt, pt.idx[t + k])); const th = Math.atan2(c[0].x, -c[0].z); const ok = a => th > a[0] && th < a[1]; if ([a0, a1].some(ok)) keep.push(pt.idx[t], pt.idx[t + 1], pt.idx[t + 2]); } pt.idx = keep; pt.col = pt.col.map(() => [.6, 0, 0]); pt.nrm = normals(pt.pos, pt.idx); hem(pt, .008); addPart(pt); };
     arc(.998, .935, .05, 'fauld0', [-1.15, 1.15], [2.05, 4.23]); arc(.948, .885, .058, 'fauld1', [-1.05, 1.05], [2.15, 4.13]); }
   // ---- a steel crest fin along the top of the helm, brow to nape, tallest over the crown
-  { const bins = []; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (SKIN[domB(body.w[i])] !== 'Head' || Math.abs(p.x) > .014) continue; const k = Math.round(p.z * 100); if (!bins[k + 50] || p.y > bins[k + 50].y) bins[k + 50] = p; }
+  if (S.crest && S.head === 'helm') { const bins = []; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (SKIN[domB(body.w[i])] !== 'Head' || Math.abs(p.x) > .014) continue; const k = Math.round(p.z * 100); if (!bins[k + 50] || p.y > bins[k + 50].y) bins[k + 50] = p; }
     const eY = eyes[0].y, prof = bins.filter(Boolean).filter(p => p.y > eY + .045).sort((a, b) => a.z - b.z); const z0 = prof[0].z, z1 = prof[prof.length - 1].z, pos = [], idx = [], col = [], M = prof.length;
     prof.forEach((p, i) => { const t = (p.z - z0) / (z1 - z0), h = .085 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), .7) + .012, y = p.y + .03, th = .007 * (1 - .5 * t) + .002;
       for (const [dx, dy] of [[-th, 0], [-th * .4, h], [th * .4, h], [th, 0]]) { pos.push(dx, y + dy, p.z + .004 * dy / .07); col.push([dy > 0 ? .9 : .3, 0, 0]); } });
@@ -165,7 +223,7 @@ export function cloth(body, addPart, MAT) {
     idx.push(0, 1, 2, 0, 2, 3); const L = (M - 1) * 4; idx.push(L, L + 2, L + 1, L, L + 3, L + 2);
     const n = pos.length / 3, cf = { name: 'crestfin', pos: Float32Array.from(pos), idx, w: Array.from({ length: n }, () => [[BI.Head, 1]]), col, mat: Array.from({ length: n }, () => MAT.plate) }; cf.nrm = normals(cf.pos, cf.idx); addPart(cf); }
   // ---- swept-back horns off the helm, the old Fire's outline on the new body: tapered, curving out, back and up, steel with ember veins
-  { let topY = 0, topZ = 0; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (SKIN[domB(body.w[i])] === 'Head' && p.y > topY) { topY = p.y; topZ = p.z; } }
+  if (S.horns) { let topY = 0, topZ = 0; for (let i = 0; i < body.pos.length / 3; i++) { const p = at(body, i); if (SKIN[domB(body.w[i])] === 'Head' && p.y > topY) { topY = p.y; topZ = p.z; } }
     for (const sg of [-1, 1]) { const eY = eyes[0].y, pts = [[.074, .05, -.01], [.118, .062, .01], [.163, .09, .04], [.19, .14, .08], [.196, .2, .115], [.186, .245, .135]].map(([x, y, z]) => V(sg * x, eY + y, topZ + z)), N = 22, R = 10, pos = [], idx = [], col = [];
       const curve = new T.CatmullRomCurve3(pts); const fr = curve.computeFrenetFrames(N, false);
       for (let i = 0; i <= N; i++) { const t = i / N, c = curve.getPointAt(t), r = .031 * Math.pow(1 - t, .8) + .0015; for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, n = fr.normals[i].clone().multiplyScalar(Math.cos(a)).add(fr.binormals[i].clone().multiplyScalar(Math.sin(a))); const q = c.clone().add(n.multiplyScalar(r * (1 + .12 * Math.sin(a * 3 + t * 9)))); pos.push(q.x, q.y, q.z); col.push([.25 + .6 * t, 0, 0]); } }
