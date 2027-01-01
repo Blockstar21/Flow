@@ -17,7 +17,7 @@ export function weights(v, p) { const w = {}; const add = (n, x) => { if (x > 0)
 export function weld(tris) { const at = new Map(), src = [], idx = []; for (const v of tris) { const o = A.orig[v]; let k = at.get(o); if (k === undefined) { k = src.length; at.set(o, k); src.push(v); } idx.push(k); } return { src, idx }; }
 export function normals(pos, idx) { const n = new Float32Array(pos.length); for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2]; const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { n[q] += x; n[q + 1] += y; n[q + 2] += z; } } for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } return n; }
 // parts: { pos (W, metres), nrm, idx, w: [[bone, weight]...] per point, col [r,g,b] 0..1 per point, mat id per point }
-export const MAT = { skin: 0, cloth: 1, lining: 2, leather: 3, trouser: 4, bronze: 5, eye: 6, boot: 7, sash: 8, hair: 9, plate: 10 };
+export const MAT = { skin: 0, cloth: 1, lining: 2, leather: 3, trouser: 4, bronze: 5, eye: 6, boot: 7, sash: 8, hair: 9, plate: 10, accent: 11 };
 const parts = [];
 export function addPart(pt) { parts.push(pt); }
 // the body
@@ -32,7 +32,7 @@ export function addPart(pt) { parts.push(pt); }
 for (const g of ['helper-l-eye', 'helper-r-eye']) { const { src, idx } = weld([...group(g)]); const pos = new Float32Array(src.length * 3); src.forEach((v, i) => { for (let a = 0; a < 3; a++) pos[i * 3 + a] = P[v * 3 + a]; });
   let c = V(); for (let i = 0; i < src.length; i++) c.add(V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); c.divideScalar(src.length); (globalThis.EYES = globalThis.EYES || []).push(c.clone());
   const col = []; for (let i = 0; i < src.length; i++) { const d = V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).sub(c).normalize(), a = Math.acos(Math.max(-1, Math.min(1, -d.z))); // the eyes look down -Z
-    col.push(a < .17 ? [.015, .012, .01] : a < .5 ? (t => [.26 - .12 * t, .15 - .07 * t, .07 - .03 * t])((a - .17) / .33) : a < .56 ? [.07, .045, .03] : [.74, .68, .62]); }
+    col.push(a < .19 ? [.015, .012, .01] : a < .55 ? (t => [.26 - .12 * t, .15 - .07 * t, .07 - .03 * t])((a - .19) / .36) : a < .61 ? [.07, .045, .03] : [.72, .66, .61]); }
   parts.push({ name: g, pos, nrm: normals(pos, idx), idx, w: src.map(() => [[BI.Head, 1]]), col, mat: src.map(() => MAT.eye) }); }
 const FIGHTER = process.env.FIGHTER || 'fire'; const { SPECS } = await import('./specs.mjs'); cloth(globalThis.BODY, addPart, MAT, weights, SPECS[FIGHTER]);
 parts.unshift(globalThis.BODY);
