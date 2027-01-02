@@ -15,7 +15,7 @@ export const QT = {}, PS = {}, PARENT = {};
 for (const n of SKIN) { const i = idx(n), m = world(i), q = new T.Quaternion(), p = V(), s = V(); m.decompose(p, q, s); QT[n] = q; PS[n] = p; PARENT[n] = par[i] !== undefined ? J.nodes[par[i]].name.replace('mixamorig:', '') : null; }
 // MakeHuman, stood in W
 const { P: P0, J: J0 } = blend(SHAPE); let y0 = 9, yTop = -9; for (const v of [...group('body'), ...group('head')]) { y0 = Math.min(y0, P0[v * 3 + 1]); yTop = Math.max(yTop, P0[v * 3 + 1]); }
-export const S = HEIGHT / (yTop - y0);
+export const S = 1.8 / (yTop - y0), KH = HEIGHT / 1.8; // every body is built and dressed at 1.8 m, so the clothes' heights fit it, and the finished fighter is then scaled to its own height (KH)
 export const toW = (x, y, z) => V(-x * S, (y - y0) * S, -z * S);
 export const P = new Float64Array(P0.length); for (let i = 0; i < P0.length; i += 3) { const w = toW(P0[i], P0[i + 1], P0[i + 2]); P[i] = w.x; P[i + 1] = w.y; P[i + 2] = w.z; }
 const MJ = {}; M.bones.forEach((b, i) => MJ[b.name] = toW(...J0[i]));

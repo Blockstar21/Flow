@@ -1,6 +1,6 @@
 // Bakes Fire's realistic body (MakeHuman CC0, see human/LICENSE.txt) and outfit into public/fire/fire.bin, skinned to Fire's own skeleton (skel.mjs).
 import fs from 'fs'; import * as T from 'three'; import { A, M, group } from './mh.mjs';
-import { P, B, SKIN, RIG, MAPB, toBind, V, S as SC } from './skel.mjs'; import { cloth } from './cloth.mjs';
+import { P, B, SKIN, RIG, MAPB, toBind, V, S as SC, KH } from './skel.mjs'; import { cloth } from './cloth.mjs';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const BI = Object.fromEntries(SKIN.map((n, i) => [n, i]));
 // ---- one skin: MakeHuman's points welded where its picture layout had cut them, with this game's bone weights
@@ -44,14 +44,14 @@ function slim(pt, ratio) { if (ratio >= 1 || pt.idx.length < 600) return pt; con
   return { name: pt.name, pos, nrm, idx, w: keep.map(v => pt.w[v]), col: keep.map(v => pt.col[v]), mat: keep.map(v => pt.mat[v]), hang: pt.hang && keep.map(v => pt.hang[v]), morph: pt.morph && pt.morph.map(m => { const o = new Float32Array(keep.length * 3); keep.forEach((v, i) => { for (let a = 0; a < 3; a++) o[i * 3 + a] = m[v * 3 + a]; }); return o; }) }; }
 function pack(parts, file) {
 const n = parts.reduce((s, p) => s + p.pos.length / 3, 0); const mB = new Int16Array(n * 3), mW = new Int16Array(n * 3); const pos = new Float32Array(n * 3), nrm = new Int8Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), col = new Uint8Array(n * 4), idxAll = []; let o = 0; const groups = [];
-for (const p of parts) { const m = p.pos.length / 3, i0 = idxAll.length; for (let i = 0; i < m; i++) { const b = toBind(V(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2])), nb = toBind(V(p.nrm[i * 3], p.nrm[i * 3 + 1], p.nrm[i * 3 + 2])), k = (o + i); for (let a = 0; a < 3; a++) { pos[k * 3 + a] = b[a]; nrm[k * 3 + a] = Math.round(Math.max(-1, Math.min(1, nb[a] / 100)) * 127); }
-    const W = p.w[i]; let left = 255; W.forEach(([bi, x], j) => { si[k * 4 + j] = bi; const q = j === W.length - 1 ? left : Math.round(x * 255); sw[k * 4 + j] = q; left -= q; });
+for (const p of parts) { const m = p.pos.length / 3, i0 = idxAll.length; for (let i = 0; i < m; i++) { const b = toBind(V(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]).multiplyScalar(KH)), nb = toBind(V(p.nrm[i * 3], p.nrm[i * 3 + 1], p.nrm[i * 3 + 2])), k = (o + i); for (let a = 0; a < 3; a++) { pos[k * 3 + a] = b[a]; nrm[k * 3 + a] = Math.round(Math.max(-1, Math.min(1, nb[a] / 100)) * 127); }
+    const W0 = p.w[i].slice().sort((x, y) => y[1] - x[1]).slice(0, 4), WS = W0.reduce((t, e) => t + e[1], 0) || 1, W = W0.map(([bi, x]) => [bi, x / WS]); let left = 255; /* at most four bone weights a point, the strongest, summing to one */ W.forEach(([bi, x], j) => { si[k * 4 + j] = bi; const q = j === W.length - 1 ? Math.max(0, left) : Math.min(left, Math.round(x * 255)); sw[k * 4 + j] = q; left -= q; });
     const c = p.col[i]; col[k * 4] = Math.round(c[0] * 255); col[k * 4 + 1] = Math.round(c[1] * 255); col[k * 4 + 2] = Math.round(c[2] * 255); col[k * 4 + 3] = p.mat[i] * 16 + (p.hang ? Math.round(Math.min(1, Math.max(0, p.hang[i])) * 15) : 0); }
   if (p.morph) for (let i = 0; i < m * 3; i++) { mB[o * 3 + i] = Math.round(p.morph[0][i] * 1000); mW[o * 3 + i] = Math.round(p.morph[1][i] * 1000); }
   for (const v of p.idx) idxAll.push(v + o); groups.push([p.name, i0, idxAll.length - i0]); o += m; }
 const idx = n > 65535 ? new Uint32Array(idxAll) : new Uint16Array(idxAll);
 const blobs = { position: [pos, 'f32', 3], normal: [nrm, 'i8', 3], skinIndex: [si, 'u8', 4], skinWeight: [sw, 'u8', 4], color: [col, 'u8', 4], mBlink: [mB, 'i16', 3], mBrows: [mW, 'i16', 3], index: [idx, n > 65535 ? 'u32' : 'u16', 1] };
-let off = 0; const head = { count: n, bones: SKIN, rig: RIG, groups, attrs: {} }; const chunks = [];
+let off = 0; const RIGK = {}; for (const k in RIG) RIGK[k] = { p: RIG[k].p.map(v => +(v * KH).toFixed(3)), qb: RIG[k].qb }; const head = { count: n, bones: SKIN, rig: RIGK, kh: KH, groups, attrs: {} }; const chunks = [];
 for (const k in blobs) { const [a, t, s] = blobs[k]; const pad = (4 - off % 4) % 4; if (pad) { chunks.push(Buffer.alloc(pad)); off += pad; } head.attrs[k] = [off, a.length, t, s]; chunks.push(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); off += a.byteLength; }
 let hj = Buffer.from(JSON.stringify(head)); const hp = (4 - (hj.length + 4) % 4) % 4; hj = Buffer.concat([hj, Buffer.alloc(hp, 32)]); const len = Buffer.alloc(4); len.writeUInt32LE(hj.length);
 fs.mkdirSync(new URL('../../public/fire/', import.meta.url).pathname, { recursive: true }); const out = new URL('../../public/fire/' + file, import.meta.url).pathname; fs.writeFileSync(out, Buffer.concat([len, hj, ...chunks]));

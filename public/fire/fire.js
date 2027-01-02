@@ -12,10 +12,10 @@
     if (a.mBlink) { const f = x => new THREE.BufferAttribute(Float32Array.from(x, v => v / 1000), 3); g.morphAttributes.position = [f(a.mBlink[0]), f(a.mBrows[0])]; g.morphTargetsRelative = true; }
     for (const [n, s, c] of head.groups) g.userData[n] = [s, c]; g.userData.rig = head.rig;
     g.computeBoundingSphere(); return { g, head }; }
-  FIRE.load = function (base = '', lite = false) { if (FIRE._p) return FIRE._p; FIRE.lite = lite; return FIRE._p = Promise.all([fetch(base + (lite ? 'fire/fire-lite.bin?v=9' : 'fire/fire.bin?v=9')).then(r => r.arrayBuffer()), fetch(base + 'fire/moves.json?v=4').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([b, mv]) => { const { g, head } = parse(b); FIRE.geo = g; FIRE.rig = head.rig; FIRE.bones = head.bones; if (mv) FIRE.moves = mv; FIRE.ready = true; return FIRE; }); };
+  FIRE.load = function (base = '', lite = false) { if (FIRE._p) return FIRE._p; FIRE.lite = lite; return FIRE._p = Promise.all([fetch(base + (lite ? 'fire/fire-lite.bin?v=10' : 'fire/fire.bin?v=10')).then(r => r.arrayBuffer()), fetch(base + 'fire/moves.json?v=4').then(r => r.ok ? r.json() : null).catch(() => null)]).then(([b, mv]) => { const { g, head } = parse(b); FIRE.geo = g; FIRE.rig = head.rig; FIRE.bones = head.bones; if (mv) FIRE.moves = mv; FIRE.ready = true; return FIRE; }); };
   // the other fighters' bodies and outfits (tools/fire/specs.mjs), loaded in the background; a fighter whose body hasn't arrived yet plays as the classic one
   FIRE.bodies = {}; FIRE.loadBody = function (el, base = '', lite = FIRE.lite) { if (FIRE.bodies[el]) return Promise.resolve(FIRE.bodies[el]); FIRE._bp = FIRE._bp || {}; if (FIRE._bp[el]) return FIRE._bp[el];
-    return FIRE._bp[el] = fetch(base + 'fire/body-' + el + (lite ? '-lite' : '') + '.bin?v=11').then(r => { if (!r.ok) throw new Error('no body ' + el); return r.arrayBuffer(); }).then(b => (FIRE.bodies[el] = parse(b).g)).catch(e => { console.warn('body', el, e); return null; }); };
+    return FIRE._bp[el] = fetch(base + 'fire/body-' + el + (lite ? '-lite' : '') + '.bin?v=12').then(r => { if (!r.ok) throw new Error('no body ' + el); return r.arrayBuffer(); }).then(b => (FIRE.bodies[el] = parse(b).g)).catch(e => { console.warn('body', el, e); return null; }); };
   // each fighter's own colours and surfaces on the shared body (cloth tint, trim metal, cape or hood, glowing veins, armour plate, hair, leather, trousers, boots, skin)
   FIRE.LOOK = {
     fire: { plate: 0x8a6a60, plateK: 1.6, sash: 0xb01e10, accent: 0xff7a1e, hair: 0x2a1a14 },
@@ -92,7 +92,8 @@
   FIRE.clips = function (root) { const by = {}; root.traverse(o => { if (o.isBone) by[o.name.replace('mixamorig', '').replace(':', '')] = o; }); const M = FIRE.moves, out = {};
     for (const [k, c] of Object.entries(M.clips)) { const F = c.loop ? [...c.frames, c.frames[0]] : c.frames, n = F.length, times = new Float32Array(n).map((_, i) => i / M.fps), tracks = [];
       M.order.forEach((bn, j) => { if (c.upper && !/Spine|Neck|Head|Shoulder|Arm|Hand$/.test(bn)) return; const v = new Float32Array(n * 4); F.forEach((f, i) => { for (let a = 0; a < 4; a++) v[i * 4 + a] = f[3 + j * 4 + a]; }); tracks.push(new THREE.QuaternionKeyframeTrack(by[bn].name + '.quaternion', times, v)); });
-      const hp = new Float32Array(n * 3); F.forEach((f, i) => { hp[i * 3] = f[0] * 100; hp[i * 3 + 1] = -f[2] * 100; hp[i * 3 + 2] = f[1] * 100; }); if (!c.upper) tracks.push(new THREE.VectorKeyframeTrack(by.Hips.name + '.position', times, hp));
+      const LL = o => o ? Math.hypot(o.position.x, o.position.y, o.position.z) : 0, RF = FIRE.rig, LR = n => RF && RF[n] ? Math.hypot(...RF[n].p) : 0, kLeg = (LR('LeftLeg') + LR('LeftFoot')) > 0 && by.LeftLeg ? (LL(by.LeftLeg) + LL(by.LeftFoot)) / (LR('LeftLeg') + LR('LeftFoot')) : 1; /* the moves were captured on Fire's legs: a fighter with longer or shorter legs carries the hips higher or lower, and strides further or shorter, in the same proportion, so the feet stay on the ground */
+      const hp = new Float32Array(n * 3); F.forEach((f, i) => { hp[i * 3] = f[0] * 100 * kLeg; hp[i * 3 + 1] = -f[2] * 100 * kLeg; hp[i * 3 + 2] = f[1] * 100 * kLeg; }); if (!c.upper) tracks.push(new THREE.VectorKeyframeTrack(by.Hips.name + '.position', times, hp));
       out[k] = new THREE.AnimationClip('fire_' + k, (n - 1) / M.fps, tracks); out[k].mark = c.mark; out[k].loop = c.loop; }
     return out; };
 })();
