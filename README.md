@@ -1,8 +1,10 @@
 # Aura Flow
 
-A 2v2 elemental arena game in the browser. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends using a room code.
+An elemental arena game in the browser: 3v3, 2v2 or 1v1, with bots, on the same screen, or online with friends using a room code.
 
-- `public/` is the game (three.js r147, animated character model).
-- `server.js` serves the game and relays online rooms over WebSocket at `/ws`.
+- `src/` is the game's source, in 12 parts. Start with `src/README.md`.
+- `tools/build-pages.py` joins `src/` into the pages in `public/`. Run it after every change.
+- `public/` is what players get (three.js r147, the animated character model and the built pages).
+- `server.js` serves the game and relays online rooms over WebSocket at `/ws`. `ranked.js` runs ranked play.
 
 Run locally: `npm install && npm start`, then open http://localhost:3000.

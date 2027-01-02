@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Aura Flow</title>
+<meta name="description" content="Aura Flow: a 2v2 elemental arena. Pick earth, fire, air or water and fight with bots, split-screen with a controller, or online with friends.">
+<meta name="claude:search" content="Aura Flow is a 3D third-person elemental arena battler played in the browser. Pick earth, fire, air or water and fight 2v2 rounds on a golden-hour grassland with animated characters, throwing rock blocks, fire blasts, tornadoes and ice shards. Play solo with bots, split-screen with a second controller, or online with friends in a room. Supports gamepads, mouse and keyboard, and touch.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aura Flow">
+<meta property="og:title" content="Aura Flow: 2v2 elemental arena">
+<meta property="og:description" content="Pick earth, fire, air or water and battle your friends online. Join my room!">
+<meta property="og:url" content="https://flow-production-9657ada3.up.railway.app/">
+<meta property="og:image" content="https://flow-production-9657ada3.up.railway.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aura Flow: 2v2 elemental arena">
+<meta name="twitter:image" content="https://flow-production-9657ada3.up.railway.app/og.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/soldier.glb?v=c7e8bcc6" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="/three.min.js?v=912bc7c1" as="script">
+<meta name="theme-color" content="#1d140c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aura Flow">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap"></noscript>
+<style>
+<!-- @include ui/styles/base.css -->
+<!-- @include ui/styles/polish.css -->
+</style>
+</head>
+<body>
+<div id="views"></div>
+<div id="tint"></div>
+<div id="acct" class="hide"><div class="box" id="acctbox"></div></div>
+<div id="settings" class="hide"><div class="box" id="setbox"></div></div>
+<div id="toast" role="status"></div>
+<div id="hud" class="hide">
+  <div id="tut" class="hide"><div class="tstep" id="tstep"></div><h3 id="ttitle"></h3><p id="ttext"></p><div class="row" id="tbtnrow"></div></div>
+  <div id="top"><span style="color:var(--blue)">Blue</span><div class="pips" id="pip0" style="--c:var(--blue)"></div><span>vs</span><div class="pips" id="pip1" style="--c:var(--red)"></div><span style="color:var(--red)">Red</span></div>
+  <div id="wx" class="hide"></div><div id="pmeter" class="hide"></div><div id="rpl" class="hide">Replay · tap to skip</div>
+  <button id="quit">Leave</button>
+  <button id="helpbtn">Controls</button><button id="lockbtn">Lock on</button>
+  <div id="help" class="hide"><div class="box" id="helpbox"></div></div>
+  <div id="feed"></div>
+  <div id="banner"></div>
+  <div id="vs" class="hide"></div>
+  <div id="cutin"><div class="bg"></div><div class="ln"></div><img alt=""><div class="tx"><small></small><b></b></div></div>
+  <div id="reward" class="hide" aria-live="polite"></div>
+  <div id="stagebar" class="hide"></div>
+  <div id="sbeat" class="hide"><div class="sbbox"><div class="sbpic"></div><div class="sbbody"><div class="sbstage"></div><div class="sbwho"><b class="sbname"></b><span class="sbsub"></span><span class="sbcount"></span></div><p class="sbtext"></p><div class="sbchoice hide"></div><div class="sbbtns"><button class="alt sbskip" type="button">Skip</button><button class="go sbnext" type="button">Next</button></div></div></div></div>
+  <div id="ready" class="hide"><div class="who"></div><button class="go" id="readyBtn">Ready</button></div>
+  <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"></div></div>
+</div>
+<div id="menu">
+  <div class="wrap">
+    <div class="titlerow"><img src="apple-touch-icon.png" alt=""><h1>Aura Flow</h1><button class="alt" id="lbBtn">Leaderboard</button><button class="alt" id="gfx">Graphics</button><button class="alt" id="share">Share</button><button class="alt" id="setBtn">Settings</button><button class="alt" id="acctBtn">Profile</button></div>
+    <details class="match" id="matchbox"><summary>Element matchups</summary><p id="match"></p></details>
+    <p class="sub">A 3v3, 2v2 or 1v1 elemental arena. Pick an element and fight with bots, with a friend on the same screen, or with friends online. First team to win 3 rounds takes the match.</p>
+    <div class="tabs" role="group" aria-label="Mode">
+      <button data-m="solo" aria-pressed="true">Solo</button>
+      <button data-m="local" aria-pressed="false">Same screen</button>
+      <button data-m="online" aria-pressed="false">Online</button>
+      <button data-m="story" aria-pressed="false">Story</button>
+      <button data-m="practice" aria-pressed="false">Practice</button>
+      <button data-m="tutorial" aria-pressed="false">Tutorial</button>
+    </div>
+    <div id="pnlOnline" class="hide">
+      <div id="onJoin">
+        <div class="row">
+          <label>Your name <input id="nick" maxlength="16" autocomplete="nickname"></label>
+          <button class="go" id="qmBtn">Quick match</button><select id="qmFmt" aria-label="Quick match size"><option value="any">Any size</option><option value="3">3v3 trios</option></select>
+          <button class="go" id="create">Create room</button>
+          <span>or</span>
+          <input id="code" maxlength="6" placeholder="code" aria-label="Room code" autocomplete="off">
+          <button class="alt" id="join">Join</button>
+        </div>
+        <div class="row rkrow"><button class="go" id="rkBtn">Ranked</button><label>Format <select id="rkFmt"><option value="any">Any size</option><option value="1">1v1</option><option value="2">2v2</option><option value="3">3v3</option></select></label><span class="rkme" id="rkMe"></span></div>
+        <p class="note" id="onnote">Connecting…</p>
+      </div>
+      <div id="onLobby" class="hide">
+        <p class="note">Room code</p>
+        <div class="bigcode" id="roomcode"></div>
+        <p class="note">Friends open this site, pick Online and enter the code.</p>
+        <div class="row"><button class="alt" id="team0">Join Blue</button><button class="alt" id="team1">Join Red</button></div>
+        <div class="plist" id="plist"></div>
+        <div class="row"><label>Format <select id="osize"><option value="2">2v2</option><option value="3">3v3</option><option value="1">1v1</option></select></label><label>Arena <select id="omap"></select></label></div>
+        <p class="note" id="mapnote2"></p>
+        <div class="row"><button class="go" id="start">Start match</button><button class="alt" id="invite">Invite friends</button><button class="alt" id="leave">Leave room</button></div>
+        <p class="note" id="lobnote"></p>
+      </div>
+    </div>
+    <div id="pnlStory" class="hide"><h2>Story: conquer every realm</h2><div class="chaps" id="storylist"></div><p class="note" id="storynote"></p></div>
+    <div id="pnlPick">
+      <h2 id="p1h">Your element</h2>
+      <div class="cards" id="cards1"></div>
+      <h2>Your skin</h2>
+      <div class="skins" id="skins"></div>
+      <p class="note" id="stats"></p>
+      <div id="p2wrap" class="hide">
+        <h2>Player 2 element</h2>
+        <div class="cards" id="cards2"></div>
+      </div>
+    </div>
+    <div id="pnlSolo">
+      <div class="row">
+        <button class="go" id="play" disabled>Loading…</button>
+        <label id="ldiff">Rivals <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
+        <label id="lsize">Format <select id="size"><option value="2">2v2</option><option value="3">3v3</option><option value="1">1v1</option></select></label>
+        <label id="lmap">Arena <select id="map"></select></label>
+        <label id="lpbeh" class="hide">Dummy <select id="pbeh"><option value="stand">Stands still</option><option value="walk">Walks around</option><option value="fight">Fights back</option></select></label>
+        <label id="lvs" class="hide">Teams <select id="vs"><option value="coop">Co-op vs bots</option><option value="versus">Player 1 vs Player 2</option></select></label>
+      </div>
+      <div class="row" id="foes"><span>Opponents</span><select id="foe0" aria-label="Opponent 1"></select><select id="foe1" aria-label="Opponent 2"></select><select id="foe2" aria-label="Opponent 3"></select></div>
+      <p class="note" id="mapnote"></p>
+      <p class="note" id="padnote"></p>
+    </div>
+    <p class="note" id="keys"><b>Keyboard:</b> WASD move · mouse aim (click to lock) · click or 1 primary · Q special · E defense · Shift movement · R Aura special · Space jump · C or Ctrl dodge · X heavy attack (hold to charge) · hold right click or V to block (time it to parry and counter) · attack while blocking to grab and throw · pull back while attacking to launch, then juggle in the air · T or Tab lock on · jump again in the air for your element’s escape move · jump at a wall to wall jump · keep running to sprint (uses a little Flow) · dodge while sprinting to slide under shots · dodge in the air to air dash · block in the air to ground pound · jump at a low wall to climb onto it · G to taunt · hold R + Space for an element tower · hold R + click for a power shot.<br><b>Controller:</b> left stick move · right stick aim · RT primary · Y special · RB defense · LB movement · LT Aura special · A jump · B dodge · X heavy attack (hold to charge) · hold L3 to block (perfect block counters) · RT while blocking to grab · R3 lock on · D-pad up taunt · hold LT + A for a tower · hold LT + RT for a power shot.<br><b>Flow</b> is your stamina: every move spends it and it refills when you pause. <b>Aura</b> fills when your attacks land. When it is full, unleash your element’s special.</p>
+    <p id="load"></p>
+    <div id="lb" class="hide"><div class="lbbox"><h3>Leaderboard</h3><p class="note">Ranked seasons and online wins.</p><div id="lbList">Loading…</div><div class="row"><button class="go" id="lbClose">Close</button></div></div></div>
+  </div>
+</div>
+<script>
+<!-- @include core/boot-check.js -->
+</script>
+<script src="three.min.js?v=912bc7c1"></script>
+<script src="GLTFLoader.js?v=01a0a546"></script>
+<script src="SkeletonUtils.js?v=2d5de956"></script>
+<script src="post.js?v=9ad0d948"></script>
+<script>
+{
+<!-- @game -->
+}
+</script>
+</body>
+</html>
